@@ -1,0 +1,144 @@
+import http from 'http';
+import express from 'express';
+import cors from 'cors';
+import mqtt from 'mqtt';
+import { pool } from './db';
+import { login, requireAuth, requireRole } from './controllers/auth.controller';
+import {
+  getHistory,
+  getSummary,
+  exportCsv,
+  getLatest,
+} from './controllers/telemetry.controller';
+import {
+  ingestSmoke,
+  checkRateOfRise,
+} from './services/analytics.service';
+import { sendFireAlert, isPushEnabled } from './services/fcm.service';
+import swaggerUi from 'swagger-ui-express';
+import { swaggerDocument } from './swagger';
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// ---- Swagger UI (Interactive API Docs & Test Page) --------------------------
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+app.get('/', (_req, res) => res.redirect('/docs'));
+// ---- Health / status -------------------------------------------------------
+app.get('/api/v1/health', async (_req, res) => {
+  let database = 'down';
+  try {
+    await pool.query('SELECT 1');
+    database = 'up';
+  } catch {
+    /* reported below */
+  }
+  res.json({
+    status: database === 'up' ? 'ok' : 'degraded',
+    database,
+    mqtt: mqttClient.connected ? 'connected' : 'disconnected',
+    push: isPushEnabled() ? 'enabled' : 'disabled',
+    uptime_sec: Math.round(process.uptime()),
+  });
+});
+
+// ---- Auth ------------------------------------------------------------------
+app.post('/api/v1/auth/login', login);
+app.get('/api/v1/auth/me', requireAuth, (req, res) => res.json(req.user));
+
+// ---- Telemetry (auth required) ---------------------------------------------
+app.get('/api/v1/telemetry/latest', requireAuth, getLatest);
+app.get('/api/v1/telemetry/history', requireAuth, getHistory);
+app.get('/api/v1/telemetry/summary', requireAuth, getSummary);
+app.get('/api/v1/telemetry/export-csv', requireAuth, exportCsv);
+
+// ---- Device commands (admin only) ------------------------------------------
+app.post('/api/v1/devices/fan', requireAuth, requireRole('admin'), (req, res) => {
+  const action = String(req.body?.action ?? '').toUpperCase();
+  if (!['ON', 'OFF', 'AUTO'].includes(action)) {
+    return res.status(400).json({ message: 'action harus ON, OFF, atau AUTO' });
+  }
+  mqttClient.publish(
+    'aeroguard/room/control/fan',
+    JSON.stringify({ target: 'exhaust_fan', action, source: 'rest_api' }),
+  );
+  return res.json({ published: true, action });
+});
+
+app.post('/api/v1/devices/siren', requireAuth, requireRole('admin'), (req, res) => {
+  const action = String(req.body?.action ?? 'TEST').toUpperCase();
+  const durationSec = Number(req.body?.duration_sec ?? 3);
+  mqttClient.publish(
+    'aeroguard/room/control/siren',
+    JSON.stringify({ action, duration_sec: durationSec }),
+  );
+  return res.json({ published: true, action, duration_sec: durationSec });
+});
+
+// ---- MQTT ingest -----------------------------------------------------------
+const mqttClient = mqtt.connect(
+  `mqtt://${process.env.MQTT_HOST || 'localhost'}:${process.env.MQTT_PORT || 1883}`,
+  { reconnectPeriod: 5000, clientId: `aeroguard-backend-${process.pid}` },
+);
+
+let lastClimate = { temperature: 28.0, humidity: 60.0 };
+
+mqttClient.on('connect', () => {
+  console.log('Backend terhubung ke Broker MQTT');
+  mqttClient.subscribe(['aeroguard/room/smoke', 'aeroguard/room/climate'], (err) => {
+    if (err) console.error('Gagal subscribe:', err.message);
+  });
+});
+
+mqttClient.on('error', (err) => {
+  console.error('MQTT error:', err.message);
+});
+
+mqttClient.on('message', async (topic, message) => {
+  try {
+    const data = JSON.parse(message.toString());
+
+    if (topic === 'aeroguard/room/smoke') {
+      if (data.preheated === false) return; // sensor masih pemanasan MQ
+      await ingestSmoke(
+        {
+          node_id: data.node_id,
+          smoke_adc: Number(data.smoke_adc),
+          co_adc: Number(data.co_adc),
+          status: data.status,
+        },
+        lastClimate.temperature,
+        lastClimate.humidity,
+      );
+      if (data.status === 'BAHAYA') {
+        await sendFireAlert(
+          'PERINGATAN KEBAKARAN AeroGuard',
+          `Asap ${data.smoke_adc} PPM terdeteksi di Ruang Utama`,
+        );
+      }
+    } else if (topic === 'aeroguard/room/climate') {
+      const temperature = Number(data.temperature);
+      const humidity = Number(data.humidity);
+      if (!Number.isFinite(temperature) || !Number.isFinite(humidity)) return;
+      lastClimate = { temperature, humidity };
+      await checkRateOfRise(temperature);
+    }
+  } catch (err) {
+    console.error('Gagal memproses pesan MQTT:', err instanceof Error ? err.message : err);
+  }
+});
+
+const PORT = Number(process.env.PORT || 3000);
+const server = http.createServer(app);
+server.listen(PORT, () => {
+  console.log(`Backend server berjalan pada port ${PORT}`);
+});
+
+function shutdown() {
+  console.log('Mematikan server...');
+  mqttClient.end(true);
+  pool.end().finally(() => server.close(() => process.exit(0)));
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

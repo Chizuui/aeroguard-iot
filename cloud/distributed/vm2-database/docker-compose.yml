@@ -1,0 +1,20 @@
+version: "3.8"
+
+services:
+  node-b-database:
+    image: postgres:15-alpine
+    container_name: aeroguard_node_b_db
+    restart: always
+    environment:
+      - POSTGRES_USER=${DB_USER:-aeroguard_user}
+      - POSTGRES_PASSWORD=${DB_PASS:-SecretAeroPass123}
+      - POSTGRES_DB=${DB_NAME:-aeroguard_db}
+    ports:
+      - "0.0.0.0:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+volumes:
+  pgdata:
+    name: aeroguard_pgdata

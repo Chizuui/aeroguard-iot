@@ -1,0 +1,19 @@
+# Alternate public exposure with ngrok (no Cloudflare account needed).
+#
+# Run on the VM, after `docker compose up -d`:
+#   ngrok config add-authtoken <YOUR_TOKEN>
+#   ngrok start --config ngrok.yml --all
+#
+# Both URLs are printed in the ngrok dashboard. Put the HTTPS URL in the Flutter
+# Device Settings screen (REST API field) and the wss URL host in the MQTT field.
+version: "3"
+authtoken: <YOUR_NGROK_AUTHTOKEN>
+
+tunnels:
+  aeroguard-api:
+    proto: http
+    addr: 3000
+    schemes: [https]
+  aeroguard-mqtt-ws:
+    proto: tcp
+    addr: 8083

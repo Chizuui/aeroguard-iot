@@ -1,0 +1,104 @@
+services:
+  # Node 1: Backend & Data Processing
+  node-a-backend:
+    build: ./node-a-backend
+    container_name: aeroguard_node_a_backend
+    restart: always
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    environment:
+      - PORT=3000
+      - DB_HOST=node-b-database
+      - DB_PORT=5432
+      - DB_USER=${DB_USER:-aeroguard_user}
+      - DB_PASS=${DB_PASS:-SecretAeroPass123}
+      - DB_NAME=${DB_NAME:-aeroguard_db}
+      - MQTT_HOST=node-c-mqtt
+      - MQTT_PORT=1883
+      # Firebase: project id dipakai untuk verifikasi ID token (audience).
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-aeroguard-iot-pbl}
+      # Opsional: service account JSON untuk FCM push (volume di bawah).
+      - FIREBASE_SERVICE_ACCOUNT=/run/secrets/firebase-service-account.json
+      - FCM_TOPIC=${FCM_TOPIC:-aeroguard_alerts}
+    ports:
+      - "3000:3000"
+    volumes:
+      # Service account Firebase (opsional, hanya untuk FCM push).
+      # Buat file: cloud/firebase-service-account.json
+      - ./firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
+    depends_on:
+      - node-b-database
+      - node-c-mqtt
+    networks:
+      - aeroguard_net
+
+  # Node 2: Database Storage Cluster
+  node-b-database:
+    image: postgres:15-alpine
+    container_name: aeroguard_node_b_db
+    restart: always
+    environment:
+      - POSTGRES_USER=${DB_USER:-aeroguard_user}
+      - POSTGRES_PASSWORD=${DB_PASS:-SecretAeroPass123}
+      - POSTGRES_DB=${DB_NAME:-aeroguard_db}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./node-b-database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - aeroguard_net
+
+  # Node 3: MQTT Broker & Automated Backup
+  node-c-mqtt:
+    image: eclipse-mosquitto:2.0
+    container_name: aeroguard_node_c_mqtt
+    restart: always
+    volumes:
+      - ./node-c-mqtt-backup/mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    ports:
+      - "1883:1883"
+      - "8083:8083"
+    networks:
+      - aeroguard_net
+
+  backup-service:
+    build: ./node-c-mqtt-backup/backup-service
+    container_name: aeroguard_node_c_backup
+    restart: always
+    environment:
+      - DB_HOST=node-b-database
+      - DB_USER=${DB_USER:-aeroguard_user}
+      - PGPASSWORD=${DB_PASS:-SecretAeroPass123}
+      - DB_NAME=${DB_NAME:-aeroguard_db}
+    volumes:
+      - backup_volume:/backups
+    depends_on:
+      - node-b-database
+    networks:
+      - aeroguard_net
+
+  # Public Domain Tunneling (Cloudflare Tunnel - bonus)
+  cloudflared-tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: aeroguard_cloudflare_tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - node-a-backend
+      - node-c-mqtt
+    networks:
+      - aeroguard_net
+
+networks:
+  aeroguard_net:
+    driver: bridge
+
+volumes:
+  pgdata:
+  mosquitto_data:
+  backup_volume:

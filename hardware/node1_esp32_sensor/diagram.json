@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "author": "AeroGuard IoT",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_smoke",
+      "top": -120,
+      "left": -100,
+      "attrs": { "label": "MQ-2 Smoke (Analog)" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_co",
+      "top": -120,
+      "left": 100,
+      "attrs": { "label": "MQ-135 CO/AQI (Analog)" }
+    },
+    {
+      "type": "wokwi-rgb-led",
+      "id": "rgb_status",
+      "top": 120,
+      "left": 180,
+      "attrs": { "common": "cathode" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_red",
+      "top": 130,
+      "left": 110,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_green",
+      "top": 150,
+      "left": 110,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_blue",
+      "top": 170,
+      "left": 110,
+      "attrs": { "resistance": "220" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:GND.1", "pot_smoke:GND", "black", [ "v0" ] ],
+    [ "esp:3V3", "pot_smoke:VCC", "red", [ "v0" ] ],
+    [ "esp:34", "pot_smoke:SIG", "orange", [ "v0" ] ],
+    [ "esp:GND.1", "pot_co:GND", "black", [ "v0" ] ],
+    [ "esp:3V3", "pot_co:VCC", "red", [ "v0" ] ],
+    [ "esp:35", "pot_co:SIG", "purple", [ "v0" ] ],
+    [ "esp:25", "r_red:1", "red", [ "h0" ] ],
+    [ "r_red:2", "rgb_status:R", "red", [ "h0" ] ],
+    [ "esp:26", "r_green:1", "green", [ "h0" ] ],
+    [ "r_green:2", "rgb_status:G", "green", [ "h0" ] ],
+    [ "esp:27", "r_blue:1", "blue", [ "h0" ] ],
+    [ "r_blue:2", "rgb_status:B", "blue", [ "h0" ] ],
+    [ "esp:GND.2", "rgb_status:COM", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}

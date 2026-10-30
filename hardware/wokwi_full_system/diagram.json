@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "author": "AeroGuard IoT Dual-Breadboard Horizontal",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-breadboard",
+      "id": "bb1",
+      "top": -150,
+      "left": -600,
+      "attrs": {}
+    },
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp1",
+      "top": -90,
+      "left": -520,
+      "rotate": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_mq2",
+      "top": -140,
+      "left": -260,
+      "attrs": { "label": "MQ-2 Asap" }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_mq135",
+      "top": -50,
+      "left": -260,
+      "attrs": { "label": "MQ-135 CO/AQI" }
+    },
+    {
+      "type": "wokwi-rgb-led",
+      "id": "rgb1",
+      "top": 40,
+      "left": -250,
+      "attrs": { "common": "cathode" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_r",
+      "top": 35,
+      "left": -360,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_g",
+      "top": 55,
+      "left": -360,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_b",
+      "top": 75,
+      "left": -360,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-breadboard",
+      "id": "bb2",
+      "top": -150,
+      "left": 100,
+      "attrs": {}
+    },
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp2",
+      "top": -90,
+      "left": 180,
+      "rotate": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht22",
+      "top": -140,
+      "left": 440,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay",
+      "top": -40,
+      "left": 430,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 50,
+      "left": 440,
+      "attrs": { "hasLocalSound": "true" }
+    }
+  ],
+  "connections": [
+    [ "esp1:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp1:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp1:GND.1", "bb1:bn.1", "black", [ "v0" ] ],
+    [ "esp1:3V3", "bb1:bp.1", "red", [ "v0" ] ],
+    [ "bb1:bn.10", "pot_mq2:GND", "black", [ "v0" ] ],
+    [ "bb1:bp.10", "pot_mq2:VCC", "red", [ "v0" ] ],
+    [ "esp1:34", "pot_mq2:SIG", "orange", [ "v0" ] ],
+    [ "bb1:bn.15", "pot_mq135:GND", "black", [ "v0" ] ],
+    [ "bb1:bp.15", "pot_mq135:VCC", "red", [ "v0" ] ],
+    [ "esp1:35", "pot_mq135:SIG", "purple", [ "v0" ] ],
+    [ "esp1:25", "r_r:1", "red", [ "v0" ] ],
+    [ "r_r:2", "rgb1:R", "red", [ "h0" ] ],
+    [ "esp1:26", "r_g:1", "green", [ "v0" ] ],
+    [ "r_g:2", "rgb1:G", "green", [ "h0" ] ],
+    [ "esp1:27", "r_b:1", "blue", [ "v0" ] ],
+    [ "r_b:2", "rgb1:B", "blue", [ "h0" ] ],
+    [ "bb1:bn.22", "rgb1:COM", "black", [ "v0" ] ],
+    [ "esp2:GND.1", "bb2:bn.1", "black", [ "v0" ] ],
+    [ "esp2:3V3", "bb2:bp.1", "red", [ "v0" ] ],
+    [ "esp2:5V", "bb2:tp.1", "red", [ "v0" ] ],
+    [ "bb2:bn.10", "dht22:GND", "black", [ "v0" ] ],
+    [ "bb2:bp.10", "dht22:VCC", "red", [ "v0" ] ],
+    [ "esp2:4", "dht22:SDA", "green", [ "v0" ] ],
+    [ "bb2:bn.15", "relay:GND", "black", [ "v0" ] ],
+    [ "bb2:tp.15", "relay:VCC", "red", [ "v0" ] ],
+    [ "esp2:5", "relay:IN", "blue", [ "v0" ] ],
+    [ "bb2:bn.20", "buzzer:2", "black", [ "v0" ] ],
+    [ "esp2:16", "buzzer:1", "orange", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}

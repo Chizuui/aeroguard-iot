@@ -1,0 +1,200 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:mqtt_client/mqtt_client.dart';
+
+import '../config/app_config.dart';
+import '../models/telemetry.dart';
+import 'mqtt_client_factory.dart';
+
+enum BrokerState { disabled, connecting, connected, disconnected, failed }
+
+/// Wraps mqtt_client so the rest of the app only ever sees parsed snapshots.
+///
+/// Web builds must use the WebSocket listener (8083); Android/iOS can use
+/// either and we prefer WebSocket too so one port config covers both.
+class MqttService {
+  MqttClient? _client;
+  StreamSubscription<List<MqttReceivedMessage<MqttMessage>>>? _sub;
+
+  final _snapshots = StreamController<TelemetrySnapshot>.broadcast();
+  final _states = StreamController<BrokerState>.broadcast();
+
+  Stream<TelemetrySnapshot> get snapshots => _snapshots.stream;
+  Stream<BrokerState> get states => _states.stream;
+
+  BrokerState _state = BrokerState.disabled;
+  BrokerState get state => _state;
+
+  bool get isConnected => _state == BrokerState.connected;
+
+  TelemetrySnapshot _last = TelemetrySnapshot.empty;
+  TelemetrySnapshot get last => _last;
+
+  void _emit(BrokerState next) {
+    _state = next;
+    if (!_states.isClosed) _states.add(next);
+  }
+
+  /// Connects, subscribes to both sensor topics, and starts pushing parsed
+  /// snapshots on [snapshots]. Returns true when the broker accepted us.
+  Future<bool> connect({
+    required String host,
+    required int port,
+    required String clientId,
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    await disconnect();
+    if (host.trim().isEmpty) {
+      _emit(BrokerState.disabled);
+      return false;
+    }
+    _emit(BrokerState.connecting);
+
+    final id = clientId.trim().isEmpty
+        ? 'aeroguard-flutter-${DateTime.now().millisecondsSinceEpoch}'
+        : clientId.trim();
+
+    try {
+      final client = buildMqttClient(host: host, port: port, clientId: id);
+
+      client.logging(on: false);
+      client.keepAlivePeriod = 30;
+      client.autoReconnect = false; // Matikan autoReconnect agresif yang tabrakan dengan Android background pause
+      client.onDisconnected = () {
+        debugPrint('MQTT client disconnected');
+        _emit(BrokerState.disconnected);
+      };
+      client.onConnected = () {
+        debugPrint('MQTT client connected to $host:$port');
+        _emit(BrokerState.connected);
+      };
+
+      _client = client;
+      await client.connect().timeout(timeout);
+
+      if (client.connectionStatus?.state != MqttConnectionState.connected) {
+        _emit(BrokerState.failed);
+        return false;
+      }
+
+      client.subscribe(AppConfig.topicSmoke, MqttQos.atMostOnce);
+      client.subscribe(AppConfig.topicClimate, MqttQos.atMostOnce);
+      client.subscribe(AppConfig.topicStatus, MqttQos.atMostOnce);
+
+      _sub = client.updates?.listen(_onMessages);
+      _emit(BrokerState.connected);
+      return true;
+    } catch (err) {
+      debugPrint('MQTT connect gagal: $err');
+      _emit(BrokerState.failed);
+      return false;
+    }
+  }
+
+  Future<void> disconnect() async {
+    await _sub?.cancel();
+    _sub = null;
+    final client = _client;
+    _client = null;
+    if (client != null) {
+      try {
+        client.disconnect();
+      } catch (_) {
+        // Already gone; nothing to clean up.
+      }
+    }
+    if (_state == BrokerState.connected || _state == BrokerState.connecting) {
+      _emit(BrokerState.disconnected);
+    }
+  }
+
+  void _onMessages(List<MqttReceivedMessage<MqttMessage>> events) {
+    for (final event in events) {
+      final message = event.payload;
+      if (message is! MqttPublishMessage) continue;
+      final text = MqttPublishPayload.bytesToStringAsString(message.payload.message);
+      _handlePayload(event.topic, text);
+    }
+  }
+
+  void _handlePayload(String topic, String payload) {
+    Map<String, dynamic> json;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map<String, dynamic>) return;
+      json = decoded;
+    } catch (_) {
+      return;
+    }
+
+    if (topic == AppConfig.topicSmoke) {
+      final smoke = _num(json['smoke_adc']);
+      final air = _num(json['co_adc']);
+      final preheated = json['preheated'];
+      if (preheated == false) {
+        return;
+      }
+      // Mengambil status langsung dari server/hardware (tidak memproses manual di HP)
+      final serverStatus = json['status']?.toString();
+      final level = serverStatus != null
+          ? HazardLevel.fromStatus(serverStatus)
+          : _last.level;
+
+      _last = _last.copyWith(
+        smokePpm: smoke.round(),
+        airAqi: air.round(),
+        level: level,
+        receivedAt: DateTime.now(),
+      );
+      _snapshots.add(_last);
+    } else if (topic == AppConfig.topicClimate) {
+      final temp = _num(json['temperature']);
+      final humidity = _num(json['humidity']);
+      final fanVal = json['fan_state'];
+      final sirenVal = json['siren_state'];
+      final fanOn = fanVal == true || fanVal == 'ON' || fanVal == 1 || fanVal == 'true';
+      final sirenOn = sirenVal == true || sirenVal == 'ON' || sirenVal == 1 || sirenVal == 'true';
+
+      final serverStatus = json['status']?.toString();
+      final level = serverStatus != null
+          ? HazardLevel.fromStatus(serverStatus)
+          : _last.level;
+
+      _last = _last.copyWith(
+        temperature: temp,
+        humidity: humidity,
+        fanOn: fanOn,
+        sirenOn: sirenOn,
+        level: level,
+        receivedAt: DateTime.now(),
+      );
+      _snapshots.add(_last);
+    }
+  }
+
+  bool publishCommand(String topic, Map<String, dynamic> payload) {
+    final client = _client;
+    if (client == null || client.connectionStatus?.state != MqttConnectionState.connected) {
+      return false;
+    }
+    try {
+      final builder = MqttClientPayloadBuilder()..addString(jsonEncode(payload));
+      client.publishMessage(topic, MqttQos.atMostOnce, builder.payload!);
+      return true;
+    } catch (err) {
+      debugPrint('MQTT publish gagal: $err');
+      return false;
+    }
+  }
+
+  Future<void> dispose() async {
+    await disconnect();
+    await _snapshots.close();
+    await _states.close();
+  }
+
+  static double _num(Object? value) =>
+      value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
+}

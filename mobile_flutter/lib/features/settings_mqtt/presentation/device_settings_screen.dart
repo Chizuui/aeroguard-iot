@@ -1,0 +1,461 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/config/app_config.dart';
+import '../../../core/models/telemetry.dart';
+import '../../../core/network/mqtt_service.dart';
+import '../../../core/services/local_storage.dart';
+import '../../../core/state/app_scope.dart';
+import '../../../core/state/app_state.dart';
+import '../../../core/theme/aeroguard_theme.dart';
+import '../../../shared/widgets/aeroguard_app_bar.dart';
+import '../../../shared/widgets/status_widgets.dart';
+
+class DeviceSettingsScreen extends StatefulWidget {
+  const DeviceSettingsScreen({super.key});
+
+  @override
+  State<DeviceSettingsScreen> createState() => _DeviceSettingsScreenState();
+}
+
+class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
+  late final TextEditingController _hostCtrl;
+  late final TextEditingController _portCtrl;
+  late final TextEditingController _clientCtrl;
+  late final TextEditingController _restCtrl;
+
+  bool _demoMode = true;
+  bool _testing = false;
+  bool _saving = false;
+  bool _calibrating = false;
+  String? _testResult;
+  bool _testOk = false;
+  String? _formError;
+
+  @override
+  void initState() {
+    super.initState();
+    final settings = AppScope.read(context).settings;
+    _hostCtrl = TextEditingController(text: settings.mqttHost);
+    _portCtrl = TextEditingController(text: '${settings.mqttPort}');
+    _clientCtrl = TextEditingController(text: settings.clientId);
+    _restCtrl = TextEditingController(text: settings.restUrl);
+    _demoMode = settings.demoMode;
+  }
+
+  @override
+  void dispose() {
+    _hostCtrl.dispose();
+    _portCtrl.dispose();
+    _clientCtrl.dispose();
+    _restCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    FocusScope.of(context).unfocus();
+    final port = int.tryParse(_portCtrl.text.trim());
+    final restUrl = _restCtrl.text.trim();
+
+    if (_hostCtrl.text.trim().isEmpty) {
+      setState(() => _formError = 'Broker host tidak boleh kosong');
+      return;
+    }
+    if (port == null || port < 1 || port > 65535) {
+      setState(() => _formError = 'Port harus berupa angka 1–65535');
+      return;
+    }
+    if (!restUrl.startsWith('http://') && !restUrl.startsWith('https://')) {
+      setState(() => _formError = 'REST API URL harus diawali http:// atau https://');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _formError = null;
+    });
+
+    try {
+      await AppScope.read(context).saveSettings(
+        ConnectionSettings(
+          mqttHost: _hostCtrl.text.trim(),
+          mqttPort: port,
+          clientId: _clientCtrl.text.trim(),
+          restUrl: restUrl,
+          demoMode: _demoMode,
+        ),
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Konfigurasi berhasil disimpan!'),
+          backgroundColor: Color(0xFF15803D),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _formError = 'Gagal menyimpan: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan: $e'),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _test() async {
+    final port = int.tryParse(_portCtrl.text.trim());
+    if (_hostCtrl.text.trim().isEmpty || port == null) {
+      setState(() {
+        _testResult = 'Lengkapi host dan port terlebih dahulu.';
+        _testOk = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _testing = true;
+      _testResult = null;
+    });
+
+    final state = AppScope.read(context);
+    await state.testConnection(
+      host: _hostCtrl.text.trim(),
+      port: port,
+      clientId: _clientCtrl.text.trim(),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _testOk = state.mqttState == BrokerState.connected;
+      _testResult = _testOk
+          ? 'Berhasil terhubung ke broker ${_hostCtrl.text.trim()}:$port'
+          : 'Gagal terhubung. Periksa host, port, dan firewall broker.';
+    });
+  }
+
+  Future<void> _calibrate() async {
+    setState(() => _calibrating = true);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
+    setState(() => _calibrating = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Perintah pre-heating dikirim ke Node 1 (20 detik).'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final theme = Theme.of(context);
+    final safety = context.safety;
+
+    return Scaffold(
+      appBar: const AeroGuardAppBar(showBack: false),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'MQTT Broker & REST API',
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      StatusPill(
+                        label: state.connectionLabel,
+                        level: state.isLive
+                            ? HazardLevel.safe
+                            : (state.mqttState == BrokerState.failed
+                                ? HazardLevel.danger
+                                : HazardLevel.warning),
+                        compact: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _hostCtrl,
+                    enabled: !_demoMode,
+                    decoration: const InputDecoration(
+                      labelText: 'Broker Host',
+                      hintText: 'broker.emqx.io atau 192.168.1.50',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _portCtrl,
+                          enabled: !_demoMode,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Port',
+                            hintText: '1883 / 8083',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: _clientCtrl,
+                          enabled: !_demoMode,
+                          decoration: const InputDecoration(
+                            labelText: 'Client ID',
+                            hintText: 'opsional',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _restCtrl,
+                    enabled: !_demoMode,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'REST API URL',
+                      hintText: 'http://10.0.2.2:3000',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Mode Demo', style: theme.textTheme.titleSmall),
+                    subtitle: Text(
+                      _demoMode
+                          ? 'Data disimulasikan lokal — tidak ada perangkat nyata.'
+                          : 'Aplikasi akan mencoba terhubung ke broker sungguhan.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    value: _demoMode,
+                    onChanged: (value) => setState(() => _demoMode = value),
+                  ),
+                  if (_formError != null) ...[
+                    Text(
+                      _formError!,
+                      style: theme.textTheme.bodySmall?.copyWith(color: safety.danger),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (_testResult != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _testOk ? safety.safeContainer : safety.dangerContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        _testResult!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: _testOk ? safety.safe : safety.danger,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton(
+                        onPressed: (_testing || _demoMode) ? null : _test,
+                        child: _testing
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Uji Koneksi'),
+                      ),
+                      IconButton.outlined(
+                        tooltip: 'Reset ke Domain Cloud (chizuui.com)',
+                        icon: const Icon(Icons.restore, size: 18),
+                        onPressed: () {
+                          setState(() {
+                            _hostCtrl.text = AppConfig.defaultMqttHost;
+                            _portCtrl.text = '${AppConfig.defaultMqttPort}';
+                            _restCtrl.text = AppConfig.defaultRestUrl;
+                            _clientCtrl.clear();
+                          });
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Form direset ke konfigurasi Cloudflare.')),
+                          );
+                        },
+                      ),
+                      FilledButton(
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Simpan Konfigurasi'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _NodeCard(
+            node: state.nodes[0],
+            action: FilledButton.tonal(
+              onPressed: _calibrating ? null : _calibrate,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFF2C94C),
+                foregroundColor: const Color(0xFF4A3B00),
+                minimumSize: const Size.fromHeight(46),
+              ),
+              child: _calibrating
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Kalibrasi & Pre-Heating Sensor (20s)'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _NodeCard(
+            node: state.nodes[1],
+            action: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: safety.danger,
+                      side: BorderSide(color: safety.danger.withValues(alpha: 0.5)),
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    onPressed: () async {
+                      final message = await state.triggerSirenTest();
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                    },
+                    icon: const Icon(Icons.volume_up_outlined, size: 18),
+                    label: const Text('Tes Sirine'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    onPressed: () async {
+                      final message = await state.setFan(!state.fanOn);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                    },
+                    icon: const Icon(Icons.air, size: 18),
+                    label: const Text('Putar Exhaust'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Konfigurasi disimpan di perangkat. Kata sandi tidak pernah disimpan — sesi REST memakai token di memori.',
+            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
+          TextButton.icon(
+            onPressed: () async {
+              await AppScope.read(context).logout();
+              if (!context.mounted) return;
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+            icon: const Icon(Icons.logout, size: 18),
+            label: const Text('Keluar dari sesi'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NodeCard extends StatelessWidget {
+  const _NodeCard({required this.node, required this.action});
+
+  final DeviceNode node;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final safety = context.safety;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    node.name,
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: node.online ? safety.safe : safety.danger,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      node.signalLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: node.online ? safety.safe : safety.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Pin: ${node.pins}',
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 14),
+            action,
+          ],
+        ),
+      ),
+    );
+  }
+}

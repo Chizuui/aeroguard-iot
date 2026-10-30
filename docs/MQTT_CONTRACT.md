@@ -1,0 +1,108 @@
+# Kontrak MQTT & REST — AeroGuard
+
+Dokumen ini adalah sumber kebenaran untuk topik, payload, ambang, dan endpoint.
+Firmware, backend, dan aplikasi Flutter harus sama-sama mengikuti isi dokumen ini.
+
+## 1. Topik
+
+| Topik | QoS | Publisher | Subscriber | Retain |
+| :--- | :--- | :--- | :--- | :--- |
+| `aeroguard/room/smoke` | 0 | Node 1 | Node 2, backend, app | tidak |
+| `aeroguard/room/climate` | 0 | Node 2 | backend, app | tidak |
+| `aeroguard/room/control/fan` | 0 | app / backend | Node 2 | tidak |
+| `aeroguard/room/control/siren` | 0 | app / backend | Node 2 | tidak |
+| `aeroguard/room/status` | 0 | Node 2 (LWT) | backend, app | tidak |
+
+## 2. Payload
+
+### `aeroguard/room/smoke` — Node 1, tiap 2 detik
+```json
+{
+  "node_id": "ESP32-SENS-01",
+  "smoke_adc": 142,
+  "co_adc": 38,
+  "status": "AMAN",
+  "preheated": true,
+  "uptime_sec": 1240,
+  "timestamp": 1729420000
+}
+```
+| Field | Tipe | Catatan |
+| :--- | :--- | :--- |
+| `smoke_adc` | int | hasil moving average, satuan PPM terkalibrasi (lihat catatan) |
+| `co_adc` | int | indeks kualitas udara (AQI) |
+| `status` | string | `AMAN` \| `WASPADA` \| `BAHAYA` |
+| `preheated` | bool | `false` selama 20 detik pertama → **backend & app mengabaikan paket ini** |
+| `uptime_sec` | int | detik sejak boot |
+| `timestamp` | int | epoch detik (NTP; `0` bila NTP belum sinkron) |
+
+### `aeroguard/room/climate` — Node 2, tiap 3 detik
+```json
+{
+  "node_id": "ESP8266-ACT-01",
+  "temperature": 28.4,
+  "humidity": 62.0,
+  "fan_state": false,
+  "siren_state": false,
+  "timestamp": 1729420000
+}
+```
+
+### `aeroguard/room/control/fan`
+```json
+{"target": "exhaust_fan", "action": "ON", "source": "flutter_admin"}
+```
+`action`: `ON` | `OFF` | `AUTO`.
+- `ON`/`OFF` mengaktifkan *manual override* di Node 2 (tidak lagi mengikuti status sensor).
+- `AUTO` melepas override sehingga kontrol kembali otomatis dari status asap.
+
+### `aeroguard/room/control/siren`
+```json
+{"action": "TEST", "duration_sec": 3}
+```
+`action`: `ON` | `OFF` | `TEST`. `duration_sec` dibatasi 1–30 detik oleh firmware.
+
+### `aeroguard/room/status`
+```json
+{"node_id": "ESP8266-ACT-01", "online": true}
+```
+Dikirim sebagai *Last Will and Testament* (`online: false`) sehingga dashboard bisa menandai node offline tanpa polling.
+
+## 3. Ambang
+
+| Besaran | Waspada | Bahaya | Mengubah di |
+| :--- | ---: | ---: | :--- |
+| MQ-2 (PPM) | ≥ 200 | ≥ 300 | `hardware/node1/src/main.cpp` (`SMOKE_WARN`, `SMOKE_DANGER`) + `mobile_flutter/lib/core/config/app_config.dart` |
+| MQ-135 (AQI) | ≥ 100 | ≥ 200 | `CO_WARN`, `CO_DANGER` + `AppConfig.airWarning/airDanger` |
+| Suhu (°C) | ≥ 35 | ≥ 50 | `AppConfig.tempWarning/tempDanger`; fail-safe lokal firmware `FAILSAFE_TEMPERATURE_C` |
+| Rate-of-rise | ≥ 2.0 °C/menit | — | `cloud/node-a-backend/src/services/analytics.service.ts` |
+
+> **Catatan satuan.** Sensor MQ mengeluarkan tegangan analog, bukan PPM langsung. Nilai `smoke_adc` dipakai apa adanya sebagai indeks 0–4095 dan diberi label "PPM terkalibrasi" setelah kalibrasi lapangan. Untuk laporan akademik, sebutkan ini sebagai *relative index* bila kalibrasi gas standar belum dilakukan.
+
+## 4. REST API (Node A)
+
+Base URL: `http://<ip-vm>:3000`
+
+| Method | Path | Auth | Keterangan |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/v1/health` | — | status DB, MQTT, push |
+| POST | `/api/v1/auth/login` | — | `{email,password}` → `{token,user}` |
+| GET | `/api/v1/telemetry/latest` | Bearer | baris terbaru |
+| GET | `/api/v1/telemetry/history?range=24h&limit=300` | Bearer | `range`: `24h`\|`7d`\|`30d` |
+| GET | `/api/v1/telemetry/summary?range=24h` | Bearer | puncak, rata-rata, jumlah sampel, insiden |
+| GET | `/api/v1/telemetry/export-csv?range=24h` | Bearer | `text/csv` dengan header |
+| POST | `/api/v1/devices/fan` | Bearer | `{action: ON\|OFF\|AUTO}` |
+| POST | `/api/v1/devices/siren` | Bearer | `{action: TEST, duration_sec: 3}` |
+
+Respons error selalu `{ "message": "..." }` (auth) atau `{ "error": "..." }` (internal).
+
+## 5. Skema Database (Node B)
+
+```sql
+telemetry_logs(id, node_id, smoke_adc, co_adc, temperature, humidity, status, recorded_at)
+incident_events(id, event_type, severity, description, fan_triggered, siren_triggered, created_at)
+```
+
+`event_type`: `SMOKE_DANGER` | `SMOKE_WARNING` | `RATE_OF_RISE`.
+`severity`: `CRITICAL` | `WARNING`.
+Insiden yang sama di-*debounce* 30 detik agar lonjakan tidak membanjiri tabel.

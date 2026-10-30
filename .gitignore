@@ -1,0 +1,45 @@
+# Node / backend
+node_modules/
+cloud/node-a-backend/dist/
+*.log
+
+# Env & secrets
+.env
+!.env.example
+cloud/tunnel/*.json
+cloud/firebase-service-account.json
+cloud/deploy/node_modules/
+cloud/deploy/package-lock.json
+
+# Flutter / Dart
+mobile_flutter/.dart_tool/
+mobile_flutter/build/
+mobile_flutter/.flutter-plugins
+mobile_flutter/.flutter-plugins-dependencies
+mobile_flutter/android/.gradle/
+mobile_flutter/android/local.properties
+mobile_flutter/android/app/debug/
+mobile_flutter/android/app/profile/
+mobile_flutter/android/app/release/
+mobile_flutter/ios/Pods/
+
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Local reference material (Figma screenshots used during development)
+.figma_refs/
+# Temporary / build test files
+*.tar.gz
+*.zip
+mobile_flutter/2026-10-22-201638-cuserschizuidownloadsaeroguardgenesismaste.txt
+**/.kotlin/
+mobile_flutter/android/build/

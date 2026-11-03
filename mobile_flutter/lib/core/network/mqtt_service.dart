@@ -82,6 +82,8 @@ class MqttService {
       client.subscribe(AppConfig.topicSmoke, MqttQos.atMostOnce);
       client.subscribe(AppConfig.topicClimate, MqttQos.atMostOnce);
       client.subscribe(AppConfig.topicStatus, MqttQos.atMostOnce);
+      client.subscribe('aeroguard/node1/sensors', MqttQos.atMostOnce);
+      client.subscribe('aeroguard/actuator/control', MqttQos.atMostOnce);
 
       _sub = client.updates?.listen(_onMessages);
       _emit(BrokerState.connected);
@@ -129,35 +131,52 @@ class MqttService {
       return;
     }
 
-    if (topic == AppConfig.topicSmoke) {
-      final smoke = _num(json['smoke_adc']);
-      final air = _num(json['co_adc']);
+    if (topic == AppConfig.topicSmoke || topic == 'aeroguard/node1/sensors') {
+      final smoke = _num(json['smoke_adc'] ?? json['mq2']);
+      final air = _num(json['co_adc'] ?? json['mq135']);
       final preheated = json['preheated'];
       if (preheated == false) {
         return;
       }
-      // Mengambil status langsung dari server/hardware (tidak memproses manual di HP)
-      final serverStatus = json['status']?.toString();
+      final serverStatus = (json['status'] ?? json['level'])?.toString();
       final level = serverStatus != null
           ? HazardLevel.fromStatus(serverStatus)
           : _last.level;
 
+      final temp = json['temperature'] != null || json['temp'] != null
+          ? _num(json['temperature'] ?? json['temp'])
+          : _last.temperature;
+      final hum = json['humidity'] != null || json['hum'] != null
+          ? _num(json['humidity'] ?? json['hum'])
+          : _last.humidity;
+
+      final fanVal = json['fan_state'] ?? json['fan'];
+      final sirenVal = json['siren_state'] ?? json['buzzer'];
+      final pumpVal = json['pump_state'] ?? json['pump'];
+
       _last = _last.copyWith(
         smokePpm: smoke.round(),
         airAqi: air.round(),
+        temperature: temp,
+        humidity: hum,
+        fanOn: fanVal != null ? (fanVal == true || fanVal == 'ON' || fanVal == 'true') : _last.fanOn,
+        sirenOn: sirenVal != null ? (sirenVal == true || sirenVal == 'ON' || sirenVal == 'true') : _last.sirenOn,
+        pumpOn: pumpVal != null ? (pumpVal == true || pumpVal == 'ON' || pumpVal == 'true') : _last.pumpOn,
         level: level,
         receivedAt: DateTime.now(),
       );
       _snapshots.add(_last);
     } else if (topic == AppConfig.topicClimate) {
-      final temp = _num(json['temperature']);
-      final humidity = _num(json['humidity']);
-      final fanVal = json['fan_state'];
-      final sirenVal = json['siren_state'];
+      final temp = _num(json['temperature'] ?? json['temp']);
+      final humidity = _num(json['humidity'] ?? json['hum']);
+      final fanVal = json['fan_state'] ?? json['fan'];
+      final sirenVal = json['siren_state'] ?? json['buzzer'];
+      final pumpVal = json['pump_state'] ?? json['pump'];
       final fanOn = fanVal == true || fanVal == 'ON' || fanVal == 1 || fanVal == 'true';
       final sirenOn = sirenVal == true || sirenVal == 'ON' || sirenVal == 1 || sirenVal == 'true';
+      final pumpOn = pumpVal == true || pumpVal == 'ON' || pumpVal == 1 || pumpVal == 'true';
 
-      final serverStatus = json['status']?.toString();
+      final serverStatus = (json['status'] ?? json['level'])?.toString();
       final level = serverStatus != null
           ? HazardLevel.fromStatus(serverStatus)
           : _last.level;
@@ -166,8 +185,23 @@ class MqttService {
         temperature: temp,
         humidity: humidity,
         fanOn: fanOn,
+        pumpOn: pumpOn,
         sirenOn: sirenOn,
         level: level,
+        receivedAt: DateTime.now(),
+      );
+      _snapshots.add(_last);
+    } else if (topic == 'aeroguard/actuator/control') {
+      final fanVal = json['fan'];
+      final sirenVal = json['buzzer'];
+      final pumpVal = json['pump'];
+      final serverStatus = (json['status'] ?? json['level'])?.toString();
+
+      _last = _last.copyWith(
+        fanOn: fanVal != null ? (fanVal == true || fanVal == 'ON' || fanVal == 'true') : _last.fanOn,
+        sirenOn: sirenVal != null ? (sirenVal == true || sirenVal == 'ON' || sirenVal == 'true') : _last.sirenOn,
+        pumpOn: pumpVal != null ? (pumpVal == true || pumpVal == 'ON' || pumpVal == 'true') : _last.pumpOn,
+        level: serverStatus != null ? HazardLevel.fromStatus(serverStatus) : _last.level,
         receivedAt: DateTime.now(),
       );
       _snapshots.add(_last);

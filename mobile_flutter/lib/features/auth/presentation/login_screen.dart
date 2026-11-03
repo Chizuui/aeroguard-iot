@@ -166,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       final state = AppScope.read(context);
-      final restored = await state.restoreSession();
+      final restored = await state.restoreSession(bypassBiometric: true);
       if (!mounted) return;
       if (restored) {
         _goToDashboard(greeting: state.userName);

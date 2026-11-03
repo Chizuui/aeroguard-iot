@@ -35,6 +35,7 @@ class TelemetrySnapshot {
     required this.humidity,
     required this.level,
     this.fanOn = false,
+    this.pumpOn = false,
     this.sirenOn = false,
     this.receivedAt,
   });
@@ -45,6 +46,7 @@ class TelemetrySnapshot {
   final double humidity;
   final HazardLevel level;
   final bool fanOn;
+  final bool pumpOn;
   final bool sirenOn;
   final DateTime? receivedAt;
 
@@ -55,7 +57,6 @@ class TelemetrySnapshot {
     humidity: 0,
     level: HazardLevel.safe,
   );
-
   TelemetrySnapshot copyWith({
     int? smokePpm,
     int? airAqi,
@@ -63,6 +64,7 @@ class TelemetrySnapshot {
     double? humidity,
     HazardLevel? level,
     bool? fanOn,
+    bool? pumpOn,
     bool? sirenOn,
     DateTime? receivedAt,
   }) {
@@ -73,6 +75,7 @@ class TelemetrySnapshot {
       humidity: humidity ?? this.humidity,
       level: level ?? this.level,
       fanOn: fanOn ?? this.fanOn,
+      pumpOn: pumpOn ?? this.pumpOn,
       sirenOn: sirenOn ?? this.sirenOn,
       receivedAt: receivedAt ?? this.receivedAt,
     );

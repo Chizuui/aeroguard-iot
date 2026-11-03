@@ -1,0 +1,13 @@
+[Unit]
+Description=Ngrok TCP Tunnel Port 1883
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/ngrok tcp 1883 --log=stdout
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

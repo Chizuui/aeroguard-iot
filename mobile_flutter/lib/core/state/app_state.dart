@@ -106,8 +106,8 @@ class AppState extends ChangeNotifier {
   }
 
   bool get fanOn => _live.fanOn;
+  bool get pumpOn => _live.pumpOn;
   bool get sirenOn => _live.sirenOn;
-
   bool _sirenTesting = false;
   bool get sirenTesting => _sirenTesting;
 
@@ -377,12 +377,18 @@ class AppState extends ChangeNotifier {
   bool get isGoogleLinked => auth.isGoogleLinked;
 
   /// Verifikasi sesi tersimpan: tukar token Firebase terbaru ke Node A.
-  /// Jika offline atau server belum siap, tetap pertahankan sesi lokal dengan info dari Firebase.
-  Future<bool> restoreSession() async {
+  Future<bool> restoreSession({bool bypassBiometric = false}) async {
     final user = auth.currentUser;
     if (user == null) return false;
 
-    // Set identitas awal dari Firebase user
+    // Jika pengguna mengaktifkan login fingerprint, jangan langsung set _authenticated = true
+    // Biarkan aplikasi menunggu pemindaian sidik jari fisik terlebih dahulu di layar login
+    final isBio = await storage.isBiometricEnabled();
+    if (isBio && !bypassBiometric) {
+      return false;
+    }
+
+    // Set identitas dari Firebase user
     _authenticated = true;
     _userEmail = user.email ?? '';
     _userName = user.displayName?.isNotEmpty == true

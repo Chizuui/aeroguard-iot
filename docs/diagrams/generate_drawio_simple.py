@@ -138,13 +138,81 @@ def save(d, filename):
 # 1. ARSITEKTUR RINGKAS (sesuai implementasi)
 # =============================================================================
 def simple_arsitektur():
+    """Versi SIMPLE (dibekukan): identik dengan commit e9c96bc.
+
+    JANGAN ubah fungsi ini. Versi lengkap ada di build_arsitektur_lengkap().
+    """
+    d = D("AeroGuard - Arsitektur Ringkas", 1700, 980)
+
+    d.title("AEROGUARD IoT — ARSITEKTUR RINGKAS", 60, 28)
+    d.title("Sesuai kode yang sudah ada. Kedua node (ESP32 WROOM-32D 38-pin) masih rencana perakitan.",
+            60, 64, 13, MUTED, 1200)
+
+    d.title("PERANGKAT IoT", 90, 120, 14, MUTED)
+    n1 = d.plan_box(
+        "<b>NODE 1 · SENSOR (MASIH RENCANA)</b><br>"
+        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin + MQ-2 + MQ-135 + DHT22<br>"
+        "Klasifikasi AMAN / WASPADA / BAHAYA<br>dilakukan <b>di device</b></font>",
+        70, 160, 380, 130, BLUE_S, BLUE_F)
+    n2 = d.plan_box(
+        "<b>NODE 2 · AKTUATOR (MASIH RENCANA)</b><br>"
+        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin + DHT22<br>"
+        "Kirim suhu, kelembapan, fan_state, siren_state</font>",
+        70, 330, 380, 130, GREEN_S, GREEN_F)
+
+    broker = d.box("<b>BROKER MQTT · MOSQUITTO</b><br>"
+                   "<font style='font-size:10px'>aeroguard/room/smoke (2 detik)<br>"
+                   "aeroguard/room/climate (3 detik)</font>",
+                   560, 220, 300, 130, ORANGE_S, ORANGE_F)
+
+    backend = d.box("<b>BACKEND · NODE A</b><br>"
+                    "<font style='font-size:10px'>Node.js :3000<br>"
+                    "subscribe MQTT → moving average → rate-of-rise<br>"
+                    "catat insiden (debounce 30 detik)<br>REST /api/v1/* + Swagger /docs</font>",
+                    950, 165, 340, 170, PURPLE_S, PURPLE_F)
+
+    db = d.box("<b>DATABASE · NODE B</b><br>"
+               "<font style='font-size:10px'>PostgreSQL<br>telemetry_logs<br>incident_events</font>",
+               1400, 180, 250, 140, TEAL_S, TEAL_F)
+
+    backup = d.box("<b>BACKUP · NODE C</b><br>"
+                   "<font style='font-size:10px'>pg_dump harian 02:00<br>file .sql.gz</font>",
+                   1400, 370, 250, 110, ORANGE_S, ORANGE_F)
+
+    app = d.box("<b>APLIKASI FLUTTER</b><br>"
+                "<font style='font-size:10px'>Live: MQTT (1883 / WS 8083)<br>"
+                "Gauge · Denah 3D · Riwayat · Alert</font>",
+                560, 620, 300, 120, BLUE_S, BLUE_F)
+    rest_client = d.box("<b>Riwayat &amp; Export CSV</b><br>"
+                        "<font style='font-size:10px'>HTTP GET ke REST API</font>",
+                        950, 620, 340, 90, GREY_S, GREY_F)
+
+    d.edge(n1, broker, "publish JSON<br>+ status", BLUE_S, 2, exit=(1, 0.5), entry=(0, 0.3))
+    d.edge(n2, broker, "publish JSON", GREEN_S, 2, exit=(1, 0.5), entry=(0, 0.7))
+    d.edge(broker, backend, "consume", ORANGE_S, 2, exit=(1, 0.5), entry=(0, 0.5))
+    d.edge(backend, db, "simpan log<br>+ insiden", TEAL_S, 2, exit=(1, 0.35), entry=(0, 0.35))
+    d.edge(backend, backup, "jadwal backup", ORANGE_S, 2, exit=(1, 0.75), entry=(0, 0.5))
+    d.edge(broker, app, "data live", BLUE_S, 2, exit=(0.5, 1), entry=(0.3, 0))
+    d.edge(backend, rest_client, "REST JSON", PURPLE_S, 2, exit=(0.7, 1), entry=(0.5, 0))
+    d.edge(rest_client, app, "", GREY_S, 2, exit=(0, 0.8), entry=(1, 0.8))
+
+    d.title("Catatan: alur perintah aktuator (relay kipas, sirine) sudah ada di backend & firmware, "
+            "tetapi sengaja tidak digambar karena diagram ini fokus alur data.", 70, 800, 12, MUTED, 1500)
+    d.title("Kedua node memakai board yang sama: ESP32 WROOM-32D 38-pin (2 unit).",
+            70, 830, 12, MUTED, 1500)
+    return save(d, "aeroguard_simple_arsitektur.drawio")
+
+
+# =============================================================================
+# 1b. ARSITEKTUR LENGKAP (grid 4 kolom) — terpisah dari versi simple
+# =============================================================================
+def build_arsitektur_lengkap():
     """Diagram arsitektur versi LENGKAP, ditata pada grid 4 kolom yang konsisten."""
     d = D("AeroGuard - Arsitektur Lengkap", 2160, 1560)
 
-    # ---- Grid kolom: X = 60 | 620 | 1180 | 1640 ; lebar 500 ; jarak 60 ----
+    # ---- Grid kolom: X = 60 | 620 | 1180 | 1740 ; lebar 440 ----
     C1, C2, C3, C4 = 60, 620, 1180, 1740
     W = 440
-    GAP = 120
 
     d.title("AEROGUARD IoT — ARSITEKTUR LENGKAP", C1, 30, 26)
     d.title("Alur data sensor: Perangkat → Broker → Backend → Database → Aplikasi. "
@@ -213,7 +281,6 @@ def simple_arsitektur():
         "Dashboard (gauge) · Denah 3D<br>Riwayat (grafik) · Alert</font>",
         C1, 575, W, 150, BLUE_S, BLUE_F)
 
-    # Dua jalur ke aplikasi, dipisah rapi secara vertikal
     live_lane = d.box(
         "<b>JALUR A · DATA LIVE</b><br>"
         "<font style='font-size:10px'>MQTT langsung dari broker<br>"
@@ -257,15 +324,15 @@ def simple_arsitektur():
     d.box("LEGENDA", C1, ly, W, 34, GREY_S, "#FFFFFF", fs=13)
 
     legend = [
-        ("#FFFFFF", BLUE_S, "Biru putus-putus", "data live (push) — broker → aplikasi"),
-        ("#FFFFFF", PURPLE_S, "Ungu", "data riwayat (pull) — aplikasi ⇄ backend"),
-        ("#FFFFFF", ORANGE_S, "Oranye", "broker meneruskan pesan &amp; jadwal backup"),
-        ("#FFFFFF", TEAL_S, "Hijau tua", "penyimpanan ke database (INSERT)"),
-        ("#FFFFFF", GREEN_S, "Hijau", "publisher Node 2 (iklim)"),
-        ("#FFFFFF", BLUE_S, "Biru", "publisher Node 1 (sensor)"),
+        (BLUE_S, "Biru putus-putus", "data live (push) — broker → aplikasi"),
+        (PURPLE_S, "Ungu", "data riwayat (pull) — aplikasi ⇄ backend"),
+        (ORANGE_S, "Oranye", "broker meneruskan pesan &amp; jadwal backup"),
+        (TEAL_S, "Hijau tua", "penyimpanan ke database (INSERT)"),
+        (GREEN_S, "Hijau", "publisher Node 2 (iklim)"),
+        (BLUE_S, "Biru", "publisher Node 1 (sensor)"),
     ]
     y = ly + 50
-    for _, col, name, desc in legend:
+    for col, name, desc in legend:
         d.box("", C1, y, 18, 18, col, "#FFFFFF", bold=False, radius=0)
         d.title(f"<b>{name}</b> — {desc}", C1 + 30, y - 6, 12, INK, 1050)
         y += 34
@@ -376,6 +443,7 @@ def simple_usecase():
 
 
 if __name__ == "__main__":
-    simple_arsitektur()
+    simple_arsitektur()          # versi SIMPLE (dibekukan, jangan diubah)
+    build_arsitektur_lengkap()   # versi LENGKAP (file terpisah)
     simple_dfd()
     simple_usecase()

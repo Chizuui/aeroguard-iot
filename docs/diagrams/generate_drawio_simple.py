@@ -138,72 +138,164 @@ def save(d, filename):
 # 1. ARSITEKTUR RINGKAS (sesuai implementasi)
 # =============================================================================
 def simple_arsitektur():
-    d = D("AeroGuard - Arsitektur Ringkas", 1700, 980)
+    d = D("AeroGuard - Arsitektur Ringkas", 2000, 1500)
 
-    d.title("AEROGUARD IoT — ARSITEKTUR RINGKAS", 60, 28)
-    d.title("Sesuai kode yang sudah ada. Kedua node (ESP32 WROOM-32D 38-pin) masih rencana perakitan.",
-            60, 64, 13, MUTED, 1200)
+    d.title("AEROGUARD IoT — ARSITEKTUR RINGKAS (LENGKAP)", 60, 24, 24)
+    d.title("Alur data sensor dari perangkat → broker → backend → database → aplikasi. "
+            "Kedua node ESP32 masih rencana perakitan.", 60, 62, 13, MUTED, 1600)
 
-    # --- Layer perangkat (rencana) ---
-    d.title("PERANGKAT IoT", 90, 120, 14, MUTED)
+    # ================= LAYER PERANGKAT =================
+    d.box("LAYER 1 · PERANGKAT IoT (edge)", 60, 110, 560, 300, "#DADCE0", "#FAFBFC", fs=13,
+          bold=True, align="center", radius=2)
+
     n1 = d.plan_box(
-        "<b>NODE 1 · SENSOR (MASIH RENCANA)</b><br>"
-        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin + MQ-2 + MQ-135 + DHT22<br>"
-        "Klasifikasi AMAN / WASPADA / BAHAYA<br>dilakukan <b>di device</b></font>",
-        70, 160, 380, 130, BLUE_S, BLUE_F)
+        "<b>NODE 1 · SENSOR</b> &nbsp;<span style='color:#B91C1C'>(MASIH RENCANA)</span><br>"
+        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin<br>"
+        "MQ-2 (asap) · MQ-135 (CO) · DHT22 (suhu/RH)<br>"
+        "<b>Menilai sendiri:</b> AMAN / WASPADA / BAHAYA<br>"
+        "Kirim tiap <b>2 detik</b> ke topik smoke</font>",
+        80, 165, 520, 130, BLUE_S, BLUE_F)
+
     n2 = d.plan_box(
-        "<b>NODE 2 · AKTUATOR (MASIH RENCANA)</b><br>"
-        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin + DHT22<br>"
-        "Kirim suhu, kelembapan, fan_state, siren_state</font>",
-        70, 330, 380, 130, GREEN_S, GREEN_F)
+        "<b>NODE 2 · AKTUATOR + IKLIM</b> &nbsp;<span style='color:#B91C1C'>(MASIH RENCANA)</span><br>"
+        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin (board sama)<br>"
+        "DHT22 · Relay kipas · Sirine (tidak digambar)<br>"
+        "Kirim tiap <b>3 detik</b> ke topik climate</font>",
+        80, 315, 520, 80, GREEN_S, GREEN_F)
 
-    # --- Broker ---
-    broker = d.box("<b>BROKER MQTT · MOSQUITTO</b><br>"
-                   "<font style='font-size:10px'>aeroguard/room/smoke (2 detik)<br>"
-                   "aeroguard/room/climate (3 detik)</font>",
-                   560, 220, 300, 130, ORANGE_S, ORANGE_F)
+    # ================= BROKER =================
+    broker = d.box(
+        "<b>BROKER MQTT · MOSQUITTO</b> (Node C)<br>"
+        "<font style='font-size:10px'>VPS 192.168.54.80 · port 1883 (TCP) / 8083 (WebSocket)<br><br>"
+        "Topik <b>aeroguard/room/smoke</b> &nbsp;→ tiap 2 detik<br>"
+        "Topik <b>aeroguard/room/climate</b> → tiap 3 detik<br><br>"
+        "Tugas: <b>meneruskan pesan</b> ke semua pelanggan topik</font>",
+        760, 175, 460, 200, ORANGE_S, ORANGE_F)
 
-    # --- Backend ---
-    backend = d.box("<b>BACKEND · NODE A</b><br>"
-                    "<font style='font-size:10px'>Node.js :3000<br>"
-                    "subscribe MQTT → moving average → rate-of-rise<br>"
-                    "catat insiden (debounce 30 detik)<br>REST /api/v1/* + Swagger /docs</font>",
-                    950, 165, 340, 170, PURPLE_S, PURPLE_F)
+    # ================= BACKEND =================
+    backend = d.box(
+        "<b>BACKEND · NODE A</b><br>"
+        "<font style='font-size:10px'>Node.js + TypeScript · port 3000<br><br>"
+        "<b>Subscriber</b> kedua topik di atas<br>"
+        "<b>Moving average</b> → meredam lonjakan sesaat<br>"
+        "<b>Rate-of-rise</b> → deteksi suhu naik ≥2 °C/menit<br>"
+        "<b>Catat insiden</b> (debounce 30 detik)<br><br>"
+        "REST API /api/v1/* &nbsp;·&nbsp; Swagger /docs</font>",
+        1360, 160, 560, 230, PURPLE_S, PURPLE_F)
 
-    # --- Database ---
-    db = d.box("<b>DATABASE · NODE B</b><br>"
-               "<font style='font-size:10px'>PostgreSQL<br>telemetry_logs<br>incident_events</font>",
-               1400, 180, 250, 140, TEAL_S, TEAL_F)
+    # ================= DATABASE + BACKUP =================
+    db = d.box(
+        "<b>DATABASE · NODE B</b><br>"
+        "<font style='font-size:10px'>PostgreSQL 15<br><br>"
+        "<b>telemetry_logs</b><br>smoke_adc · co_adc · suhu · RH · status · waktu<br><br>"
+        "<b>incident_events</b><br>jenis · tingkat · waktu kejadian</font>",
+        1360, 470, 560, 180, TEAL_S, TEAL_F)
 
-    # --- Backup ---
-    backup = d.box("<b>BACKUP · NODE C</b><br>"
-                   "<font style='font-size:10px'>pg_dump harian 02:00<br>file .sql.gz</font>",
-                   1400, 370, 250, 110, ORANGE_S, ORANGE_F)
+    backup = d.box(
+        "<b>BACKUP · NODE C</b><br>"
+        "<font style='font-size:10px'>pg_dump otomatis tiap hari <b>02:00</b><br>"
+        "disimpan sebagai file .sql.gz</font>",
+        1360, 700, 560, 90, ORANGE_S, ORANGE_F)
 
-    # --- Aplikasi ---
-    app = d.box("<b>APLIKASI FLUTTER</b><br>"
-                "<font style='font-size:10px'>Live: MQTT (1883 / WS 8083)<br>"
-                "Gauge · Denah 3D · Riwayat · Alert</font>",
-                560, 620, 300, 120, BLUE_S, BLUE_F)
-    rest_client = d.box("<b>Riwayat &amp; Export CSV</b><br>"
-                        "<font style='font-size:10px'>HTTP GET ke REST API</font>",
-                        950, 620, 340, 90, GREY_S, GREY_F)
+    # ================= APLIKASI =================
+    app = d.box(
+        "<b>APLIKASI FLUTTER</b> (thin client)<br>"
+        "<font style='font-size:10px'>Android / Web · tidak menghitung ulang data<br><br>"
+        "<b>Dashboard</b> gauge asap/CO/suhu + status<br>"
+        "<b>Denah 3D</b> posisi node di ruangan<br>"
+        "<b>Riwayat</b> grafik tren<br>"
+        "<b>Alert</b> notifikasi bahaya</font>",
+        80, 560, 520, 230, BLUE_S, BLUE_F)
 
-    # --- Panah ---
-    d.edge(n1, broker, "publish JSON<br>+ status", BLUE_S, 2, exit=(1, 0.5), entry=(0, 0.3))
-    d.edge(n2, broker, "publish JSON", GREEN_S, 2, exit=(1, 0.5), entry=(0, 0.7))
-    d.edge(broker, backend, "consume", ORANGE_S, 2, exit=(1, 0.5), entry=(0, 0.5))
-    d.edge(backend, db, "simpan log<br>+ insiden", TEAL_S, 2, exit=(1, 0.35), entry=(0, 0.35))
-    d.edge(backend, backup, "jadwal backup", ORANGE_S, 2, exit=(1, 0.75), entry=(0, 0.5))
-    d.edge(broker, app, "data live", BLUE_S, 2, exit=(0.5, 1), entry=(0.3, 0))
-    d.edge(backend, rest_client, "REST JSON", PURPLE_S, 2, exit=(0.7, 1), entry=(0.5, 0))
-    d.edge(rest_client, app, "", GREY_S, 2, exit=(0, 0.8), entry=(1, 0.8))
+    history = d.box(
+        "<b>REST Client di dalam aplikasi</b><br>"
+        "<font style='font-size:10px'>HTTP GET /api/v1/telemetry/&lt;latest|history|summary&gt;<br>"
+        "dan /export-csv (unduh berkas CSV)</font>",
+        760, 560, 460, 110, GREY_S, GREY_F)
 
-    # --- Kontrol (di luar cakupan diagram, hanya catatan) ---
-    d.title("Catatan: alur perintah aktuator (relay kipas, sirine) sudah ada di backend & firmware, "
-            "tetapi sengaja tidak digambar karena diagram ini fokus alur data.", 70, 800, 12, MUTED, 1500)
-    d.title("Kedua node memakai board yang sama: ESP32 WROOM-32D 38-pin (2 unit).",
-            70, 830, 12, MUTED, 1500)
+    # ================= PANAH + KETERANGAN =================
+    d.edge(n1, broker,
+           "<b>PUBLISH</b> JSON + field status<br>tiap 2 detik → topik …/smoke",
+           BLUE_S, 3, exit=(1, 0.35), entry=(0, 0.3))
+    d.edge(n2, broker,
+           "<b>PUBLISH</b> suhu, RH,<br>fan_state, siren_state<br>tiap 3 detik → …/climate",
+           GREEN_S, 3, exit=(1, 0.6), entry=(0, 0.75))
+
+    d.edge(broker, backend,
+           "<b>CONSUME</b> (subscribe)<br>backend menerima<br>paket yang sama",
+           ORANGE_S, 3, exit=(1, 0.35), entry=(0, 0.35))
+
+    d.edge(backend, db,
+           "<b>INSERT</b> baris telemetri<br>+ catat insiden",
+           TEAL_S, 3, exit=(1, 0.3), entry=(0, 0.3))
+    d.edge(backend, backup,
+           "<b>jadwal</b> dump harian 02:00<br>(Node C mengambil dari Node B)",
+           ORANGE_S, 2, dashed=True, exit=(1, 0.85), entry=(0, 0.3))
+
+    # Live (push)
+    d.edge(broker, app,
+           "<b>DELIVER · data live (push)</b><br>langsung tanpa lewat backend<br>"
+           "dipakai untuk gauge &amp; status warna",
+           BLUE_S, 3, exit=(0.25, 1), entry=(0.75, 0), dashed=True)
+
+    # REST (pull): app -> restclient -> backend
+    d.edge(app, history, "<b>minta data</b><br>(buka layar Riwayat)", GREY_S, 2,
+           exit=(0.85, 0), entry=(0, 0.5))
+    d.edge(history, backend,
+           "<b>HTTP GET</b> ke REST API<br>(diambil dari database)",
+           PURPLE_S, 2, exit=(1, 0.35), entry=(0.55, 1))
+    d.edge(backend, history,
+           "<b>REST JSON</b> / CSV<br>(pull, hanya saat diminta)",
+           PURPLE_S, 2, exit=(0.75, 1), entry=(0.5, 1))
+
+    # ================= LEGENDA =================
+    d.title("KETERANGAN JALUR DATA", 80, 860, 15, BLUE_S, 700)
+
+    d.box("", 80, 895, 22, 22, BLUE_S, "#FFFFFF", bold=False, radius=0)
+    d.title("<b>Garis biru (putus-putus)</b> = data LIVE dari broker langsung ke aplikasi "
+            "(dorong/push, tanpa ditunda). Nilainya selalu data terbaru.", 115, 892, 12.5, INK, 1750)
+
+    d.box("", 80, 935, 22, 22, PURPLE_S, "#FFFFFF", bold=False, radius=0)
+    d.title("<b>Garis ungu</b> = data RIWAYAT lewat REST API (tarik/pull). "
+            "Dipakai layar Riwayat &amp; Ekspor CSV; datanya dibaca dari database.", 115, 932, 12.5, INK, 1750)
+
+    d.box("", 80, 975, 22, 22, ORANGE_S, "#FFFFFF", bold=False, radius=0)
+    d.title("<b>Garis oranye</b> = jalur broker &amp; jadwal backup. "
+            "Broker hanya meneruskan pesan, tidak mengolah data.", 115, 972, 12.5, INK, 1750)
+
+    d.box("", 80, 1015, 22, 22, TEAL_S, "#FFFFFF", bold=False, radius=0)
+    d.title("<b>Garis hijau tua</b> = penyimpanan ke database (INSERT).", 115, 1012, 12.5, INK, 1750)
+
+    d.box("", 80, 1055, 22, 22, GREEN_S, "#FFFFFF", bold=False, radius=0)
+    d.title("<b>Garis hijau</b> = publisher data dari Node 2 (climate).", 115, 1052, 12.5, INK, 1750)
+
+    # ================= PERJALANAN SATU PAKET =================
+    d.title("PERJALANAN SATU PAKET DATA (8 LANGKAH)", 80, 1110, 15, BLUE_S, 900)
+    steps = [
+        "1. Sensor MQ-2 membaca kadar asap → angka ADC 0–4095",
+        "2. ESP32 menilai sendiri → status AMAN / WASPADA / BAHAYA (LED RGB ikut menyala)",
+        "3. ESP32 menyusun JSON lalu PUBLISH ke broker (topik aeroguard/room/smoke)",
+        "4. Broker meneruskan paket ke backend dan ke aplikasi yang berlangganan topik itu",
+        "5. Backend: moving average + cek tren suhu + cek debounce insiden",
+        "6. Backend menyimpan baris baru ke PostgreSQL (telemetry_logs)",
+        "7. Aplikasi menerima paket yang sama → gauge &amp; warna status berubah",
+        "8. Saat layar Riwayat dibuka, aplikasi meminta data lama lewat REST API",
+    ]
+    y = 1150
+    for st in steps:
+        d.title(st, 100, y, 12.5, INK, 1750)
+        y += 30
+
+    # ================= PENJELASAN DUA JALUR =================
+    d.title("KENAPA APLIKASI PUNYA DUA JALUR DATA?", 80, 1400, 15, BLUE_S, 900)
+    y = 1435
+    for st in [
+        "• MQTT (live/push) = seperti mendengarkan radio: data mengalir terus, cocok untuk gauge dan alarm.",
+        "• REST (riwayat/pull) = seperti membuka arsip: data diminta sekali, cocok untuk grafik 24 jam dan ekspor CSV.",
+    ]:
+        d.title(st, 100, y, 12.5, MUTED, 1750)
+        y += 28
+
     return save(d, "aeroguard_simple_arsitektur.drawio")
 
 

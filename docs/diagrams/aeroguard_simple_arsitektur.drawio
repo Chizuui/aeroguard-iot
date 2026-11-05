@@ -1,138 +1,72 @@
 <?xml version="1.0" ?>
 <mxfile host="app.diagrams.net" agent="AeroGuard" version="24.0.0" type="device">
   <diagram id="AeroGuard - Arsitektur Ringkas-p" name="AeroGuard - Arsitektur Ringkas">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1500" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="980" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
-        <mxCell id="n1" value="AEROGUARD IoT — ARSITEKTUR RINGKAS (LENGKAP)" style="text;html=1;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="60" y="24" width="900" height="34" as="geometry"/>
+        <mxCell id="n1" value="AEROGUARD IoT — ARSITEKTUR RINGKAS" style="text;html=1;align=left;verticalAlign=middle;fontSize=22;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="60" y="28" width="900" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n2" value="Alur data sensor dari perangkat → broker → backend → database → aplikasi. Kedua node ESP32 masih rencana perakitan." style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
-          <mxGeometry x="60" y="62" width="1600" height="34" as="geometry"/>
+        <mxCell id="n2" value="Sesuai kode yang sudah ada. Kedua node (ESP32 WROOM-32D 38-pin) masih rencana perakitan." style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+          <mxGeometry x="60" y="64" width="1200" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n3" value="LAYER 1 · PERANGKAT IoT (edge)" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#FAFBFC;strokeColor=#DADCE0;strokeWidth=2;fontColor=#1A1C1E;fontSize=13;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="60" y="110" width="560" height="300" as="geometry"/>
+        <mxCell id="n3" value="PERANGKAT IoT" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+          <mxGeometry x="90" y="120" width="900" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n4" value="&lt;b&gt;NODE 1 · SENSOR&lt;/b&gt; &amp;nbsp;&lt;span style='color:#B91C1C'&gt;(MASIH RENCANA)&lt;/span&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin&lt;br&gt;MQ-2 (asap) · MQ-135 (CO) · DHT22 (suhu/RH)&lt;br&gt;&lt;b&gt;Menilai sendiri:&lt;/b&gt; AMAN / WASPADA / BAHAYA&lt;br&gt;Kirim tiap &lt;b&gt;2 detik&lt;/b&gt; ke topik smoke&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="165" width="520" height="130" as="geometry"/>
+        <mxCell id="n4" value="&lt;b&gt;NODE 1 · SENSOR (MASIH RENCANA)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin + MQ-2 + MQ-135 + DHT22&lt;br&gt;Klasifikasi AMAN / WASPADA / BAHAYA&lt;br&gt;dilakukan &lt;b&gt;di device&lt;/b&gt;&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="70" y="160" width="380" height="130" as="geometry"/>
         </mxCell>
-        <mxCell id="n5" value="&lt;b&gt;NODE 2 · AKTUATOR + IKLIM&lt;/b&gt; &amp;nbsp;&lt;span style='color:#B91C1C'&gt;(MASIH RENCANA)&lt;/span&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin (board sama)&lt;br&gt;DHT22 · Relay kipas · Sirine (tidak digambar)&lt;br&gt;Kirim tiap &lt;b&gt;3 detik&lt;/b&gt; ke topik climate&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E8F5EE;strokeColor=#147D45;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="315" width="520" height="80" as="geometry"/>
+        <mxCell id="n5" value="&lt;b&gt;NODE 2 · AKTUATOR (MASIH RENCANA)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin + DHT22&lt;br&gt;Kirim suhu, kelembapan, fan_state, siren_state&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E8F5EE;strokeColor=#147D45;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="70" y="330" width="380" height="130" as="geometry"/>
         </mxCell>
-        <mxCell id="n6" value="&lt;b&gt;BROKER MQTT · MOSQUITTO&lt;/b&gt; (Node C)&lt;br&gt;&lt;font style='font-size:10px'&gt;VPS 192.168.54.80 · port 1883 (TCP) / 8083 (WebSocket)&lt;br&gt;&lt;br&gt;Topik &lt;b&gt;aeroguard/room/smoke&lt;/b&gt; &amp;nbsp;→ tiap 2 detik&lt;br&gt;Topik &lt;b&gt;aeroguard/room/climate&lt;/b&gt; → tiap 3 detik&lt;br&gt;&lt;br&gt;Tugas: &lt;b&gt;meneruskan pesan&lt;/b&gt; ke semua pelanggan topik&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="760" y="175" width="460" height="200" as="geometry"/>
+        <mxCell id="n6" value="&lt;b&gt;BROKER MQTT · MOSQUITTO&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;aeroguard/room/smoke (2 detik)&lt;br&gt;aeroguard/room/climate (3 detik)&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="560" y="220" width="300" height="130" as="geometry"/>
         </mxCell>
-        <mxCell id="n7" value="&lt;b&gt;BACKEND · NODE A&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Node.js + TypeScript · port 3000&lt;br&gt;&lt;br&gt;&lt;b&gt;Subscriber&lt;/b&gt; kedua topik di atas&lt;br&gt;&lt;b&gt;Moving average&lt;/b&gt; → meredam lonjakan sesaat&lt;br&gt;&lt;b&gt;Rate-of-rise&lt;/b&gt; → deteksi suhu naik ≥2 °C/menit&lt;br&gt;&lt;b&gt;Catat insiden&lt;/b&gt; (debounce 30 detik)&lt;br&gt;&lt;br&gt;REST API /api/v1/* &amp;nbsp;·&amp;nbsp; Swagger /docs&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="1360" y="160" width="560" height="230" as="geometry"/>
+        <mxCell id="n7" value="&lt;b&gt;BACKEND · NODE A&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Node.js :3000&lt;br&gt;subscribe MQTT → moving average → rate-of-rise&lt;br&gt;catat insiden (debounce 30 detik)&lt;br&gt;REST /api/v1/* + Swagger /docs&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="950" y="165" width="340" height="170" as="geometry"/>
         </mxCell>
-        <mxCell id="n8" value="&lt;b&gt;DATABASE · NODE B&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PostgreSQL 15&lt;br&gt;&lt;br&gt;&lt;b&gt;telemetry_logs&lt;/b&gt;&lt;br&gt;smoke_adc · co_adc · suhu · RH · status · waktu&lt;br&gt;&lt;br&gt;&lt;b&gt;incident_events&lt;/b&gt;&lt;br&gt;jenis · tingkat · waktu kejadian&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E6FFFA;strokeColor=#0F766E;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="1360" y="470" width="560" height="180" as="geometry"/>
+        <mxCell id="n8" value="&lt;b&gt;DATABASE · NODE B&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PostgreSQL&lt;br&gt;telemetry_logs&lt;br&gt;incident_events&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E6FFFA;strokeColor=#0F766E;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="180" width="250" height="140" as="geometry"/>
         </mxCell>
-        <mxCell id="n9" value="&lt;b&gt;BACKUP · NODE C&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pg_dump otomatis tiap hari &lt;b&gt;02:00&lt;/b&gt;&lt;br&gt;disimpan sebagai file .sql.gz&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="1360" y="700" width="560" height="90" as="geometry"/>
+        <mxCell id="n9" value="&lt;b&gt;BACKUP · NODE C&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pg_dump harian 02:00&lt;br&gt;file .sql.gz&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="370" width="250" height="110" as="geometry"/>
         </mxCell>
-        <mxCell id="n10" value="&lt;b&gt;APLIKASI FLUTTER&lt;/b&gt; (thin client)&lt;br&gt;&lt;font style='font-size:10px'&gt;Android / Web · tidak menghitung ulang data&lt;br&gt;&lt;br&gt;&lt;b&gt;Dashboard&lt;/b&gt; gauge asap/CO/suhu + status&lt;br&gt;&lt;b&gt;Denah 3D&lt;/b&gt; posisi node di ruangan&lt;br&gt;&lt;b&gt;Riwayat&lt;/b&gt; grafik tren&lt;br&gt;&lt;b&gt;Alert&lt;/b&gt; notifikasi bahaya&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="560" width="520" height="230" as="geometry"/>
+        <mxCell id="n10" value="&lt;b&gt;APLIKASI FLUTTER&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Live: MQTT (1883 / WS 8083)&lt;br&gt;Gauge · Denah 3D · Riwayat · Alert&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="560" y="620" width="300" height="120" as="geometry"/>
         </mxCell>
-        <mxCell id="n11" value="&lt;b&gt;REST Client di dalam aplikasi&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;HTTP GET /api/v1/telemetry/&lt;latest|history|summary&gt;&lt;br&gt;dan /export-csv (unduh berkas CSV)&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F1F3F4;strokeColor=#9AA0A6;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="760" y="560" width="460" height="110" as="geometry"/>
+        <mxCell id="n11" value="&lt;b&gt;Riwayat &amp; Export CSV&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;HTTP GET ke REST API&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F1F3F4;strokeColor=#9AA0A6;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="950" y="620" width="340" height="90" as="geometry"/>
         </mxCell>
-        <mxCell id="n12" value="&lt;b&gt;PUBLISH&lt;/b&gt; JSON + field status&lt;br&gt;tiap 2 detik → topik …/smoke" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="n4" target="n6">
+        <mxCell id="n12" value="publish JSON&lt;br&gt;+ status" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="n4" target="n6">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n13" value="&lt;b&gt;PUBLISH&lt;/b&gt; suhu, RH,&lt;br&gt;fan_state, siren_state&lt;br&gt;tiap 3 detik → …/climate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#147D45;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#147D45;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.6;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="n5" target="n6">
+        <mxCell id="n13" value="publish JSON" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#147D45;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#147D45;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" edge="1" parent="1" source="n5" target="n6">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n14" value="&lt;b&gt;CONSUME&lt;/b&gt; (subscribe)&lt;br&gt;backend menerima&lt;br&gt;paket yang sama" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="n6" target="n7">
+        <mxCell id="n14" value="consume" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="n6" target="n7">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n15" value="&lt;b&gt;INSERT&lt;/b&gt; baris telemetri&lt;br&gt;+ catat insiden" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0F766E;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#0F766E;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="n7" target="n8">
+        <mxCell id="n15" value="simpan log&lt;br&gt;+ insiden" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0F766E;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#0F766E;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="n7" target="n8">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n16" value="&lt;b&gt;jadwal&lt;/b&gt; dump harian 02:00&lt;br&gt;(Node C mengambil dari Node B)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="n7" target="n9">
+        <mxCell id="n16" value="jadwal backup" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="n7" target="n9">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n17" value="&lt;b&gt;DELIVER · data live (push)&lt;/b&gt;&lt;br&gt;langsung tanpa lewat backend&lt;br&gt;dipakai untuk gauge &amp; status warna" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="n6" target="n10">
+        <mxCell id="n17" value="data live" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="n6" target="n10">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n18" value="&lt;b&gt;minta data&lt;/b&gt;&lt;br&gt;(buka layar Riwayat)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9AA0A6;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#9AA0A6;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.85;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="n10" target="n11">
+        <mxCell id="n18" value="REST JSON" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="n7" target="n11">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n19" value="&lt;b&gt;HTTP GET&lt;/b&gt; ke REST API&lt;br&gt;(diambil dari database)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0.55;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="n11" target="n7">
+        <mxCell id="n19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9AA0A6;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#9AA0A6;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.8;entryDx=0;entryDy=0;" edge="1" parent="1" source="n11" target="n10">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n20" value="&lt;b&gt;REST JSON&lt;/b&gt; / CSV&lt;br&gt;(pull, hanya saat diminta)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="n7" target="n11">
-          <mxGeometry relative="1" as="geometry"/>
+        <mxCell id="n20" value="Catatan: alur perintah aktuator (relay kipas, sirine) sudah ada di backend &amp; firmware, tetapi sengaja tidak digambar karena diagram ini fokus alur data." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+          <mxGeometry x="70" y="800" width="1500" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n21" value="KETERANGAN JALUR DATA" style="text;html=1;align=left;verticalAlign=middle;fontSize=15;fontStyle=1;fontColor=#1B6EF3;" vertex="1" parent="1">
-          <mxGeometry x="80" y="860" width="700" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n22" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="895" width="22" height="22" as="geometry"/>
-        </mxCell>
-        <mxCell id="n23" value="&lt;b&gt;Garis biru (putus-putus)&lt;/b&gt; = data LIVE dari broker langsung ke aplikasi (dorong/push, tanpa ditunda). Nilainya selalu data terbaru." style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="115" y="892" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n24" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="935" width="22" height="22" as="geometry"/>
-        </mxCell>
-        <mxCell id="n25" value="&lt;b&gt;Garis ungu&lt;/b&gt; = data RIWAYAT lewat REST API (tarik/pull). Dipakai layar Riwayat &amp; Ekspor CSV; datanya dibaca dari database." style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="115" y="932" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n26" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="975" width="22" height="22" as="geometry"/>
-        </mxCell>
-        <mxCell id="n27" value="&lt;b&gt;Garis oranye&lt;/b&gt; = jalur broker &amp; jadwal backup. Broker hanya meneruskan pesan, tidak mengolah data." style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="115" y="972" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n28" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F766E;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="1015" width="22" height="22" as="geometry"/>
-        </mxCell>
-        <mxCell id="n29" value="&lt;b&gt;Garis hijau tua&lt;/b&gt; = penyimpanan ke database (INSERT)." style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="115" y="1012" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n30" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#147D45;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
-          <mxGeometry x="80" y="1055" width="22" height="22" as="geometry"/>
-        </mxCell>
-        <mxCell id="n31" value="&lt;b&gt;Garis hijau&lt;/b&gt; = publisher data dari Node 2 (climate)." style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="115" y="1052" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n32" value="PERJALANAN SATU PAKET DATA (8 LANGKAH)" style="text;html=1;align=left;verticalAlign=middle;fontSize=15;fontStyle=1;fontColor=#1B6EF3;" vertex="1" parent="1">
-          <mxGeometry x="80" y="1110" width="900" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n33" value="1. Sensor MQ-2 membaca kadar asap → angka ADC 0–4095" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1150" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n34" value="2. ESP32 menilai sendiri → status AMAN / WASPADA / BAHAYA (LED RGB ikut menyala)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1180" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n35" value="3. ESP32 menyusun JSON lalu PUBLISH ke broker (topik aeroguard/room/smoke)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1210" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n36" value="4. Broker meneruskan paket ke backend dan ke aplikasi yang berlangganan topik itu" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1240" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n37" value="5. Backend: moving average + cek tren suhu + cek debounce insiden" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1270" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n38" value="6. Backend menyimpan baris baru ke PostgreSQL (telemetry_logs)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1300" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n39" value="7. Aplikasi menerima paket yang sama → gauge &amp; warna status berubah" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1330" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n40" value="8. Saat layar Riwayat dibuka, aplikasi meminta data lama lewat REST API" style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1360" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n41" value="KENAPA APLIKASI PUNYA DUA JALUR DATA?" style="text;html=1;align=left;verticalAlign=middle;fontSize=15;fontStyle=1;fontColor=#1B6EF3;" vertex="1" parent="1">
-          <mxGeometry x="80" y="1400" width="900" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n42" value="• MQTT (live/push) = seperti mendengarkan radio: data mengalir terus, cocok untuk gauge dan alarm." style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1435" width="1750" height="34" as="geometry"/>
-        </mxCell>
-        <mxCell id="n43" value="• REST (riwayat/pull) = seperti membuka arsip: data diminta sekali, cocok untuk grafik 24 jam dan ekspor CSV." style="text;html=1;align=left;verticalAlign=middle;fontSize=12.5;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
-          <mxGeometry x="100" y="1463" width="1750" height="34" as="geometry"/>
+        <mxCell id="n21" value="Kedua node memakai board yang sama: ESP32 WROOM-32D 38-pin (2 unit)." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+          <mxGeometry x="70" y="830" width="1500" height="34" as="geometry"/>
         </mxCell>
       </root>
     </mxGraphModel>

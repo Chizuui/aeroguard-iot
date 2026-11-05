@@ -1,0 +1,155 @@
+<?xml version="1.0" ?>
+<mxfile host="app.diagrams.net" agent="AeroGuard" version="24.0.0" type="device">
+  <diagram id="AeroGuard - Arsitektur Lengkap-p" name="AeroGuard - Arsitektur Lengkap">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2160" pageHeight="1560" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="n1" value="AEROGUARD IoT — ARSITEKTUR LENGKAP" style="text;html=1;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="60" y="30" width="900" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n2" value="Alur data sensor: Perangkat → Broker → Backend → Database → Aplikasi. Kedua node ESP32 WROOM-32D 38-pin masih rencana perakitan." style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+          <mxGeometry x="60" y="72" width="1900" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n3" value="1 · SUMBER DATA (PERANGKAT)" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#1B6EF3;" vertex="1" parent="1">
+          <mxGeometry x="60" y="120" width="600" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n4" value="&lt;b&gt;NODE 1 · SENSOR&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px;color:#B91C1C'&gt;MASIH RENCANA&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin&lt;br&gt;MQ-2 (asap) · MQ-135 (CO) · DHT22&lt;br&gt;nilai sendiri status&lt;br&gt;AMAN / WASPADA / BAHAYA&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="155" width="440" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="n5" value="&lt;b&gt;NODE 2 · IKLIM&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px;color:#B91C1C'&gt;MASIH RENCANA&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin&lt;br&gt;DHT22 (suhu &amp; kelembapan)&lt;br&gt;+ relay kipas &amp; sirine&lt;br&gt;&lt;i&gt;(aktuator tidak digambar)&lt;/i&gt;&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E8F5EE;strokeColor=#147D45;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="325" width="440" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="n6" value="&lt;b&gt;BROKER MQTT — MOSQUITTO&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Node C · port 1883 (TCP) / 8083 (WS)&lt;br&gt;&lt;br&gt;Topik &lt;b&gt;…/room/smoke&lt;/b&gt; &amp;nbsp;·&amp;nbsp; tiap &lt;b&gt;2 detik&lt;/b&gt;&lt;br&gt;Topik &lt;b&gt;…/room/climate&lt;/b&gt; &amp;nbsp;·&amp;nbsp; tiap &lt;b&gt;3 detik&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;i&gt;Hanya meneruskan pesan ke pelanggan topik&lt;/i&gt;&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="620" y="155" width="440" height="300" as="geometry"/>
+        </mxCell>
+        <mxCell id="n7" value="2 · PENGOLAHAN (SERVER)" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#6B21A8;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="120" width="600" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n8" value="&lt;b&gt;BACKEND — NODE A&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Node.js + TypeScript · port 3000&lt;br&gt;&lt;br&gt;① Subscribe kedua topik&lt;br&gt;② Moving average (redam lonjakan)&lt;br&gt;③ Rate-of-rise ≥ 2 °C/menit&lt;br&gt;④ Catat insiden, debounce 30 detik&lt;br&gt;⑤ REST API /api/v1/* + Swagger /docs&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="155" width="440" height="300" as="geometry"/>
+        </mxCell>
+        <mxCell id="n9" value="3 · PENYIMPANAN" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#0F766E;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="120" width="600" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n10" value="&lt;b&gt;DATABASE — NODE B&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PostgreSQL 15&lt;br&gt;&lt;br&gt;&lt;b&gt;telemetry_logs&lt;/b&gt;&lt;br&gt;asap · CO · suhu · RH · status · waktu&lt;br&gt;&lt;br&gt;&lt;b&gt;incident_events&lt;/b&gt;&lt;br&gt;jenis · tingkat · waktu&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E6FFFA;strokeColor=#0F766E;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="155" width="440" height="220" as="geometry"/>
+        </mxCell>
+        <mxCell id="n11" value="&lt;b&gt;BACKUP — NODE C&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pg_dump harian &lt;b&gt;02:00&lt;/b&gt;&lt;br&gt;berkas .sql.gz&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="415" width="440" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="n12" value="4 · PRESENTASI (APLIKASI)" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#1B6EF3;" vertex="1" parent="1">
+          <mxGeometry x="60" y="540" width="600" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n13" value="&lt;b&gt;APLIKASI FLUTTER&lt;/b&gt; — thin client&lt;br&gt;&lt;font style='font-size:10px'&gt;Android / Web · tidak menghitung ulang data&lt;br&gt;&lt;br&gt;Dashboard (gauge) · Denah 3D&lt;br&gt;Riwayat (grafik) · Alert&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="575" width="440" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="n14" value="&lt;b&gt;JALUR A · DATA LIVE&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;MQTT langsung dari broker&lt;br&gt;dipakai gauge &amp; warna status&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="620" y="575" width="440" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="n15" value="&lt;b&gt;JALUR B · DATA RIWAYAT&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;HTTP GET /api/v1/telemetry/history&lt;br&gt;/summary · /export-csv&lt;br&gt;dipakai layar Riwayat &amp; unduh CSV&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="575" width="440" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="n16" value="PUBLISH · JSON + status&lt;br&gt;tiap 2 detik" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.28;entryDx=0;entryDy=0;" edge="1" parent="1" source="n4" target="n6">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n17" value="PUBLISH · suhu, RH,&lt;br&gt;fan &amp; siren state&lt;br&gt;tiap 3 detik" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#147D45;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#147D45;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="n5" target="n6">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n18" value="CONSUME&lt;br&gt;(subscribe)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="n6" target="n8">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n19" value="INSERT&lt;br&gt;telemetri + insiden" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0F766E;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#0F766E;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.28;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" edge="1" parent="1" source="n8" target="n10">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n20" value="jadwal backup" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="n8" target="n11">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n21" value="DELIVER (push)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="n6" target="n14">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n22" value="tampilkan" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="n14" target="n13">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n23" value="minta data" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="n13" target="n15">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n24" value="HTTP GET" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="n15" target="n8">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n25" value="REST JSON / CSV (pull)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.9;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="n8" target="n15">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="n26" value="LEGENDA" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#9AA0A6;strokeWidth=2;fontColor=#1A1C1E;fontSize=13;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="790" width="440" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n27" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="840" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="n28" value="&lt;b&gt;Biru putus-putus&lt;/b&gt; — data live (push) — broker → aplikasi" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="90" y="834" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n29" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="874" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="n30" value="&lt;b&gt;Ungu&lt;/b&gt; — data riwayat (pull) — aplikasi ⇄ backend" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="90" y="868" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n31" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="908" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="n32" value="&lt;b&gt;Oranye&lt;/b&gt; — broker meneruskan pesan &amp; jadwal backup" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="90" y="902" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n33" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F766E;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="942" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="n34" value="&lt;b&gt;Hijau tua&lt;/b&gt; — penyimpanan ke database (INSERT)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="90" y="936" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n35" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#147D45;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="976" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="n36" value="&lt;b&gt;Hijau&lt;/b&gt; — publisher Node 2 (iklim)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="90" y="970" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n37" value="" style="rounded=1;arcSize=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1010" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="n38" value="&lt;b&gt;Biru&lt;/b&gt; — publisher Node 1 (sensor)" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="90" y="1004" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n39" value="PERJALANAN SATU PAKET DATA" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#1B6EF3;" vertex="1" parent="1">
+          <mxGeometry x="620" y="790" width="1100" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n40" value="1 · MQ-2 membaca asap → angka ADC 0–4095" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="832" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n41" value="2 · ESP32 menilai → AMAN / WASPADA / BAHAYA" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="858" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n42" value="3 · ESP32 PUBLISH JSON ke topik …/room/smoke" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="884" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n43" value="4 · Broker teruskan ke backend &amp; aplikasi" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="910" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n44" value="5 · Backend: rata-rata, tren suhu, insiden" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="936" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n45" value="6 · Backend INSERT baris ke telemetry_logs" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="962" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n46" value="7 · Aplikasi terima paket → gauge berubah" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="988" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n47" value="8 · Buka Riwayat → data lama via REST" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
+          <mxGeometry x="630" y="1014" width="1050" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="n48" value="Mengapa dua jalur? MQTT = mendengarkan siaran terus-menerus (gauge, alarm). REST = membuka arsip sekali saat dibutuhkan (grafik 24 jam, ekspor CSV)." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+          <mxGeometry x="620" y="1060" width="1500" height="34" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

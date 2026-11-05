@@ -123,9 +123,9 @@ class AppState extends ChangeNotifier {
     ),
     DeviceNode(
       id: 'node-2',
-      name: 'Node 2 — ESP8266 Wemos D1',
+      name: 'Node 2 — ESP32 DevKit V1',
       role: 'Environment & Actuation',
-      pins: 'DHT11 (D2), Relay Fan (D1), Buzzer (D0)',
+      pins: 'DHT22 (GPIO 4), Relay Fan (GPIO 5), Buzzer (GPIO 16)',
       online: true,
       rssi: -62,
     ),

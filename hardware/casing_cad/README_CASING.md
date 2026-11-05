@@ -31,5 +31,5 @@
 
 ## 5. Catatan Pemasangan
 - Jauhkan kabel 5 V dari jalur analog MQ-2/MQ-135; gunakan twisted pair + ferrite bead bila perlu.
-- Rekatkan sensor DHT11 di dinding luar ruang sensor agar tidak terpengaruh panas heater MQ.
+- Rekatkan sensor DHT22 di dinding luar ruang sensor agar tidak terpengaruh panas heater MQ.
 - Beri jarak minimal 10 mm antara PCB dan dinding casing untuk aliran udara.

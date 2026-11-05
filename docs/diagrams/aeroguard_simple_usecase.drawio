@@ -8,7 +8,7 @@
         <mxCell id="n1" value="AEROGUARD IoT — USE CASE RINGKAS" style="text;html=1;align=left;verticalAlign=middle;fontSize=22;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
           <mxGeometry x="60" y="26" width="900" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n2" value="Sesuai fitur aplikasi Flutter yang sudah dibuat. Perangkat IoT masih rencana." style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+        <mxCell id="n2" value="Sesuai fitur aplikasi Flutter. Perangkat IoT (2x ESP32 WROOM-32D) masih rencana." style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
           <mxGeometry x="60" y="62" width="1300" height="34" as="geometry"/>
         </mxCell>
         <mxCell id="n3" value="" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#FAFBFC;strokeColor=#9AA0A6;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;" vertex="1" parent="1">
@@ -65,7 +65,7 @@
         <mxCell id="n20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4B5563;strokeWidth=1;endArrow=block;endFill=1;endSize=7;fontColor=#4B5563;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;" edge="1" parent="1" source="n6" target="n13">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="n21" value="Data live masuk ke aplikasi lewat MQTT (WSS 443). Riwayat &amp; CSV lewat REST API Node A." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+        <mxCell id="n21" value="Data live masuk ke aplikasi lewat MQTT. Riwayat &amp; CSV lewat REST API Node A." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
           <mxGeometry x="70" y="855" width="1300" height="34" as="geometry"/>
         </mxCell>
       </root>

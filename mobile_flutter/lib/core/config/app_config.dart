@@ -6,13 +6,15 @@ class AppConfig {
   static const String tagline = 'Sistem Pemantauan & Proteksi Kebakaran IoT';
   static const String roomLabel = 'Ruang Utama • Lantai 1';
 
-  /// Default broker host & REST URL publik via Cloudflare Tunnel.
-  static const String defaultMqttHost = 'mqtt.chizuui.com';
-  static const int defaultMqttPort = 443; // WSS via Cloudflare
+  /// Default broker host & REST URL: server VPS AeroGuard.
+  /// Bisa diubah kapan saja di tab "Perangkat" (tersimpan di shared_preferences).
+  static const String defaultMqttHost = '192.168.54.80';
+  static const int defaultMqttPort = 1883; // TCP langsung ke broker VM
   static const int defaultTcpPort = 1883;
+  static const int defaultWsPort = 8083;   // WebSocket (build web)
   static const String defaultClientId = 'aeroguard-mobile-app'; // Client ID default aplikasi
 
-  static const String defaultRestUrl = 'https://api.chizuui.com';
+  static const String defaultRestUrl = 'http://192.168.54.80:3000';
 
   static const String topicSmoke = 'aeroguard/room/smoke';
   static const String topicClimate = 'aeroguard/room/climate';

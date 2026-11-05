@@ -18,11 +18,11 @@
 | Blok | Konektor | Keterangan |
 | :--- | :--- | :--- |
 | Power in | DC Barrel Jack 5.5×2.1 mm | 5 V / 2 A switching |
-| ESP32 | 2×15 header female 2.54 mm | DevKit V1, jarak 22.86 mm |
-| Wemos D1 | 2×8 header female 2.54 mm | Wemos D1 Mini |
+| ESP32 (Node 1) | 2×15 header female 2.54 mm | DevKit V1, jarak 22.86 mm |
+| ESP32 (Node 2) | 2×15 header female 2.54 mm | DevKit V1, idem Node 1 |
 | MQ-2 / MQ-135 | 4 pin JST-XH | VCC, GND, AOUT, (DOUT opsional) |
 | Relay | 3 pin screw terminal | COM, NO, NC (beban exhaust) |
-| Sensor suhu | 3 pin JST-XH | VCC, DATA, GND |
+| Sensor suhu DHT22 | 3 pin JST-XH | VCC, DATA, GND |
 
 ## 4. Langkah Layout (KiCad / EasyEDA)
 1. Buat skematik sesuai `schematic_pinout.png` pada folder ini.

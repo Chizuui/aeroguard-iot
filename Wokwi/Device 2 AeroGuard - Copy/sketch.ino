@@ -9,8 +9,8 @@
 // Konfigurasi Wi-Fi & Broker MQTT AeroGuard
 const char* ssid = "Wokwi-GUEST";
 const char* password = "";
-const char* mqtt_server = "broker.chizuui.com";
-const int mqtt_port = 24770;
+const char* mqtt_server = "192.168.54.80";  // Broker MQTT di VPS
+const int mqtt_port = 1883;
 WiFiClient espClient;
 PubSubClient client(espClient);
 

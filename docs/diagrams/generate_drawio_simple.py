@@ -8,7 +8,7 @@ Output (docs/diagrams/):
 Acuan kebenaran (diambil langsung dari kode, bukan asumsi):
   - Firmware Node 1 (Wokwi + hardware/node1_esp32_sensor): klasifikasi AMAN/WASPADA/BAHAYA
     dilakukan DI DEVICE, lalu dikirim pada field "status".
-  - Node 2 (hardware/node2_esp8266_actuator + Wokwi): mengirim "aeroguard/room/climate"
+  - Node 2 (hardware/node2_esp32_actuator + Wokwi): mengirim "aeroguard/room/climate"
     (suhu, kelembapan, fan_state, siren_state) tiap 3 detik.
   - Backend Node A: subscribe smoke+climate, moving average, rate-of-rise, simpan ke
     PostgreSQL (telemetry_logs, incident_events), REST /api/v1/*, kirim perintah aktuator
@@ -141,19 +141,19 @@ def simple_arsitektur():
     d = D("AeroGuard - Arsitektur Ringkas", 1700, 980)
 
     d.title("AEROGUARD IoT — ARSITEKTUR RINGKAS", 60, 28)
-    d.title("Sesuai kode yang sudah ada. Perangkat sensor/aktuator fisik masih rencana (garis putus-putus).",
+    d.title("Sesuai kode yang sudah ada. Kedua node (ESP32 WROOM-32D 38-pin) masih rencana perakitan.",
             60, 64, 13, MUTED, 1200)
 
     # --- Layer perangkat (rencana) ---
     d.title("PERANGKAT IoT", 90, 120, 14, MUTED)
     n1 = d.plan_box(
         "<b>NODE 1 · SENSOR (MASIH RENCANA)</b><br>"
-        "<font style='font-size:10px'>ESP32 DevKit + MQ-2 + MQ-135 + DHT22<br>"
+        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin + MQ-2 + MQ-135 + DHT22<br>"
         "Klasifikasi AMAN / WASPADA / BAHAYA<br>dilakukan <b>di device</b></font>",
         70, 160, 380, 130, BLUE_S, BLUE_F)
     n2 = d.plan_box(
-        "<b>NODE 2 · IKLIM (MASIH RENCANA)</b><br>"
-        "<font style='font-size:10px'>Wemos D1 Mini (ESP8266) + DHT22<br>"
+        "<b>NODE 2 · AKTUATOR (MASIH RENCANA)</b><br>"
+        "<font style='font-size:10px'>ESP32 WROOM-32D 38-pin + DHT22<br>"
         "Kirim suhu, kelembapan, fan_state, siren_state</font>",
         70, 330, 380, 130, GREEN_S, GREEN_F)
 
@@ -182,7 +182,7 @@ def simple_arsitektur():
 
     # --- Aplikasi ---
     app = d.box("<b>APLIKASI FLUTTER</b><br>"
-                "<font style='font-size:10px'>Live: MQTT (WSS 443)<br>"
+                "<font style='font-size:10px'>Live: MQTT (1883 / WS 8083)<br>"
                 "Gauge · Denah 3D · Riwayat · Alert</font>",
                 560, 620, 300, 120, BLUE_S, BLUE_F)
     rest_client = d.box("<b>Riwayat &amp; Export CSV</b><br>"
@@ -202,7 +202,7 @@ def simple_arsitektur():
     # --- Kontrol (di luar cakupan diagram, hanya catatan) ---
     d.title("Catatan: alur perintah aktuator (relay kipas, sirine) sudah ada di backend & firmware, "
             "tetapi sengaja tidak digambar karena diagram ini fokus alur data.", 70, 800, 12, MUTED, 1500)
-    d.title("Node 1 = ESP32 (rencana), Node 2 = ESP8266/Wemos D1 Mini (sesuai firmware saat ini).",
+    d.title("Kedua node memakai board yang sama: ESP32 WROOM-32D 38-pin (2 unit).",
             70, 830, 12, MUTED, 1500)
     return save(d, "aeroguard_simple_arsitektur.drawio")
 
@@ -257,7 +257,7 @@ def simple_usecase():
     d = D("AeroGuard - Use Case Ringkas", 1500, 900)
 
     d.title("AEROGUARD IoT — USE CASE RINGKAS", 60, 26)
-    d.title("Sesuai fitur aplikasi Flutter yang sudah dibuat. Perangkat IoT masih rencana.", 60, 62, 13, MUTED, 1300)
+    d.title("Sesuai fitur aplikasi Flutter. Perangkat IoT (2x ESP32 WROOM-32D) masih rencana.", 60, 62, 13, MUTED, 1300)
 
     d.box("", 330, 115, 800, 720, GREY_S, "#FAFBFC", bold=False, align="left", radius=2)
     d.title("Sistem AeroGuard", 350, 120, 14, MUTED)
@@ -283,7 +283,7 @@ def simple_usecase():
         d.edge(admin, uc[label], "", LINE, 1)
     d.edge(device, uc["Kirim data telemetri"], "", LINE, 1, dashed=True)
 
-    d.title("Data live masuk ke aplikasi lewat MQTT (WSS 443). Riwayat & CSV lewat REST API Node A.",
+    d.title("Data live masuk ke aplikasi lewat MQTT. Riwayat & CSV lewat REST API Node A.",
             70, 855, 12, MUTED, 1300)
     return save(d, "aeroguard_simple_usecase.drawio")
 

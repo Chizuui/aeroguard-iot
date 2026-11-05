@@ -1,5 +1,6 @@
 /*
- * AeroGuard Dual-Node Simulation for Wokwi (Domain mqtt.chizuui.com over WSS)
+ * AeroGuard Dual-Node Simulation for Wokwi (broker VM via WebSocket 8083)
+ * Board: 2x ESP32 WROOM-32D 38-pin (DevKit V1), board = esp32dev
  */
 #include <Arduino.h>
 #include <WiFi.h>
@@ -28,7 +29,7 @@ const char* WIFI_SSID = "Wokwi-GUEST";
 const char* WIFI_PASSWORD = "";
 
 // Domain Publik Cloudflare Tunnel
-const char* WS_URL = "wss://mqtt.chizuui.com:443/mqtt";
+const char* WS_URL = "ws://YOUR_VPS_IP:8083/mqtt";  // Wokwi/ESP32 -> broker VM (WebSocket)
 const char* CLIENT_ID = "aeroguard-device-01";
 
 // Topik Saluran
@@ -66,7 +67,7 @@ void onMessageCallback(WebsocketsMessage message) {
 
 void connectWss() {
   while (!wsClient.available()) {
-    Serial.print("Menghubungkan ke Domain WSS (mqtt.chizuui.com)...");
+    Serial.print("Menghubungkan ke Broker VM via WebSocket (ws://YOUR_VPS_IP:8083)...");
     bool connected = wsClient.connect(WS_URL);
     if (connected) {
       Serial.println(" Terhubung via Domain Publik Cloudflare!");
@@ -147,7 +148,7 @@ void loop() {
     
     // Kirim langsung via Secure WebSocket domain Cloudflare
     wsClient.send(smokePayload);
-    Serial.printf("[Domain mqtt.chizuui.com] Smoke: %d PPM, CO: %d PPM -> Status: %s\n", smokePpm, coPpm, status.c_str());
+    Serial.printf("[Broker VM 8083] Smoke: %d PPM, CO: %d PPM -> Status: %s\n", smokePpm, coPpm, status.c_str());
   }
 
   // 2. Baca Sensor Lingkungan Node 2 (DHT22)
@@ -166,7 +167,7 @@ void loop() {
     }
 
     StaticJsonDocument<256> climateDoc;
-    climateDoc["node_id"] = "ESP8266-ACT-01";
+    climateDoc["node_id"] = "ESP32-ACT-01";
     climateDoc["temperature"] = temp;
     climateDoc["humidity"] = hum;
     climateDoc["fan_state"] = fanState ? "ON" : "OFF";
@@ -176,7 +177,7 @@ void loop() {
     serializeJson(climateDoc, climatePayload);
 
     wsClient.send(climatePayload);
-    Serial.printf("[Domain mqtt.chizuui.com] Suhu: %.1f C, Hum: %.1f %% | Fan: %s, Siren: %s\n",
+    Serial.printf("[Broker VM 8083] Suhu: %.1f C, Hum: %.1f %% | Fan: %s, Siren: %s\n",
                   temp, hum, fanState ? "ON" : "OFF", sirenState ? "ON" : "OFF");
   }
 }

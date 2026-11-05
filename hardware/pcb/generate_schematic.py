@@ -25,7 +25,7 @@ img = Image.new("RGB", (W, H), BG)
 d = ImageDraw.Draw(img)
 
 d.text((60, 40), "AeroGuard — Skematik Pinout Node 1 & Node 2", font=font(40, True), fill=INK)
-d.text((60, 96), "ESP32 DevKit V1 + Wemos D1 Mini  •  MQ-2 / MQ-135 / DHT11 / Relay / Buzzer / RGB LED",
+d.text((60, 96), "2 × ESP32 DevKit V1  •  MQ-2 / MQ-135 / DHT22 / Relay / Buzzer / RGB LED",
        font=font(22), fill=MUTED)
 
 
@@ -57,10 +57,10 @@ box((60, 160, 740, 560), "NODE 1 — ESP32 DevKit V1", "Sensor & Hazard Node", B
     ("RGB LED  COM", "GND", "common cathode"),
 ])
 
-box((820, 160, 1540, 560), "NODE 2 — Wemos D1 Mini", "Environment & Actuation Node", GREEN, [
-    ("DHT11  DATA", "D2 / GPIO 4", "pull-up 10 kΩ ke 3V3"),
-    ("Relay  IN", "D1 / GPIO 5", "modul active-LOW · optocoupler"),
-    ("Active Buzzer  +", "D0 / GPIO 16", "sirine 5 V / 105 dB"),
+box((820, 160, 1540, 560), "NODE 2 — ESP32 DevKit V1", "Environment & Actuation Node", GREEN, [
+    ("DHT22 DATA", "GPIO 4", "pull-up 10 kΩ ke 3V3"),
+    ("Relay  IN", "GPIO 5", "modul active-LOW · optocoupler"),
+    ("Active Buzzer +", "GPIO 16", "sirine 5 V / 105 dB"),
     ("Relay  VCC", "5V eksternal", "wajib supply 5 V 2 A terpisah"),
     ("Exhaust Fan", "COM–NO relay", "5 V / 12 V sesuai fan"),
 ])
@@ -91,9 +91,9 @@ mcu(60, 760, "ESP32 DevKit V1", [
     ("GPIO 25", "D"), ("GPIO 26", "D"), ("GPIO 27", "D"), ("5V in", "5V"),
 ], BLUE)
 
-mcu(420, 760, "Wemos D1 Mini", [
-    ("D0 / GPIO16", "buzzer"), ("D1 / GPIO5", "relay"), ("D2 / GPIO4", "dht11"),
-    ("3V3", "—"), ("GND", "GND"), ("5V", "5V"), ("A0", "—"),
+mcu(420, 760, "ESP32 DevKit V1 (Node 2)", [
+    ("GPIO 16", "buzzer"), ("GPIO 5", "relay"), ("GPIO 4", "dht22"),
+    ("3V3", "—"), ("GND", "GND"), ("VIN 5V", "5V"), ("GND", "GND"),
 ], GREEN)
 
 # Legend

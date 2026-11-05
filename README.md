@@ -1,6 +1,6 @@
 # AeroGuard — Distributed IoT Fire & Smoke Safety Platform
 
-Monorepo untuk proyek PBL: sistem deteksi dini kebakaran berbasis **ESP32 + ESP8266**, backend **3-node Docker**, dan aplikasi **Flutter Material 3**.
+Monorepo untuk proyek PBL: sistem deteksi dini kebakaran berbasis **2 × ESP32 WROOM-32D (38-pin)**, backend **3-node Docker**, dan aplikasi **Flutter Material 3**.
 
 ```
 aeroguard-iot/
@@ -17,19 +17,19 @@ aeroguard-iot/
 ## 1. Arsitektur Singkat
 
 ```
- Node 1: ESP32          Node 2: ESP8266            VM Ubuntu (3 container)
- ┌──────────────┐       ┌────────────────┐        ┌────────────────────────┐
- │ MQ-2  (34)   │       │ DHT11 (D2)     │  MQTT  │ NODE C  Mosquitto      │
- │ MQ-135(35)   │──┐    │ Relay (D1)     │◄──────►│         1883 / 8083 WS │
- │ RGB   (25-27)│  │    │ Buzzer(D0)     │        │          + pg_dump cron│
- └──────────────┘  │    └────────────────┘        ├────────────────────────┤
-                   └──────► aeroguard/room/* ────►│ NODE A  Express + TS   │
-                                                  │         :3000          │
-                                                  ├────────────────────────┤
-                                                  │ NODE B  PostgreSQL 15  │
-                                                  └────────────────────────┘
-                                                        ▲
-                                    Flutter (REST + MQTT WS, Cloudflare Tunnel)
+  Node 1: ESP32 WROOM-32D   Node 2: ESP32 WROOM-32D   VM / VPS (4 container)
+ ┌──────────────┐         ┌────────────────┐        ┌────────────────────────┐
+ │ MQ-2  (34)   │         │ DHT22 (4)      │  MQTT  │ NODE C  Mosquitto      │
+ │ MQ-135(35)   │──┐      │ Relay (5)      │◄──────►│         1883 / 8083 WS │
+ │ RGB   (25-27)│  │      │ Buzzer(16)     │        │          + pg_dump cron│
+ └──────────────┘  │      └────────────────┘        ├────────────────────────┤
+                   └────────► aeroguard/room/* ───►│ NODE A  Express + TS   │
+                                                    │         :3000          │
+                                                    ├────────────────────────┤
+                                                    │ NODE B  PostgreSQL 15  │
+                                                    └────────────────────────┘
+                                                          ▲
+                                      Flutter (REST :3000 + MQTT 1883 / WS 8083)
 ```
 
 | Peran | Isi |
@@ -43,7 +43,7 @@ aeroguard-iot/
 
 ## 2. Konfigurasi Pin (ringkas)
 
-**Node 1 — ESP32 DevKit V1 (sensor & hazard)**
+**Node 1 — ESP32 WROOM-32D 38-pin (sensor & hazard)**
 
 | Komponen | Pin modul | GPIO ESP32 |
 | :--- | :--- | :--- |
@@ -52,13 +52,13 @@ aeroguard-iot/
 | RGB LED common cathode | R / G / B | **25 / 26 / 27** (220 Ω) |
 | RGB LED | COM | GND |
 
-**Node 2 — Wemos D1 Mini (lingkungan & aktuasi)**
+**Node 2 — ESP32 WROOM-32D 38-pin (lingkungan & aktuasi)**
 
-| Komponen | Pin modul | GPIO ESP8266 |
+| Komponen | Pin modul | GPIO ESP32 |
 | :--- | :--- | :--- |
-| DHT11 | DATA | **D2 / GPIO 4** (pull-up 10k) |
-| Relay 1-channel → exhaust fan | IN | **D1 / GPIO 5** (modul active-LOW) |
-| Active buzzer 5V | + | **D0 / GPIO 16** |
+| DHT22 | DATA (pin D2) | **GPIO 4** (pull-up 10k) |
+| Relay 1-channel → exhaust fan | IN (pin D1) | **GPIO 5** (modul active-LOW) |
+| Active buzzer 5V | + (pin D0) | **GPIO 16** |
 | Relay VCC & fan | 5V eksternal 2A | GND bersama dengan MCU |
 
 > **Peringatan daya:** heater MQ-2/MQ-135 dan koil relay **wajib** memakai adaptor 5 V 2 A terpisah dengan GND bersama. Jangan mengambil daya dari pin 5 V USB MCU — brownout dan pembacaan ADC melayang.
@@ -72,10 +72,10 @@ Detail lengkap: `hardware/pcb/README_PCB.md`, `hardware/casing_cad/README_CASING
 | Topik | Arah | Payload contoh |
 | :--- | :--- | :--- |
 | `aeroguard/room/smoke` | Node 1 → semua | `{"node_id":"ESP32-SENS-01","smoke_adc":142,"co_adc":38,"status":"AMAN","preheated":true,"uptime_sec":1240,"timestamp":1729420000}` |
-| `aeroguard/room/climate` | Node 2 → semua | `{"node_id":"ESP8266-ACT-01","temperature":28.4,"humidity":62.0,"fan_state":false,"siren_state":false,"timestamp":1729420000}` |
+| `aeroguard/room/climate` | Node 2 → semua | `{"node_id":"ESP32-ACT-01","temperature":28.4,"humidity":62.0,"fan_state":false,"siren_state":false,"timestamp":1729420000}` |
 | `aeroguard/room/control/fan` | app/API → Node 2 | `{"target":"exhaust_fan","action":"ON","source":"flutter_admin"}` |
 | `aeroguard/room/control/siren` | app/API → Node 2 | `{"action":"TEST","duration_sec":3}` |
-| `aeroguard/room/status` | Node 2 LWT | `{"node_id":"ESP8266-ACT-01","online":false}` |
+| `aeroguard/room/status` | Node 2 LWT | `{"node_id":"ESP32-ACT-01","online":false}` |
 
 `action` fan: `ON` / `OFF` / `AUTO`. Status sensor: `AMAN` / `WASPADA` / `BAHAYA`.
 
@@ -99,11 +99,13 @@ flutter pub get
 flutter run -d chrome      # atau flutter run -d <android-device>
 ```
 
-Aplikasi start dalam **Mode Demo** (data disimulasikan, ditandai jelas di UI). Untuk data nyata: tab **Perangkat** → matikan Mode Demo → isi host/port broker dan REST URL → **Simpan Konfigurasi**.
+Default aplikasi sekarang mengarah ke server VPS (`192.168.54.80`, MQTT 1883 / WebSocket 8083, REST `:3000`). Aplikasi start dalam **Mode Demo** (data disimulasikan, ditandai jelas di UI). Untuk data nyata: tab **Perangkat** → matikan Mode Demo → pastikan host/port broker dan REST URL benar → **Simpan Konfigurasi**.
+
+Cek cepat kesehatan backend: `curl http://192.168.54.80:3000/api/v1/health`.
 
 **Backend 3-node:** lihat `docs/SETUP_VM.md` (langkah lengkap untuk VM/VPS Ubuntu).
 
-**Firmware:** buka `hardware/node1_esp32_sensor` atau `hardware/node2_esp8266_actuator` di VS Code + PlatformIO, sesuaikan `WIFI_SSID`, `WIFI_PASSWORD`, `MQTT_HOST`, lalu upload.
+**Firmware:** buka `hardware/node1_esp32_sensor` atau `hardware/node2_esp32_actuator` di VS Code + PlatformIO. **Kedua board memakai ESP32 WROOM-32D 38-pin (DevKit V1, `board = esp32dev`)**. Sesuaikan `WIFI_SSID`, `WIFI_PASSWORD`, `MQTT_HOST` (IP VPS, mis. `192.168.54.80`), lalu upload.
 
 ---
 
@@ -136,7 +138,7 @@ cloud/node-c-mqtt-backup/backup-service/backup_cron.sh
 cloud/tunnel/config.yml                        # Cloudflare Tunnel lokal
 cloud/tunnel/ngrok.yml                         # alternatif ngrok
 hardware/node1_esp32_sensor/src/main.cpp
-hardware/node2_esp8266_actuator/src/main.cpp
+hardware/node2_esp32_actuator/src/main.cpp
 mobile_flutter/lib/core/state/app_state.dart   # satu sumber kebenaran
 mobile_flutter/lib/core/network/mqtt_service.dart
 mobile_flutter/lib/core/auth/auth_service.dart # Firebase Auth + Google Sign-In

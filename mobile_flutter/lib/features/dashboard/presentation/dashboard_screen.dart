@@ -81,7 +81,7 @@ class DashboardScreen extends StatelessWidget {
                 Expanded(
                   child: _ClimateCard(
                     icon: Icons.thermostat,
-                    model: 'DHT11',
+                    model: 'DHT22',
                     label: 'SUHU',
                     value: '${live.temperature.toStringAsFixed(1)} °C',
                     level: live.temperature >= AppConfig.tempDanger

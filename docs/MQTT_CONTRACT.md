@@ -39,7 +39,7 @@ Firmware, backend, dan aplikasi Flutter harus sama-sama mengikuti isi dokumen in
 ### `aeroguard/room/climate` — Node 2, tiap 3 detik
 ```json
 {
-  "node_id": "ESP8266-ACT-01",
+  "node_id": "ESP32-ACT-01",
   "temperature": 28.4,
   "humidity": 62.0,
   "fan_state": false,
@@ -64,7 +64,7 @@ Firmware, backend, dan aplikasi Flutter harus sama-sama mengikuti isi dokumen in
 
 ### `aeroguard/room/status`
 ```json
-{"node_id": "ESP8266-ACT-01", "online": true}
+{"node_id": "ESP32-ACT-01", "online": true}
 ```
 Dikirim sebagai *Last Will and Testament* (`online: false`) sehingga dashboard bisa menandai node offline tanpa polling.
 

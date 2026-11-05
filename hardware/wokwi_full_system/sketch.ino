@@ -1,6 +1,7 @@
 /*
  * AeroGuard Dual-Node Simulation for Wokwi
  * Menggabungkan Node 1 (Sensor Hazard) & Node 2 (Aktuator & Iklim) dalam 1 runtime Wokwi
+ * Board: 2x ESP32 WROOM-32D 38-pin (DevKit V1), board = esp32dev
  */
 #include <Arduino.h>
 #include <WiFi.h>
@@ -26,10 +27,10 @@ const char* WIFI_SSID = "Wokwi-GUEST";
 const char* WIFI_PASSWORD = "";
 
 // REST API Backend AeroGuard (Domain Publik Cloudflare VM)
-const char* API_BASE_URL = "https://api.chizuui.com";
+const char* API_BASE_URL = "http://YOUR_VPS_IP:3000";
 
 // MQTT Broker Domain Publik AeroGuard (Cloudflare VM)
-const char* MQTT_HOST = "mqtt.chizuui.com";
+const char* MQTT_HOST = "YOUR_VPS_IP";   // mis. 192.168.54.80
 const uint16_t MQTT_PORT = 1883; // Port 1883 TCP (atau via WSS jika menggunakan TLS client)
 const char* CLIENT_ID = "aeroguard-device-01"; // Client ID perangkat IoT
 
@@ -192,7 +193,7 @@ void loop() {
     }
 
     StaticJsonDocument<256> climateDoc;
-    climateDoc["node_id"] = "ESP8266-ACT-01";
+    climateDoc["node_id"] = "ESP32-ACT-01";
     climateDoc["temperature"] = temp;
     climateDoc["humidity"] = hum;
     climateDoc["fan_state"] = fanState ? "ON" : "OFF";

@@ -296,7 +296,7 @@ Di VS Code + PlatformIO:
    const char* MQTT_HOST = "192.168.1.50";   // IP VM
    ```
 2. Upload (Ctrl+U) → Serial Monitor 115200 → tunggu log "Pre-heating selesai".
-3. Ulangi untuk `hardware/node2_esp8266_actuator` (WIFI + MQTT_HOST sama).
+3. Ulangi untuk `hardware/node2_esp32_actuator` (board sama: ESP32 WROOM-32D 38-pin; WIFI + MQTT_HOST sama).
 
 ---
 

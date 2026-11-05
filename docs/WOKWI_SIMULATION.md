@@ -2,7 +2,7 @@
 
 File simulasi Wokwi sudah dibuatkan untuk kedua node:
 1. **Node 1 (ESP32 Sensor):** `hardware/node1_esp32_sensor/diagram.json`
-2. **Node 2 (ESP Actuator & Iklim):** `hardware/node2_esp8266_actuator/diagram.json`
+2. **Node 2 (ESP Actuator & Iklim):** `hardware/node2_esp32_actuator/diagram.json`
 
 ---
 
@@ -38,10 +38,10 @@ File simulasi Wokwi sudah dibuatkan untuk kedua node:
 ## Cara Menjalankan Node 2 (Aktuator Fan, Sirine & DHT) di Wokwi
 
 1. Buka browser: [https://wokwi.com/projects/new/esp32](https://wokwi.com/projects/new/esp32)
-2. Salin isi `hardware/node2_esp8266_actuator/diagram.json` ke tab `diagram.json`.
+2. Salin isi `hardware/node2_esp32_actuator/diagram.json` ke tab `diagram.json`.
    *(Akan muncul ESP32, sensor DHT22, Relay Module, dan Buzzer Sirine).*
 3. Tambahkan library di Wokwi: `PubSubClient`, `ArduinoJson`, `DHT sensor library`.
-4. Salin isi `hardware/node2_esp8266_actuator/src/main.cpp` ke `sketch.ino`.
+4. Salin isi `hardware/node2_esp32_actuator/src/main.cpp` ke `sketch.ino`.
 5. Sesuaikan WiFi SSID ke `"Wokwi-GUEST"` dan Broker MQTT yang sama.
 6. Klik **Play**.
 

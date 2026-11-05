@@ -1,5 +1,5 @@
 /*
- * AeroGuard Node 1 — ESP32 DevKit V1
+ * AeroGuard Node 1 — ESP32 WROOM-32D 38-pin DevKit V1
  * Sensors : MQ-2 (GPIO34/ADC1), MQ-135 (GPIO35/ADC1)
  * Actuator: RGB LED common cathode (R=25, G=26, B=27)
  * MQTT    : publishes aeroguard/room/smoke every 2 s
@@ -24,10 +24,10 @@
 // ---- User configuration ----------------------------------------------------
 const char* WIFI_SSID = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-const char* MQTT_HOST = "mqtt.chizuui.com";
+const char* MQTT_HOST = "YOUR_VPS_IP";   // mis. 192.168.54.80
 const uint16_t MQTT_PORT = 1883;
 const char* NODE_ID = "ESP32-SENS-01";
-const char* API_BASE_URL = "https://api.chizuui.com";
+const char* API_BASE_URL = "http://YOUR_VPS_IP:3000";
 
 // ---- Tuning ----------------------------------------------------------------
 const unsigned long PREHEAT_MS = 20000;      // MQ heater warm-up

@@ -8,16 +8,16 @@
         <mxCell id="n1" value="AEROGUARD IoT — ARSITEKTUR RINGKAS" style="text;html=1;align=left;verticalAlign=middle;fontSize=22;fontStyle=1;fontColor=#1A1C1E;" vertex="1" parent="1">
           <mxGeometry x="60" y="28" width="900" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n2" value="Sesuai kode yang sudah ada. Perangkat sensor/aktuator fisik masih rencana (garis putus-putus)." style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+        <mxCell id="n2" value="Sesuai kode yang sudah ada. Kedua node (ESP32 WROOM-32D 38-pin) masih rencana perakitan." style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
           <mxGeometry x="60" y="64" width="1200" height="34" as="geometry"/>
         </mxCell>
         <mxCell id="n3" value="PERANGKAT IoT" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
           <mxGeometry x="90" y="120" width="900" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n4" value="&lt;b&gt;NODE 1 · SENSOR (MASIH RENCANA)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 DevKit + MQ-2 + MQ-135 + DHT22&lt;br&gt;Klasifikasi AMAN / WASPADA / BAHAYA&lt;br&gt;dilakukan &lt;b&gt;di device&lt;/b&gt;&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="n4" value="&lt;b&gt;NODE 1 · SENSOR (MASIH RENCANA)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin + MQ-2 + MQ-135 + DHT22&lt;br&gt;Klasifikasi AMAN / WASPADA / BAHAYA&lt;br&gt;dilakukan &lt;b&gt;di device&lt;/b&gt;&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="70" y="160" width="380" height="130" as="geometry"/>
         </mxCell>
-        <mxCell id="n5" value="&lt;b&gt;NODE 2 · IKLIM (MASIH RENCANA)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Wemos D1 Mini (ESP8266) + DHT22&lt;br&gt;Kirim suhu, kelembapan, fan_state, siren_state&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E8F5EE;strokeColor=#147D45;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="n5" value="&lt;b&gt;NODE 2 · AKTUATOR (MASIH RENCANA)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;ESP32 WROOM-32D 38-pin + DHT22&lt;br&gt;Kirim suhu, kelembapan, fan_state, siren_state&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E8F5EE;strokeColor=#147D45;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="70" y="330" width="380" height="130" as="geometry"/>
         </mxCell>
         <mxCell id="n6" value="&lt;b&gt;BROKER MQTT · MOSQUITTO&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;aeroguard/room/smoke (2 detik)&lt;br&gt;aeroguard/room/climate (3 detik)&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
@@ -32,7 +32,7 @@
         <mxCell id="n9" value="&lt;b&gt;BACKUP · NODE C&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pg_dump harian 02:00&lt;br&gt;file .sql.gz&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="1400" y="370" width="250" height="110" as="geometry"/>
         </mxCell>
-        <mxCell id="n10" value="&lt;b&gt;APLIKASI FLUTTER&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Live: MQTT (WSS 443)&lt;br&gt;Gauge · Denah 3D · Riwayat · Alert&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="n10" value="&lt;b&gt;APLIKASI FLUTTER&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Live: MQTT (1883 / WS 8083)&lt;br&gt;Gauge · Denah 3D · Riwayat · Alert&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
           <mxGeometry x="560" y="620" width="300" height="120" as="geometry"/>
         </mxCell>
         <mxCell id="n11" value="&lt;b&gt;Riwayat &amp; Export CSV&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;HTTP GET ke REST API&lt;/font&gt;" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F1F3F4;strokeColor=#9AA0A6;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
@@ -65,7 +65,7 @@
         <mxCell id="n20" value="Catatan: alur perintah aktuator (relay kipas, sirine) sudah ada di backend &amp; firmware, tetapi sengaja tidak digambar karena diagram ini fokus alur data." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
           <mxGeometry x="70" y="800" width="1500" height="34" as="geometry"/>
         </mxCell>
-        <mxCell id="n21" value="Node 1 = ESP32 (rencana), Node 2 = ESP8266/Wemos D1 Mini (sesuai firmware saat ini)." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
+        <mxCell id="n21" value="Kedua node memakai board yang sama: ESP32 WROOM-32D 38-pin (2 unit)." style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontStyle=1;fontColor=#5F6368;" vertex="1" parent="1">
           <mxGeometry x="70" y="830" width="1500" height="34" as="geometry"/>
         </mxCell>
       </root>

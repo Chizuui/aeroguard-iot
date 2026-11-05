@@ -108,7 +108,7 @@ def main() -> None:
                 TOPIC_CLIMATE,
                 json.dumps(
                     {
-                        "node_id": "ESP8266-ACT-01",
+                        "node_id": "ESP32-ACT-01",
                         "temperature": temp,
                         "humidity": humidity,
                         "fan_state": status == "BAHAYA",

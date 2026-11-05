@@ -129,7 +129,7 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                               ),
                             ),
                           ),
-                          // Penanda Node 2 (Aktuator Kipas & DHT ESP8266 - Dinding Ventilasi)
+                          // Penanda Node 2 (Aktuator Kipas & DHT22 ESP32 - Dinding Ventilasi)
                           Positioned(
                             bottom: 18,
                             right: 18,
@@ -167,7 +167,7 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                   const SizedBox(height: 8),
                   const _NodeLegend(
                     color: Color(0xFF15803D),
-                    text: 'Node 2: ESP8266 (DHT Suhu & Relay Kipas Dinding)',
+                    text: 'Node 2: ESP32 (DHT22 Suhu & Relay Kipas Dinding)',
                   ),
                 ],
               ),

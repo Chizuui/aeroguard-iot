@@ -3,13 +3,13 @@
 Folder ini berisi simulasi lengkap **2 Breadboard berdampingan** di dalam satu kanvas Wokwi:
 
 - **Breadboard Kiri (Node 1 - Hazard Sensor):**
-  - ESP32 DevKit V1
+  - ESP32 WROOM-32D 38-pin (DevKit V1)
   - Potensiometer 1 (Simulasi MQ-2 Gas/Asap di GPIO 34)
   - Potensiometer 2 (Simulasi MQ-135 Karbon Monoksida/AQI di GPIO 35)
   - Lampu LED RGB (Common Cathode + Resistor 220 Ohm di GPIO 25, 26, 27)
 
 - **Breadboard Kanan (Node 2 - Aktuator & Lingkungan):**
-  - ESP32 DevKit V1
+  - ESP32 WROOM-32D 38-pin (DevKit V1)
   - Sensor Suhu & Kelembapan DHT22 (GPIO 4)
   - Modul Relay 1-Channel (Kipas Exhaust Fan di GPIO 5)
   - Active Buzzer (Sirine Darurat di GPIO 16)

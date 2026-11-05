@@ -11,7 +11,7 @@ export const swaggerDocument = {
   },
   servers: [
     {
-      url: "https://api.chizuui.com",
+      url: "/",
       description: "Cloud Server (Domain Publik Cloudflare)"
     },
     {

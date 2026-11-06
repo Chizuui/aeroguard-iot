@@ -72,6 +72,52 @@ def edge(src, tgt, label="", color="#4B5563", width=2, dashed=False, exit=None, 
             f'source="{src}" target="{tgt}"><mxGeometry relative="1" as="geometry"/></mxCell>')
 
 
+
+# ---------------------------------------------------------------------------
+# Penerjemah istilah teknis -> bahasa sehari-hari (untuk klon diagram)
+# ---------------------------------------------------------------------------
+TERMS = [
+    # Backend: <br> jadi &lt;br&gt; karena nilai atribut ter-escape
+    ("subscribe MQTT → moving average → rate-of-rise",
+     "menerima kiriman data → merata-ratakan → cek kenaikan suhu"),
+    ("REST /api/v1/* + Swagger /docs",
+     "alamat API untuk aplikasi + halaman uji /docs"),
+    ("catat insiden (debounce 30 detik)", "catat kejadian (maks 1 kali per 30 detik)"),
+    ("HTTP GET ke REST API", "Mengambil data riwayat dari server"),
+
+    # Aplikasi Flutter
+    ("Live: MQTT (1883 / WS 8083)", "Data langsung: MQTT (port 1883 / 8083)"),
+
+    # Panah
+    ("publish JSON&lt;br&gt;+ status", "mengirim data&lt;br&gt;+ status"),
+    ("publish JSON", "mengirim data"),
+    ('value="consume"', 'value="menerima kiriman"'),
+    ('value="data live"', 'value="data langsung"'),
+    ('value="REST JSON"', 'value="data riwayat"'),
+    ("simpan log&lt;br&gt;+ insiden", "menyimpan data&lt;br&gt;+ kejadian"),
+    ('value="publish perintah"', 'value="mengirim perintah"'),
+    ('value="REST → publish"', 'value="perintah lewat server"'),
+    ('value="user menekan tombol"', 'value="menekan tombol"'),
+    ('value="override"', 'value="perintah manual"'),
+
+    # Blok aktuator
+    ("Subscribe &lt;b&gt;aeroguard/room/smoke&lt;/b&gt;",
+     "Menerima kiriman dari &lt;b&gt;aeroguard/room/smoke&lt;/b&gt;"),
+    ("tombol Putar Exhaust · Tes Sirine · Pompa&lt;br&gt;atau lewat REST API backend (POST /api/v1/devices/*)",
+     "tombol Putar Exhaust · Tes Sirine · Pompa&lt;br&gt;(perintahnya dikirim lewat server)"),
+    ("pemicu: status BAHAYA + perintah admin", "menyala saat BAHAYA atau dipicu admin"),
+    ("menyala saat BAHAYA, bisa dites 3 detik", "berbunyi saat BAHAYA, bisa dites 3 detik"),
+
+    # Catatan bawah
+    ("masuk ke firmware Node 2 sebagai &lt;b&gt;subscriber&lt;/b&gt;",
+     "diterima oleh program di Node 2"),
+    ("Perintah manual ON/OFF mengaktifkan &lt;i&gt;manual override&lt;/i&gt;; action AUTO mengembalikan kontrol otomatis dari status sensor.",
+     "Perintah manual ON/OFF membuat alat tidak lagi mengikuti sensor; pilihan AUTO mengembalikan kontrol otomatis."),
+    ("Catatan: alur perintah aktuator (relay kipas, sirine) sudah ada di backend &amp; firmware, "
+     "tetapi sengaja tidak digambar karena diagram ini fokus alur data.",
+     "Catatan: alur perintah aktuator (relay kipas, sirine, pompa) ada di blok bawah."),
+]
+
 def main():
     src = open(SRC, encoding="utf-8").read()
 
@@ -181,6 +227,10 @@ def main():
     # Sisipkan sebelum penutup </root>
     insert = "\n        ".join(new_cells)
     out = src.replace("      </root>", f"        {insert}\n      </root>", 1)
+
+    # Terjemahkan istilah teknis ke bahasa sehari-hari
+    for old, new in TERMS:
+        out = out.replace(old, new)
 
     # Validasi XML
     minidom.parseString(out)

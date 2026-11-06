@@ -1,6 +1,6 @@
 <mxfile host="Electron" agent="AeroGuard">
   <diagram id="AeroGuard - Arsitektur Ringkas-p" name="AeroGuard - Arsitektur + Aktuator">
-    <mxGraphModel dx="1414" dy="857" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1380" math="0" shadow="0">
+    <mxGraphModel dx="566" dy="343" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1380" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -9,9 +9,6 @@
         </mxCell>
         <mxCell id="n2" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontStyle=1;fontColor=#5F6368;" value="Sesuai kode yang sudah ada. Kedua node (ESP32 WROOM-32D 38-pin) masih rencana perakitan." vertex="1">
           <mxGeometry height="34" width="1200" x="60" y="64" as="geometry" />
-        </mxCell>
-        <mxCell id="n3" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontStyle=1;fontColor=#5F6368;" value="PERANGKAT IoT" vertex="1">
-          <mxGeometry height="34" width="900" x="90" y="120" as="geometry" />
         </mxCell>
         <mxCell id="n4" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;dashed=1;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;NODE 1 · SENSOR (MASIH RENCANA)&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;ESP32 WROOM-32D 38-pin + MQ-2 + MQ-135 + DHT22&lt;br&gt;Klasifikasi AMAN / WASPADA / BAHAYA&lt;br&gt;dilakukan &lt;b&gt;di device&lt;/b&gt;&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="380" x="70" y="160" as="geometry" />
@@ -22,7 +19,7 @@
         <mxCell id="n6" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;BROKER MQTT · MOSQUITTO&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;aeroguard/room/smoke (2 detik)&lt;br&gt;aeroguard/room/climate (3 detik)&lt;/font&gt;" vertex="1">
           <mxGeometry height="130" width="300" x="560" y="220" as="geometry" />
         </mxCell>
-        <mxCell id="n7" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;BACKEND · NODE A&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Node.js :3000&lt;br&gt;subscribe MQTT → moving average → rate-of-rise&lt;br&gt;catat insiden (debounce 30 detik)&lt;br&gt;REST /api/v1/* + Swagger /docs&lt;/font&gt;" vertex="1">
+        <mxCell id="n7" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;BACKEND · NODE A&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Node.js :3000&lt;br&gt;menerima kiriman data → Menyortir data → cek kenaikan suhu&lt;br&gt;catat kejadian (maks 1 kali per 30 detik)&lt;br&gt;Menyimpan API untuk aplikasi + halaman docs&lt;/font&gt;" vertex="1">
           <mxGeometry height="170" width="340" x="950" y="165" as="geometry" />
         </mxCell>
         <mxCell id="n8" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E6FFFA;strokeColor=#0F766E;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;DATABASE · NODE B&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;PostgreSQL&lt;br&gt;telemetry_logs&lt;br&gt;incident_events&lt;/font&gt;" vertex="1">
@@ -31,49 +28,55 @@
         <mxCell id="n9" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;BACKUP · NODE C&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;pg_dump harian 02:00&lt;br&gt;file .sql.gz&lt;/font&gt;" vertex="1">
           <mxGeometry height="110" width="250" x="1400" y="370" as="geometry" />
         </mxCell>
-        <mxCell id="n10" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;APLIKASI FLUTTER&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Live: MQTT (1883 / WS 8083)&lt;br&gt;Gauge · Denah 3D · Riwayat · Alert&lt;/font&gt;" vertex="1">
+        <mxCell id="n10" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#EAF1FE;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;APLIKASI FLUTTER&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Data langsung: MQTT (port 1883 / 8083)&lt;br&gt;Dashboard · Denah 3D · Riwayat · Alert&lt;/font&gt;" vertex="1">
           <mxGeometry height="120" width="300" x="560" y="620" as="geometry" />
         </mxCell>
-        <mxCell id="n11" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F1F3F4;strokeColor=#9AA0A6;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;Riwayat &amp; Export CSV&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;HTTP GET ke REST API&lt;/font&gt;" vertex="1">
+        <mxCell id="n11" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F1F3F4;strokeColor=#9AA0A6;strokeWidth=2;fontColor=#1A1C1E;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;Riwayat &amp; Export CSV&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Mengambil data riwayat dari server&lt;/font&gt;" vertex="1">
           <mxGeometry height="90" width="340" x="950" y="620" as="geometry" />
         </mxCell>
-        <mxCell id="n12" edge="1" parent="1" source="n4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="n6" value="publish JSON&lt;br&gt;+ status">
+        <mxCell id="n12" edge="1" parent="1" source="n4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="n6" value="mengirim data&lt;br&gt;+ status">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n13" edge="1" parent="1" source="n5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#147D45;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#147D45;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" target="n6" value="publish JSON">
+        <mxCell id="n13" edge="1" parent="1" source="n5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#147D45;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#147D45;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7;entryDx=0;entryDy=0;" target="n6" value="mengirim data">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n14" edge="1" parent="1" source="n6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="n7" value="consume">
+        <mxCell id="n14" edge="1" parent="1" source="n6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="n7" value="menerima kiriman">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n15" edge="1" parent="1" source="n7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0F766E;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#0F766E;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" target="n8" value="simpan log&lt;br&gt;+ insiden">
+        <mxCell id="n15" edge="1" parent="1" source="n7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0F766E;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#0F766E;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" target="n8" value="menyimpan data&lt;br&gt;+ kejadian">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="n16" edge="1" parent="1" source="n7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="n9" value="jadwal backup">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n17" edge="1" parent="1" source="n6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" target="n10" value="data live">
+        <mxCell id="n17" edge="1" parent="1" source="n6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1B6EF3;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#1B6EF3;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" target="n10" value="data langsung">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n18" edge="1" parent="1" source="n7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="n11" value="REST JSON">
+        <mxCell id="n18" edge="1" parent="1" source="n7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="n11" value="data riwayat">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="n19" edge="1" parent="1" source="n11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9AA0A6;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#9AA0A6;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.8;entryDx=0;entryDy=0;" target="n10" value="">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="n19" edge="1" parent="1" source="n11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#9AA0A6;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#9AA0A6;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="n10" value="">
+          <mxGeometry relative="1" x="0.4691" as="geometry">
+            <Array as="points">
+              <mxPoint x="950" y="660" />
+              <mxPoint x="905" y="660" />
+              <mxPoint x="905" y="680" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="a1" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontColor=#B91C1C;" value="&lt;b&gt;ALUR PERINTAH AKTUATOR (kontrol), otomatis maupun manual&lt;/b&gt;" vertex="1">
-          <mxGeometry height="30" width="1500" x="440" y="900" as="geometry" />
+          <mxGeometry height="30" width="940" x="630" y="900" as="geometry" />
         </mxCell>
-        <mxCell id="a2" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#B91C1C;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;LOGIKA OTOMATIS DI NODE 2&lt;/b&gt; (firmware)&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Subscribe &lt;b&gt;aeroguard/room/smoke&lt;/b&gt;&lt;br&gt;&lt;br&gt;status &lt;b&gt;BAHAYA&lt;/b&gt; → exhaust fan ON + sirine ON&lt;br&gt;status &lt;b&gt;AMAN&lt;/b&gt; → fan OFF, sirine OFF&lt;br&gt;status &lt;b&gt;WASPADA&lt;/b&gt; → tidak mengubah aktuator&lt;br&gt;&lt;br&gt;&lt;i&gt;Fail-safe lokal: koneksi MQTT putus &gt; 15 detik&lt;br&gt;&amp;&amp; suhu &gt; 50 °C → fan ON (mandiri)&lt;/i&gt;&lt;/font&gt;" vertex="1">
-          <mxGeometry height="175" width="380" x="80" y="967.5" as="geometry" />
+        <mxCell id="a2" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#B91C1C;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;LOGIKA OTOMATIS DI NODE 2&lt;/b&gt; (firmware)&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Menerima kiriman dari &lt;b&gt;aeroguard/room/smoke&lt;/b&gt;&lt;br&gt;&lt;br&gt;status &lt;b&gt;BAHAYA&lt;/b&gt; → exhaust fan ON + sirine ON&lt;br&gt;status &lt;b&gt;AMAN&lt;/b&gt; → fan OFF, sirine OFF&lt;br&gt;status &lt;b&gt;WASPADA&lt;/b&gt; → tidak mengubah aktuator&lt;br&gt;&lt;br&gt;&lt;i&gt;Fail-safe lokal: koneksi MQTT putus &gt; 15 detik&lt;br&gt;&amp;&amp; suhu &gt; 50 °C → fan ON (mandiri)&lt;/i&gt;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="175" width="380" x="70" y="950" as="geometry" />
         </mxCell>
         <mxCell id="a3" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#147D45;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;EXHAUST FAN&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Relay 1-channel · GPIO 5&lt;br&gt;menyedot asap keluar ruangan&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="300" x="560" y="960" as="geometry" />
         </mxCell>
-        <mxCell id="a4" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;POMPA PEMADAM (water pump)&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Relay 1-channel · GPIO 19&lt;br&gt;pemicu: status BAHAYA + perintah admin&lt;/font&gt;" vertex="1">
+        <mxCell id="a4" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1B6EF3;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;POMPA PEMADAM (water pump)&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;Relay 1-channel · GPIO 19&lt;br&gt;menyala saat BAHAYA atau dipicu admin&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="300" x="560" y="1035" as="geometry" />
         </mxCell>
-        <mxCell id="a5" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;SIRINE / ACTIVE BUZZER 5V&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;GPIO 16 (driver BC547)&lt;br&gt;menyala saat BAHAYA, bisa dites 3 detik&lt;/font&gt;" vertex="1">
+        <mxCell id="a5" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;SIRINE / ACTIVE BUZZER 5V&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;GPIO 16 (driver BC547)&lt;br&gt;berbunyi saat BAHAYA, bisa dites 3 detik&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="300" x="560" y="1110" as="geometry" />
         </mxCell>
         <mxCell id="a6" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;aeroguard/room/control/fan&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;action: ON / OFF / AUTO&lt;/font&gt;" vertex="1">
@@ -85,17 +88,16 @@
         <mxCell id="a8" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;aeroguard/room/control/siren&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;action: ON / OFF / TEST (duration_sec)&lt;/font&gt;" vertex="1">
           <mxGeometry height="60" width="300" x="950" y="1110" as="geometry" />
         </mxCell>
-        <mxCell id="a9" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;APLIKASI · MENU PERANGKAT (role admin)&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;tombol Putar Exhaust · Tes Sirine · Pompa&lt;br&gt;atau lewat REST API backend (POST /api/v1/devices/*)&lt;/font&gt;" vertex="1">
+        <mxCell id="a9" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#6B21A8;strokeWidth=2;fontColor=#1A1C1E;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;" value="&lt;b&gt;APLIKASI · MENU PERANGKAT (role admin)&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;tombol Putar Exhaust · Tes Sirine · Pompa&lt;br&gt;(perintahnya dikirim lewat server)&lt;/font&gt;" vertex="1">
           <mxGeometry height="110" width="340" x="1340" y="1000" as="geometry" />
         </mxCell>
         <mxCell id="e12" edge="1" parent="1" source="n6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B91C1C;strokeWidth=3;endArrow=block;endFill=1;endSize=7;fontColor=#B91C1C;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a2" value="status BAHAYA / AMAN">
-          <mxGeometry relative="1" x="0.0005" as="geometry">
+          <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="710" y="370" />
-              <mxPoint x="540" y="370" />
-              <mxPoint x="540" y="650" />
+              <mxPoint x="710" y="380" />
+              <mxPoint x="550" y="380" />
+              <mxPoint x="550" y="650" />
               <mxPoint x="260" y="650" />
-              <mxPoint x="260" y="967.5" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -108,7 +110,7 @@
         <mxCell id="e15" edge="1" parent="1" source="a2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B91C1C;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B91C1C;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="a5" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e16" edge="1" parent="1" source="a9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.2;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a6" value="publish perintah">
+        <mxCell id="e16" edge="1" parent="1" source="a9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.2;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a6" value="mengirim perintah">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e17" edge="1" parent="1" source="a9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a7" value="">
@@ -117,7 +119,7 @@
         <mxCell id="e18" edge="1" parent="1" source="a9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a8" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e19" edge="1" parent="1" source="a6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a3" value="override">
+        <mxCell id="e19" edge="1" parent="1" source="a6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a3" value="perintah manual">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e20" edge="1" parent="1" source="a7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a4" value="">
@@ -126,20 +128,23 @@
         <mxCell id="e21" edge="1" parent="1" source="a8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="a5" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e22" edge="1" parent="1" source="n10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a9" value="user menekan tombol">
+        <mxCell id="e22" edge="1" parent="1" source="n10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B21A8;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#6B21A8;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a9" value="menekan tombol">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="860" y="780" />
-              <mxPoint x="1510" y="780" />
+              <mxPoint x="890" y="722" />
+              <mxPoint x="890" y="760" />
+              <mxPoint x="1510" y="760" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e23" edge="1" parent="1" source="n7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a6" value="REST → publish">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e23" edge="1" parent="1" source="n7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;endArrow=block;endFill=1;endSize=7;fontColor=#B45309;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;dashed=1;exitX=0.9;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a6" value="perintah lewat server">
+          <mxGeometry relative="1" x="0.001" as="geometry">
             <Array as="points">
-              <mxPoint x="1310" y="335" />
-              <mxPoint x="1310" y="760" />
-              <mxPoint x="1100" y="760" />
+              <mxPoint x="1256" y="360" />
+              <mxPoint x="1300" y="360" />
+              <mxPoint x="1300" y="647.5" />
+              <mxPoint x="1350" y="647.5" />
+              <mxPoint x="1350" y="960" />
             </Array>
           </mxGeometry>
         </mxCell>

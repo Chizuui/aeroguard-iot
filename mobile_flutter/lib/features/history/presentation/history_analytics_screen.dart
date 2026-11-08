@@ -431,13 +431,13 @@ class _ChartCard extends StatelessWidget {
                                   dashArray: const [6, 4],
                                   label: HorizontalLineLabel(
                                     show: true,
-                                    alignment: Alignment.topRight,
-                                    padding: const EdgeInsets.only(right: 4, bottom: 2),
+                                    alignment: Alignment.bottomRight,
+                                    padding: const EdgeInsets.only(right: 6, top: 4),
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: safety.danger,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
                                     ),
-                                    labelResolver: (_) => 'Ambang ${AppConfig.smokeDanger.toInt()} PPM',
+                                    labelResolver: (_) => 'Ambang Bahaya Asap (${AppConfig.smokeDanger.toInt()} PPM)',
                                   ),
                                 ),
                               ],

@@ -1270,7 +1270,7 @@ class _ChartCard extends StatelessWidget {
                       maxX: math.max(1, rows.length - 1).toDouble(),
                       minY: 0,
                       maxY: smokeMax,
-                      clipData: const FlClipData.all(),
+                      clipData: const FlClipData.none(),
                       gridData: FlGridData(
                         show: true,
                         horizontalInterval: smokeInterval,
@@ -1348,23 +1348,34 @@ class _ChartCard extends StatelessWidget {
                         ),
                       ]),
                       lineTouchData: LineTouchData(
+                        enabled: true,
+                        handleBuiltInTouches: true,
                         touchTooltipData: LineTouchTooltipData(
-                          getTooltipColor: (_) => p.panelAlt,
-                          getTooltipItems: (spots) {
-                            final i = spots.first.x.round();
-                            if (i < 0 || i >= rows.length) return const [];
-                            return [
-                              LineTooltipItem(
-                                '${_hhmm(rows[i].time)}\n'
-                                'Asap ${rows[i].smoke.toStringAsFixed(0)} ADC\n'
-                                'Suhu ${rows[i].temperature.toStringAsFixed(1)} °C',
-                                TextStyle(
-                                    fontSize: 11,
-                                    height: 1.45,
+                                                    tooltipBorder: BorderSide(color: p.line, width: 1),
+                          tooltipPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          getTooltipColor: (_) => p.panel,
+                          getTooltipItems: (touchedSpots) {
+                            return touchedSpots.map((barSpot) {
+                              final i = barSpot.x.round();
+                              if (i < 0 || i >= rows.length) return null;
+                              final r = rows[i];
+                              // Tampilkan 1 kotak ringkas lengkap pada spot pertama
+                              if (barSpot.barIndex == 0) {
+                                return LineTooltipItem(
+                                  'Waktu: ${_hhmm(r.time)}\n'
+                                  'Asap: ${r.smoke.toStringAsFixed(0)} ADC\n'
+                                  'Suhu: ${r.temperature.toStringAsFixed(1)} °C',
+                                  TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.4,
+                                    fontWeight: FontWeight.w600,
                                     color: p.ink,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ];
+                                  ),
+                                );
+                              }
+                              // Spot kedua dikosongkan agar tidak dobel
+                              return null;
+                            }).toList();
                           },
                         ),
                       ),

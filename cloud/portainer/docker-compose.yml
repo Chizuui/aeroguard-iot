@@ -1,0 +1,40 @@
+name: portainer
+
+# Portainer CE - GUI untuk mengatur Docker di VM ini.
+# Dipisah dari /root/aeroguard-iot supaya tidak ikut ter-rebuild saat mengerjakan proyek.
+#
+# Pasang / update:
+#   cd /root/portainer && docker compose up -d
+# Buka:
+#   http://192.168.54.80:9000      (HTTP)
+#   https://192.168.54.80:9443     (HTTPS, sertifikat self-signed)
+#
+# Login pertama: buat admin, lalu pilih environment "Docker Standalone" -> "Local".
+# Data (admin, environment, template) disimpan di volume portainer_data.
+
+services:
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    restart: always
+    ports:
+      - "9000:9000"   # UI HTTP
+      - "9443:9443"   # UI HTTPS
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    environment:
+      # Portainer memakai 8000 sebagai tunnel Edge Agent. Di VM ini port 8000
+      # dipakai layanan lain, jadi tunnel dimatikan; agent VM lain tetap bisa
+      # ditambahkan manual lewat URL.
+      EDGE_TUNNEL_PORT: "0"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9000/api/system/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  portainer_data:
+    external: true   # volume sudah dibuat lebih dulu, supaya data lama tidak hilang

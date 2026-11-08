@@ -19,6 +19,21 @@ import 'package:web/web.dart' as web;
 ///
 /// Data live diambil langsung dari broker MQTT (WebSocket :8083), riwayat dan
 /// ringkasan diambil dari REST API Node A (:3000).
+
+void _downloadCsv(List<int> bytes, String filename) {
+  try {
+    final encoded = Uri.encodeComponent(utf8.decode(bytes, allowMalformed: true));
+    final a = web.document.createElement('a') as web.HTMLAnchorElement;
+    a.href = 'data:text/csv;charset=utf-8,$encoded';
+    a.download = filename;
+    web.document.body?.appendChild(a);
+    a.click();
+    web.document.body?.removeChild(a);
+  } catch (e) {
+    debugPrint('Gagal mengunduh CSV: $e');
+  }
+}
+
 void main() => runApp(const AeroGuardWebApp());
 
 const String kBackendUrl = String.fromEnvironment(
@@ -267,6 +282,33 @@ class DashboardSource extends ChangeNotifier {
   Summary? summary;
   String range = '24h';
   bool loadingHistory = false;
+  bool isChartExpanded = false;
+  bool isExportingCsv = false;
+
+  void toggleChartExpand() {
+    isChartExpanded = !isChartExpanded;
+    notifyListeners();
+  }
+
+  Future<void> exportCsv() async {
+    isExportingCsv = true;
+    notifyListeners();
+    try {
+      final res = await http.get(
+        Uri.parse('$kBackendUrl/api/v1/telemetry/export-csv?range=$range'),
+        headers: _headers,
+      ).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+        final filename = 'aeroguard_telemetry_${range}_${DateTime.now().millisecondsSinceEpoch}.csv';
+        _downloadCsv(res.bodyBytes, filename);
+      }
+    } catch (e) {
+      debugPrint('Export error: $e');
+    } finally {
+      isExportingCsv = false;
+      notifyListeners();
+    }
+  }
 
   /// Endpoint riwayat/summary di backend dilindungi Bearer (Firebase ID token).
   /// Dashboard hanya monitoring, jadi token dimasukkan manual: buka
@@ -597,7 +639,7 @@ class DashboardPage extends StatelessWidget {
                     const SizedBox(height: 20),
                     _SensorRow(source: source),
                     const SizedBox(height: 20),
-                    if (threeCol)
+                    if (threeCol && !source.isChartExpanded)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1161,13 +1203,15 @@ class _ChartCard extends StatelessWidget {
     final smokeMax = _niceMax([smokePeak, 300.0].reduce((a, b) => a > b ? a : b));
     final tempMax = _niceMax([tempPeak, 40.0].reduce((a, b) => a > b ? a : b));
     final smokeInterval = smokeMax / 5;
-    final tempInterval = tempMax / 5;
     final xInterval = rows.length <= 1
         ? 1.0
         : math.max(1.0, (rows.length - 1) / 5);
 
+    final cardHeight = source.isChartExpanded ? 520.0 : 386.0;
+    final chartHeight = source.isChartExpanded ? 415.0 : 275.0;
+
     return _Panel(
-      fixedHeight: 386,
+      fixedHeight: cardHeight,
       title: 'Tren asap & suhu',
       subtitle: rows.isEmpty
           ? 'Rata-rata per menit dari server'
@@ -1183,20 +1227,41 @@ class _ChartCard extends StatelessWidget {
           const SizedBox(width: 10),
         ],
         _RangeTabs(source: source),
+        const SizedBox(width: 8),
+        Tooltip(
+          message: source.isChartExpanded ? 'Perkecil Grafik' : 'Perluas Grafik (Layar Penuh)',
+          child: InkWell(
+            onTap: source.toggleChartExpand,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: p.panelAlt,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: p.line),
+              ),
+              child: Icon(
+                source.isChartExpanded ? Icons.fullscreen_exit : Icons.fullscreen,
+                size: 16,
+                color: p.muted,
+              ),
+            ),
+          ),
+        ),
       ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            _Legend(color: p.chartSmoke, text: 'Asap — ADC (kiri)'),
+            _Legend(color: p.chartSmoke, text: 'Asap (ADC)'),
             const SizedBox(width: 18),
-            _Legend(color: p.chartTemp, text: 'Suhu — °C (kanan)'),
+            _Legend(color: p.chartTemp, text: 'Suhu (°C)'),
             const SizedBox(width: 18),
-            _Legend(color: p.danger, text: 'Ambang 300 ADC', dashed: true),
+            _Legend(color: p.danger, text: 'Ambang Bahaya 300 ADC', dashed: true),
           ]),
           const SizedBox(height: 12),
           SizedBox(
-            height: 275,
+            height: chartHeight,
             child: rows.isEmpty
                 ? _EmptyChart(message: _emptyMessage(source))
                 : LineChart(
@@ -1238,20 +1303,8 @@ class _ChartCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        rightTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize: 38,
-                            interval: tempInterval,
-                            getTitlesWidget: (v, meta) => SideTitleWidget(
-                              meta: meta,
-                              space: 8,
-                              child: Text(
-                                (v / smokeMax * tempMax).toStringAsFixed(0),
-                                style: TextStyle(fontSize: 10, color: p.chartTemp),
-                              ),
-                            ),
-                          ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
                         ),
                         bottomTitles: AxisTitles(
                           sideTitles: SideTitles(
@@ -1627,6 +1680,28 @@ class _HistoryTable extends StatelessWidget {
     return _Panel(
       title: 'Telemetri terbaru',
       subtitle: '12 baris terakhir · ${_Ranges.options[source.range]}',
+      trailing: ElevatedButton.icon(
+        onPressed: source.isExportingCsv ? null : source.exportCsv,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: p.panelAlt,
+          foregroundColor: p.ink,
+          elevation: 0,
+          side: BorderSide(color: p.line),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        icon: source.isExportingCsv
+            ? SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 1.8, color: p.muted),
+              )
+            : const Icon(Icons.download_rounded, size: 16),
+        label: Text(
+          source.isExportingCsv ? 'Mengekspor...' : 'Ekspor CSV',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
       child: rows.isEmpty
           ? Text('Tidak ada data.',
               style: TextStyle(fontSize: 12, color: p.muted))

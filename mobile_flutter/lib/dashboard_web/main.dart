@@ -1337,13 +1337,13 @@ class _ChartCard extends StatelessWidget {
                           dashArray: [6, 4],
                           label: HorizontalLineLabel(
                             show: true,
-                            alignment: Alignment.topRight,
-                            padding: const EdgeInsets.only(right: 6, bottom: 2),
+                            alignment: Alignment.bottomRight,
+                            padding: const EdgeInsets.only(right: 8, top: 4),
                             style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
                                 color: p.danger),
-                            labelResolver: (_) => '300.0',
+                            labelResolver: (_) => 'Ambang Bahaya Asap (300 ADC)',
                           ),
                         ),
                       ]),

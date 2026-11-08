@@ -1065,7 +1065,7 @@ class _Panel extends StatelessWidget {
         children: [
           header,
           const SizedBox(height: 16),
-          if (fixedHeight != null) Expanded(child: child) else child,
+          child,
         ],
       ),
     );
@@ -1167,6 +1167,7 @@ class _ChartCard extends StatelessWidget {
         : math.max(1.0, (rows.length - 1) / 5);
 
     return _Panel(
+      fixedHeight: 386,
       title: 'Tren asap & suhu',
       subtitle: rows.isEmpty
           ? 'Rata-rata per menit dari server'
@@ -1194,7 +1195,8 @@ class _ChartCard extends StatelessWidget {
             _Legend(color: p.danger, text: 'Ambang 300 ADC', dashed: true),
           ]),
           const SizedBox(height: 12),
-          Expanded(
+          SizedBox(
+            height: 275,
             child: rows.isEmpty
                 ? _EmptyChart(message: _emptyMessage(source))
                 : LineChart(
@@ -1461,9 +1463,8 @@ class _SummaryCard extends StatelessWidget {
               style: TextStyle(
                   fontSize: 11.5, fontWeight: FontWeight.w700, color: p.muted)),
           const SizedBox(height: 8),
-          // Daftar memakai sisa ruang dan dipotong di dalam kartu, jadi tidak
-          // pernah menembus batas bawah meski kejadiannya banyak.
-          Expanded(
+          SizedBox(
+            height: 95,
             child: s == null || s.incidents.isEmpty
                 ? Text(
                     source.restState == 'perlu token'
@@ -1477,7 +1478,7 @@ class _SummaryCard extends StatelessWidget {
                     itemBuilder: (context, i) {
                       final inc = s.incidents[i];
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 9),
+                        padding: const EdgeInsets.only(bottom: 6),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

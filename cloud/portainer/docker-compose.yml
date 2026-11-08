@@ -28,12 +28,9 @@ services:
       # dipakai layanan lain, jadi tunnel dimatikan; agent VM lain tetap bisa
       # ditambahkan manual lewat URL.
       EDGE_TUNNEL_PORT: "0"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:9000/api/system/status"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+    # Tanpa healthcheck: image Portainer dibuat from-scratch (tanpa shell, wget,
+    # curl, atau binary di PATH), jadi Docker akan selalu melaporkan "unhealthy".
+    # Status "running" pada Portainer sudah cukup; untuk memantau, buka UI :9000.
 
 volumes:
   portainer_data:

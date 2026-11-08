@@ -11,6 +11,10 @@ import {
   getLatest,
 } from './controllers/telemetry.controller';
 import {
+  getLatestVersion,
+  downloadLatestApk,
+} from './controllers/app.controller';
+import {
   ingestSmoke,
   checkRateOfRise,
 } from './services/analytics.service';
@@ -42,6 +46,10 @@ app.get('/api/v1/health', async (_req, res) => {
     uptime_sec: Math.round(process.uptime()),
   });
 });
+
+// ---- App Version & OTA Update (Public) -------------------------------------
+app.get('/api/v1/app/version', getLatestVersion);
+app.get('/api/v1/app/download', downloadLatestApk);
 
 // ---- Auth ------------------------------------------------------------------
 app.post('/api/v1/auth/login', login);

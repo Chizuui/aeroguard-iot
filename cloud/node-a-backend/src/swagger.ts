@@ -56,6 +56,56 @@ export const swaggerDocument = {
         }
       }
     },
+    "/api/v1/app/version": {
+      get: {
+        tags: ["Application Updates"],
+        summary: "Periksa versi terbaru aplikasi Android dan baca changelog",
+        description: "Mengembalikan nomor versi rilis terbaru, URL unduhan APK, dan daftar catatan perubahan (changelog).",
+        responses: {
+          200: {
+            description: "Informasi rilis aplikasi terbaru",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    latest_version: { type: "string", example: "v2.5.0" },
+                    version_code: { type: "integer", example: 25 },
+                    min_supported_version: { type: "string", example: "v2.0.0" },
+                    force_update: { type: "boolean", example: false },
+                    release_date: { type: "string", example: "2026-11-08" },
+                    download_url: { type: "string", example: "https://api.chizuui.com/api/v1/app/download" },
+                    file_size_mb: { type: "number", example: 60.6 },
+                    changelog: {
+                      type: "array",
+                      items: { type: "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app/download": {
+      get: {
+        tags: ["Application Updates"],
+        summary: "Unduh langsung berkas instalasi APK Android rilis terbaru",
+        description: "Streaming langsung berkas binary instalasi aeroguard-latest.apk.",
+        responses: {
+          200: {
+            description: "Berkas APK biner aplikasi",
+            content: {
+              "application/vnd.android.package-archive": {
+                schema: { type: "string", format: "binary" }
+              }
+            }
+          },
+          404: { description: "Berkas APK belum tersedia di server" }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       post: {
         tags: ["Authentication"],

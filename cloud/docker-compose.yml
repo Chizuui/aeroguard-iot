@@ -27,6 +27,8 @@ services:
       # Service account Firebase (opsional, hanya untuk FCM push).
       # Buat file: cloud/firebase-service-account.json
       - ./firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
+      - /var/www/html/apk:/var/www/html/apk:ro
+      - ./node-a-backend/version.json:/app/version.json:ro
     depends_on:
       - node-b-database
       - node-c-mqtt

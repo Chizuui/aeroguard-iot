@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:mqtt_client/mqtt_browser_client.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:web/web.dart' as web;
-import 'package:mqtt_client/mqtt_browser_client.dart';
 
 /// AeroGuard — Dashboard Monitoring Web.
 ///
@@ -33,13 +33,88 @@ const int kMqttWsPort = int.fromEnvironment('MQTT_WS_PORT', defaultValue: 8083);
 const String kTopicSmoke = 'aeroguard/room/smoke';
 const String kTopicClimate = 'aeroguard/room/climate';
 
-const Color kSafe = Color(0xFF15803D);
-const Color kSafeBg = Color(0xFFE4F3E4);
-const Color kWarn = Color(0xFFB45309);
-const Color kWarnBg = Color(0xFFFDECC8);
-const Color kDanger = Color(0xFFB3261E);
-const Color kDangerBg = Color(0xFFF9DEDC);
 const Color kSeed = Color(0xFF1B6EF3);
+
+/// Palet dashboard. Terang mengikuti tema aplikasi mobile; gelap dipakai pada
+/// `ThemeMode.dark` (default dashboard).
+@immutable
+class Palette extends ThemeExtension<Palette> {
+  const Palette({
+    required this.surface,
+    required this.panel,
+    required this.panelAlt,
+    required this.line,
+    required this.ink,
+    required this.muted,
+    required this.safe,
+    required this.safeBg,
+    required this.warn,
+    required this.warnBg,
+    required this.danger,
+    required this.dangerBg,
+    required this.chartSmoke,
+    required this.chartTemp,
+  });
+
+  final Color surface;
+  final Color panel;
+  final Color panelAlt;
+  final Color line;
+  final Color ink;
+  final Color muted;
+  final Color safe;
+  final Color safeBg;
+  final Color warn;
+  final Color warnBg;
+  final Color danger;
+  final Color dangerBg;
+  final Color chartSmoke;
+  final Color chartTemp;
+
+  static const light = Palette(
+    surface: Color(0xFFF3F5F7),
+    panel: Color(0xFFFFFFFF),
+    panelAlt: Color(0xFFF8F9FA),
+    line: Color(0xFFE3E5E8),
+    ink: Color(0xFF1A1C1E),
+    muted: Color(0xFF5F6368),
+    safe: Color(0xFF15803D),
+    safeBg: Color(0xFFE4F3E4),
+    warn: Color(0xFFB45309),
+    warnBg: Color(0xFFFDECC8),
+    danger: Color(0xFFB3261E),
+    dangerBg: Color(0xFFF9DEDC),
+    chartSmoke: Color(0xFF1B6EF3),
+    chartTemp: Color(0xFFE8710A),
+  );
+
+  static const dark = Palette(
+    surface: Color(0xFF0D1117),
+    panel: Color(0xFF161B22),
+    panelAlt: Color(0xFF1C2128),
+    line: Color(0xFF30363D),
+    ink: Color(0xFFE6EDF3),
+    muted: Color(0xFF8B949E),
+    safe: Color(0xFF3FB950),
+    safeBg: Color(0xFF12261A),
+    warn: Color(0xFFD29922),
+    warnBg: Color(0xFF2A2113),
+    danger: Color(0xFFF85149),
+    dangerBg: Color(0xFF2D1315),
+    chartSmoke: Color(0xFF4C8DFF),
+    chartTemp: Color(0xFFF0883E),
+  );
+
+  @override
+  Palette copyWith() => this;
+
+  @override
+  Palette lerp(Palette? other, double t) => other ?? this;
+}
+
+extension PaletteX on BuildContext {
+  Palette get pal => Theme.of(this).extension<Palette>() ?? Palette.light;
+}
 
 // ---------------------------------------------------------------------------
 // Model
@@ -67,15 +142,20 @@ extension HazardX on Hazard {
         Hazard.warn => 'WASPADA',
         Hazard.danger => 'BAHAYA',
       };
-  Color get color => switch (this) {
-        Hazard.safe => kSafe,
-        Hazard.warn => kWarn,
-        Hazard.danger => kDanger,
+  IconData get icon => switch (this) {
+        Hazard.safe => Icons.verified_user_outlined,
+        Hazard.warn => Icons.warning_amber_rounded,
+        Hazard.danger => Icons.local_fire_department_outlined,
       };
-  Color get bg => switch (this) {
-        Hazard.safe => kSafeBg,
-        Hazard.warn => kWarnBg,
-        Hazard.danger => kDangerBg,
+  Color color(Palette p) => switch (this) {
+        Hazard.safe => p.safe,
+        Hazard.warn => p.warn,
+        Hazard.danger => p.danger,
+      };
+  Color bg(Palette p) => switch (this) {
+        Hazard.safe => p.safeBg,
+        Hazard.warn => p.warnBg,
+        Hazard.danger => p.dangerBg,
       };
 }
 
@@ -378,6 +458,9 @@ class DashboardSource extends ChangeNotifier {
 // UI
 // ---------------------------------------------------------------------------
 
+/// Lebar maksimum kanvas: di monitor ultrawide konten tetap rapi di tengah.
+const double kMaxContent = 1560;
+
 class AeroGuardWebApp extends StatefulWidget {
   const AeroGuardWebApp({super.key});
 
@@ -387,10 +470,14 @@ class AeroGuardWebApp extends StatefulWidget {
 
 class _AeroGuardWebAppState extends State<AeroGuardWebApp> {
   final source = DashboardSource();
+  ThemeMode _mode = ThemeMode.dark;
 
   @override
   void initState() {
     super.initState();
+    // Ingat pilihan tema; default gelap.
+    final saved = web.window.localStorage.getItem('aeroguard_theme');
+    _mode = saved == 'light' ? ThemeMode.light : ThemeMode.dark;
     source.start();
   }
 
@@ -400,134 +487,135 @@ class _AeroGuardWebAppState extends State<AeroGuardWebApp> {
     super.dispose();
   }
 
+  void _toggleTheme() {
+    setState(() {
+      _mode = _mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+      web.window.localStorage
+          .setItem('aeroguard_theme', _mode == ThemeMode.dark ? 'dark' : 'light');
+    });
+  }
+
+  ThemeData _theme(Palette p, Brightness b) {
+    final scheme = ColorScheme.fromSeed(seedColor: kSeed, brightness: b)
+        .copyWith(surface: p.surface, onSurface: p.ink, outlineVariant: p.line);
+    return ThemeData(
+      useMaterial3: true,
+      brightness: b,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: p.surface,
+      extensions: [p],
+      dividerColor: p.line,
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: p.panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AeroGuard · Monitoring',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: kSeed),
-        scaffoldBackgroundColor: const Color(0xFFF3F5F7),
-        cardTheme: const CardThemeData(
-          elevation: 0,
-          color: Colors.white,
-          margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(20)),
-          ),
-        ),
-      ),
+      themeMode: _mode,
+      theme: _theme(Palette.light, Brightness.light),
+      darkTheme: _theme(Palette.dark, Brightness.dark),
       home: ListenableBuilder(
         listenable: source,
-        builder: (context, _) => DashboardPage(source: source),
+        builder: (context, _) => DashboardPage(
+          source: source,
+          dark: _mode == ThemeMode.dark,
+          onToggleTheme: _toggleTheme,
+        ),
       ),
     );
   }
 }
 
-Future<void> _askToken(BuildContext context, DashboardSource source) async {
-  final ctrl = TextEditingController();
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Token akses riwayat'),
-      content: SizedBox(
-        width: 460,
+/// Membungkus konten agar melebar sampai [kMaxContent] lalu di tengah.
+class _Shell extends StatelessWidget {
+  const _Shell({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kMaxContent),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Data live (kartu sensor) sudah tampil tanpa token. '
-              'Riwayat, ringkasan, dan grafik butuh Firebase ID token dari login aplikasi.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'eyJhbGciOiJSUzI1NiIs...(ID token)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
         ),
       ),
-      actions: [
-        TextButton(
-            onPressed: () => source.setToken(''), child: const Text('Hapus token')),
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
-      ],
-    ),
-  );
-  if (ok == true) source.setToken(ctrl.text);
+    );
+  }
 }
 
 class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key, required this.source});
+  const DashboardPage({
+    super.key,
+    required this.source,
+    required this.dark,
+    required this.onToggleTheme,
+  });
 
   final DashboardSource source;
+  final bool dark;
+  final VoidCallback onToggleTheme;
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 1100;
+    final p = context.pal;
+    final w = MediaQuery.sizeOf(context).width;
+    final threeCol = w >= 1180;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('AeroGuard · Monitoring',
-            style: TextStyle(fontWeight: FontWeight.w800)),
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          _StatusChip(label: 'MQTT', value: source.mqttState),
-          const SizedBox(width: 8),
-          _StatusChip(label: 'API', value: source.restState),
-          const SizedBox(width: 8),
-          TextButton.icon(
-            onPressed: () => _askToken(context, source),
-            icon: Icon(source.hasToken ? Icons.lock : Icons.lock_open,
-                size: 18,
-                color: source.hasToken ? kSafe : Colors.black45),
-            label: Text(source.hasToken ? 'Token tersimpan' : 'Masukkan token',
-                style: TextStyle(
-                    fontSize: 12,
-                    color: source.hasToken ? kSafe : Colors.black54)),
-          ),
-          IconButton(
-            tooltip: 'Segarkan',
-            onPressed: source.refresh,
-            icon: const Icon(Icons.refresh),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+      backgroundColor: p.surface,
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _HeroCard(source: source),
-            const SizedBox(height: 16),
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 3, child: _SensorGrid(source: source)),
-                  const SizedBox(width: 16),
-                  Expanded(flex: 2, child: _RangeAndStats(source: source)),
-                ],
-              )
-            else ...[
-              _SensorGrid(source: source),
-              const SizedBox(height: 16),
-              _RangeAndStats(source: source),
-            ],
-            const SizedBox(height: 16),
-            _ChartCard(source: source),
-            const SizedBox(height: 16),
-            _HistoryTable(source: source),
+            _TopBar(
+              source: source,
+              dark: dark,
+              onToggleTheme: onToggleTheme,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
+                child: _Shell(
+                  children: [
+                    _AlertBanner(source: source),
+                    const SizedBox(height: 20),
+                    _SensorRow(source: source),
+                    const SizedBox(height: 20),
+                    if (threeCol)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 7, child: _ChartCard(source: source)),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 3, child: _SummaryCard(source: source)),
+                        ],
+                      )
+                    else ...[
+                      _ChartCard(source: source),
+                      const SizedBox(height: 20),
+                      _SummaryCard(source: source),
+                    ],
+                    const SizedBox(height: 20),
+                    _HistoryTable(source: source),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -535,140 +623,255 @@ class DashboardPage extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label, required this.value});
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.source,
+    required this.dark,
+    required this.onToggleTheme,
+  });
 
-  final String label;
-  final String value;
+  final DashboardSource source;
+  final bool dark;
+  final VoidCallback onToggleTheme;
 
   @override
   Widget build(BuildContext context) {
-    final ok = value == 'terhubung' || value == 'menyambung';
+    final p = context.pal;
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      height: 64,
       decoration: BoxDecoration(
-        color: ok ? kSafeBg : kDangerBg,
-        borderRadius: BorderRadius.circular(20),
+        color: p.panel,
+        border: Border(bottom: BorderSide(color: p.line)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: _Shell(
         children: [
-          Icon(Icons.circle, size: 8, color: ok ? kSafe : kDanger),
-          const SizedBox(width: 6),
-          Text('$label: $value',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: ok ? kSafe : kDanger,
-              )),
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: kSeed,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(Icons.shield_outlined,
+                      color: Colors.white, size: 19),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('AeroGuard',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: p.ink,
+                            letterSpacing: -0.2)),
+                    Text('Monitoring ruang utama · lantai 1',
+                        style: TextStyle(fontSize: 11, color: p.muted)),
+                  ],
+                ),
+                const SizedBox(width: 28),
+                _StatusDot(
+                    label: 'MQTT',
+                    ok: source.mqttState == 'terhubung',
+                    text: source.mqttState),
+                const SizedBox(width: 18),
+                _StatusDot(
+                    label: 'API',
+                    ok: source.restState == 'terhubung',
+                    text: source.restState),
+                const Spacer(),
+                Text('Data live ${source.lastLiveAt}',
+                    style: TextStyle(fontSize: 11, color: p.muted)),
+                const SizedBox(width: 16),
+                _BarButton(
+                  icon: source.hasToken ? Icons.lock_outline : Icons.lock_open,
+                  label: source.hasToken ? 'Token aktif' : 'Masukkan token',
+                  onTap: () => _askToken(context, source),
+                ),
+                const SizedBox(width: 8),
+                _IconBarButton(
+                  icon: Icons.refresh,
+                  tooltip: 'Segarkan',
+                  onTap: source.refresh,
+                ),
+                const SizedBox(width: 8),
+                _IconBarButton(
+                  icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                  tooltip: dark ? 'Mode terang' : 'Mode gelap',
+                  onTap: onToggleTheme,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.source});
+class _BarButton extends StatelessWidget {
+  const _BarButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          border: Border.all(color: p.line),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(children: [
+          Icon(icon, size: 15, color: p.muted),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 12, color: p.muted)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _IconBarButton extends StatelessWidget {
+  const _IconBarButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            border: Border.all(color: p.line),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 17, color: p.muted),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusDot extends StatelessWidget {
+  const _StatusDot({
+    required this.label,
+    required this.ok,
+    required this.text,
+  });
+
+  final String label;
+  final bool ok;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final color = ok ? p.safe : p.danger;
+    return Tooltip(
+      message: '$label: $text',
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(label,
+            style: TextStyle(
+                fontSize: 11.5, color: p.muted, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+}
+
+/// Pita status besar di atas: satu baris penuh, warna status.
+class _AlertBanner extends StatelessWidget {
+  const _AlertBanner({required this.source});
 
   final DashboardSource source;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final h = source.live.hazard;
-    final connected = source.mqttState == 'terhubung';
+    final color = h.color(p);
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
       decoration: BoxDecoration(
-        color: h.bg,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: h.color.withValues(alpha: 0.25)),
+        color: h.bg(p),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 24,
-        runSpacing: 12,
+      child: Row(
         children: [
+          Icon(h.icon, color: color, size: 30),
+          const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Ruang Utama · Lantai 1',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: h.color.withValues(alpha: 0.8))),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(h == Hazard.safe
-                      ? Icons.verified_user
-                      : h == Hazard.warn
-                          ? Icons.warning_amber_rounded
-                          : Icons.local_fire_department,
-                      color: h.color, size: 34),
-                  const SizedBox(width: 10),
-                  Text(h.label,
-                      style: TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
-                          color: h.color)),
-                  if (!connected) ...[
-                    const SizedBox(width: 14),
-                    Text('(data terakhir)',
-                        style: TextStyle(fontSize: 13, color: h.color.withValues(alpha: 0.7))),
-                  ],
-                ],
+              Text(
+                h == Hazard.safe
+                    ? 'Kondisi ruangan aman'
+                    : h == Hazard.warn
+                        ? 'Perlu perhatian'
+                        : 'Bahaya — tindakan diperlukan',
+                style: TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w700, color: color),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Status perangkat: ${source.live.status ?? '-'}'
+                '  ·  Asap ${source.live.smoke ?? '-'} ADC'
+                '  ·  Suhu ${source.live.temperature?.toStringAsFixed(1) ?? '-'} °C',
+                style: TextStyle(fontSize: 12, color: color.withValues(alpha: 0.85)),
               ),
             ],
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _Mini(label: 'Kipas', value: source.live.fan ?? '-'),
-              const SizedBox(width: 10),
-              _Mini(label: 'Sirine', value: source.live.siren ?? '-'),
-              const SizedBox(width: 10),
-              _Mini(label: 'Update', value: source.lastLiveAt),
-            ],
-          ),
+          const Spacer(),
+          Text(h.label,
+              style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                  letterSpacing: 1.2)),
         ],
       ),
     );
   }
 }
 
-class _Mini extends StatelessWidget {
-  const _Mini({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        children: [
-          Text(label,
-              style: const TextStyle(fontSize: 11, color: Colors.black54)),
-          const SizedBox(height: 2),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
-        ],
-      ),
-    );
-  }
-}
-
-class _SensorGrid extends StatelessWidget {
-  const _SensorGrid({required this.source});
+/// Empat kartu sensor dalam satu baris penuh.
+class _SensorRow extends StatelessWidget {
+  const _SensorRow({required this.source});
 
   final DashboardSource source;
 
@@ -686,112 +889,180 @@ class _SensorGrid extends StatelessWidget {
             ? Hazard.warn
             : Hazard.safe;
 
+    final cards = <Widget>[
+      _MetricCard(
+        label: 'Asap · MQ-2',
+        value: l.smoke?.toString() ?? '—',
+        unit: 'ADC',
+        icon: Icons.smoke_free_outlined,
+        accent: smokeH.color(context.pal),
+      ),
+      _MetricCard(
+        label: 'Gas CO · MQ-135',
+        value: l.co?.toString() ?? '—',
+        unit: 'ADC',
+        icon: Icons.air,
+        accent: context.pal.ink,
+      ),
+      _MetricCard(
+        label: 'Suhu · DHT22',
+        value: l.temperature?.toStringAsFixed(1) ?? '—',
+        unit: '°C',
+        icon: Icons.thermostat_outlined,
+        accent: tempH.color(context.pal),
+      ),
+      _MetricCard(
+        label: 'Kelembapan',
+        value: l.humidity?.toStringAsFixed(0) ?? '—',
+        unit: '%',
+        icon: Icons.water_drop_outlined,
+        accent: context.pal.ink,
+      ),
+    ];
+
     return LayoutBuilder(builder: (context, c) {
-      final two = c.maxWidth > 420;
-      final cards = [
-        _SensorCard(
-          title: 'Asap (MQ-2)',
-          value: l.smoke?.toString() ?? '-',
-          unit: 'ADC',
-          icon: Icons.smoke_free,
-          hazard: smokeH,
-        ),
-        _SensorCard(
-          title: 'Gas CO (MQ-135)',
-          value: l.co?.toString() ?? '-',
-          unit: 'ADC',
-          icon: Icons.air,
-          hazard: Hazard.safe,
-        ),
-        _SensorCard(
-          title: 'Suhu (DHT22)',
-          value: l.temperature?.toStringAsFixed(1) ?? '-',
-          unit: '°C',
-          icon: Icons.thermostat,
-          hazard: tempH,
-        ),
-        _SensorCard(
-          title: 'Kelembapan',
-          value: l.humidity?.toStringAsFixed(0) ?? '-',
-          unit: '%',
-          icon: Icons.water_drop,
-          hazard: Hazard.safe,
-        ),
-      ];
-      if (!two) {
-        return Column(
+      if (c.maxWidth < 760) {
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
           children: [
-            for (final c in cards) ...[c, const SizedBox(height: 12)]
+            for (final card in cards)
+              SizedBox(width: (c.maxWidth - 16) / 2, child: card),
           ],
         );
       }
-      return Column(
+      return Row(
         children: [
-          Row(children: [
-            Expanded(child: cards[0]),
-            const SizedBox(width: 12),
-            Expanded(child: cards[1]),
-          ]),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: cards[2]),
-            const SizedBox(width: 12),
-            Expanded(child: cards[3]),
-          ]),
+          for (var i = 0; i < cards.length; i++) ...[
+            if (i > 0) const SizedBox(width: 16),
+            Expanded(child: cards[i]),
+          ],
         ],
       );
     });
   }
 }
 
-class _SensorCard extends StatelessWidget {
-  const _SensorCard({
-    required this.title,
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.label,
     required this.value,
     required this.unit,
     required this.icon,
-    required this.hazard,
+    required this.accent,
   });
 
-  final String title;
+  final String label;
   final String value;
   final String unit;
   final IconData icon;
-  final Hazard hazard;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(icon, size: 18, color: Colors.black45),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(title,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black54)),
-              ),
-            ]),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(value,
-                    style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        color: hazard.color)),
-                const SizedBox(width: 6),
-                Text(unit, style: const TextStyle(fontSize: 13, color: Colors.black45)),
-              ],
+    final p = context.pal;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: p.panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(icon, size: 15, color: p.muted),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.muted)),
             ),
-          ],
-        ),
+          ]),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 30,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                      color: accent,
+                      letterSpacing: -0.8)),
+              const SizedBox(width: 5),
+              Text(unit, style: TextStyle(fontSize: 12, color: p.muted)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({
+    required this.title,
+    required this.child,
+    this.trailing,
+    this.subtitle,
+    this.fixedHeight,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final Widget child;
+  final double? fixedHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      decoration: BoxDecoration(
+        color: p.panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: p.ink)),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle!,
+                          style: TextStyle(fontSize: 11, color: p.muted)),
+                    ],
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (fixedHeight != null)
+            SizedBox(height: fixedHeight! - 68, child: child)
+          else
+            child,
+        ],
       ),
     );
   }
@@ -807,102 +1078,48 @@ class _Ranges {
   };
 }
 
-class _RangeAndStats extends StatelessWidget {
-  const _RangeAndStats({required this.source});
+class _RangeTabs extends StatelessWidget {
+  const _RangeTabs({required this.source});
 
   final DashboardSource source;
 
   @override
   Widget build(BuildContext context) {
-    final s = source.summary;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Ringkasan',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final e in _Ranges.options.entries)
-                  ChoiceChip(
-                    label: Text(e.value),
-                    selected: source.range == e.key,
-                    onSelected: (_) => source.setRange(e.key),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _StatLine(label: 'Puncak asap', value: s == null ? '-' : '${s.peakSmoke.toStringAsFixed(0)} ADC'),
-            _StatLine(label: 'Rata-rata asap', value: s == null ? '-' : '${s.avgSmoke.toStringAsFixed(0)} ADC'),
-            _StatLine(
-                label: 'Rata-rata suhu',
-                value: s == null ? '-' : '${s.avgTemperature.toStringAsFixed(1)} °C'),
-            _StatLine(label: 'Jumlah sampel', value: s == null ? '-' : '${s.samples}'),
-            const Divider(height: 28),
-            const Text('Kejadian terakhir',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            if (s == null || s.incidents.isEmpty)
-              const Text('Belum ada kejadian tercatat.',
-                  style: TextStyle(fontSize: 12, color: Colors.black45))
-            else
-              for (final inc in s.incidents.take(5))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(color: inc.severity.color, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(inc.title,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                            Text(
-                              '${_hhmm(inc.time)} · ${inc.detail}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, color: Colors.black54),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+    final p = context.pal;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: p.panelAlt,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final e in _Ranges.options.entries)
+            InkWell(
+              onTap: () => source.setRange(e.key),
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: source.range == e.key ? p.panel : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                      color: source.range == e.key ? p.line : Colors.transparent),
+                ),
+                child: Text(
+                  e.value,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: source.range == e.key
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: source.range == e.key ? p.ink : p.muted,
                   ),
                 ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatLine extends StatelessWidget {
-  const _StatLine({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 13, color: Colors.black54)),
-          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              ),
+            ),
         ],
       ),
     );
@@ -916,114 +1133,367 @@ class _ChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final rows = source.history;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              const Expanded(
-                child: Text('Riwayat asap & suhu',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              ),
-              if (source.loadingHistory)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ]),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 260,
-              child: rows.isEmpty
-                  ? const Center(
-                      child: Text('Belum ada data riwayat pada rentang ini.',
-                          style: TextStyle(color: Colors.black45)))
-                  : LineChart(
-                      LineChartData(
-                        gridData: const FlGridData(show: true, drawVerticalLine: false),
-                        borderData: FlBorderData(show: false),
-                        titlesData: FlTitlesData(
-                          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          rightTitles:
-                              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          leftTitles: const AxisTitles(
-                              sideTitles: SideTitles(showTitles: true, reservedSize: 44)),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 28,
-                              interval: (rows.length / 4).clamp(1, 999).toDouble(),
-                              getTitlesWidget: (v, meta) {
-                                final i = v.round();
-                                if (i < 0 || i >= rows.length) return const SizedBox.shrink();
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Text(_hhmm(rows[i].time),
-                                      style: const TextStyle(fontSize: 10, color: Colors.black45)),
-                                );
-                              },
+    final smokeMax = rows.isEmpty
+        ? 100.0
+        : rows.map((r) => r.smoke).reduce((a, b) => a > b ? a : b);
+    final tempMax = rows.isEmpty
+        ? 60.0
+        : rows.map((r) => r.temperature).reduce((a, b) => a > b ? a : b);
+
+    return _Panel(
+      title: 'Tren asap & suhu',
+      subtitle: 'Rata-rata per menit dari server · ${rows.length} titik',
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (source.loadingHistory) ...[
+          SizedBox(
+            width: 13,
+            height: 13,
+            child: CircularProgressIndicator(strokeWidth: 1.8, color: p.muted),
+          ),
+          const SizedBox(width: 10),
+        ],
+        _RangeTabs(source: source),
+      ]),
+      child: SizedBox(
+        height: 332,
+        child: rows.isEmpty
+            ? _EmptyChart(message: _emptyMessage(source))
+            : Stack(
+                children: [
+                  LineChart(
+                    LineChartData(
+                      minY: 0,
+                      maxY: (smokeMax * 1.15).ceilToDouble(),
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        getDrawingHorizontalLine: (_) =>
+                            FlLine(color: p.line, strokeWidth: 1),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false)),
+                        rightTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 44,
+                            getTitlesWidget: (v, meta) => Text(
+                              v.toStringAsFixed(0),
+                              style: TextStyle(fontSize: 10, color: p.chartTemp),
                             ),
                           ),
                         ),
-                        lineBarsData: [
-                          LineChartBarData(
-                            spots: [
-                              for (var i = 0; i < rows.length; i++)
-                                FlSpot(i.toDouble(), rows[i].smoke),
-                            ],
-                            isCurved: true,
-                            barWidth: 2,
-                            color: kSeed,
-                            dotData: const FlDotData(show: false),
-                            belowBarData: BarAreaData(
-                                show: true, color: kSeed.withValues(alpha: 0.08)),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 44,
+                            getTitlesWidget: (v, meta) => Text(
+                              v.toStringAsFixed(0),
+                              style: TextStyle(fontSize: 10, color: p.chartSmoke),
+                            ),
                           ),
-                          LineChartBarData(
-                            spots: [
-                              for (var i = 0; i < rows.length; i++)
-                                FlSpot(i.toDouble(), rows[i].temperature),
-                            ],
-                            isCurved: true,
-                            barWidth: 2,
-                            color: kWarn,
-                            dotData: const FlDotData(show: false),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 26,
+                            interval: (rows.length / 6).clamp(1, 999).toDouble(),
+                            getTitlesWidget: (v, meta) {
+                              final i = v.round();
+                              if (i < 0 || i >= rows.length) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(_hhmm(rows[i].time),
+                                    style: TextStyle(
+                                        fontSize: 10, color: p.muted)),
+                              );
+                            },
                           ),
-                        ],
+                        ),
+                      ),
+                      lineBarsData: [
+                        LineChartBarData(
+                          spots: [
+                            for (var i = 0; i < rows.length; i++)
+                              FlSpot(i.toDouble(), rows[i].smoke),
+                          ],
+                          isCurved: true,
+                          curveSmoothness: 0.2,
+                          barWidth: 2,
+                          color: p.chartSmoke,
+                          dotData: const FlDotData(show: false),
+                          belowBarData: BarAreaData(
+                              show: true,
+                              color: p.chartSmoke.withValues(alpha: 0.10)),
+                        ),
+                        LineChartBarData(
+                          spots: [
+                            for (var i = 0; i < rows.length; i++)
+                              FlSpot(i.toDouble(),
+                                  rows[i].temperature * smokeMax / tempMax),
+                          ],
+                          isCurved: true,
+                          curveSmoothness: 0.2,
+                          barWidth: 2,
+                          color: p.chartTemp,
+                          dotData: const FlDotData(show: false),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Garis ambang bahaya asap (300 ADC).
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _ThresholdPainter(
+                          value: 300,
+                          maxY: (smokeMax * 1.15).ceilToDouble(),
+                          color: p.danger.withValues(alpha: 0.5),
+                        ),
                       ),
                     ),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(top: 6, bottom: 8),
-              child: Row(children: [
-                _Legend(color: kSeed, text: 'Asap (ADC)'),
-                SizedBox(width: 16),
-                _Legend(color: kWarn, text: 'Suhu (°C)'),
-              ]),
-            ),
-          ],
-        ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  String _emptyMessage(DashboardSource source) {
+    if (source.restState == 'perlu token') {
+      return 'Grafik butuh token akses. Tekan "Masukkan token" di kanan atas.';
+    }
+    return 'Belum ada data pada rentang ini.';
+  }
+}
+
+class _EmptyChart extends StatelessWidget {
+  const _EmptyChart({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.show_chart, size: 30, color: p.line),
+          const SizedBox(height: 10),
+          Text(message, style: TextStyle(fontSize: 12, color: p.muted)),
+        ],
       ),
     );
   }
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.text});
+class _ThresholdPainter extends CustomPainter {
+  _ThresholdPainter({
+    required this.value,
+    required this.maxY,
+    required this.color,
+  });
 
+  final double value;
+  final double maxY;
   final Color color;
-  final String text;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const leftPad = 44.0;
+    const rightPad = 44.0;
+    const bottomPad = 26.0;
+    final usableW = size.width - leftPad - rightPad;
+    final usableH = size.height - bottomPad;
+    if (usableW <= 0 || usableH <= 0) return;
+    final y = usableH - (value / maxY) * usableH;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2;
+    canvas.drawLine(Offset(leftPad, y), Offset(leftPad + usableW, y), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThresholdPainter old) =>
+      old.value != value || old.maxY != maxY || old.color != color;
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.source});
+
+  final DashboardSource source;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
+    final s = source.summary;
+    return _Panel(
+      title: 'Ringkasan',
+      subtitle: _Ranges.options[source.range],
+      fixedHeight: 386,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _StatRow(
+              label: 'Puncak asap',
+              value: s == null ? '—' : s.peakSmoke.toStringAsFixed(0),
+              unit: 'ADC'),
+          _StatRow(
+              label: 'Rata-rata asap',
+              value: s == null ? '—' : s.avgSmoke.toStringAsFixed(0),
+              unit: 'ADC'),
+          _StatRow(
+              label: 'Rata-rata suhu',
+              value: s == null ? '—' : s.avgTemperature.toStringAsFixed(1),
+              unit: '°C'),
+          _StatRow(
+              label: 'Jumlah sampel',
+              value: s == null ? '—' : '${s.samples}',
+              unit: ''),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: p.line),
+          const SizedBox(height: 14),
+          Text('Kejadian terakhir',
+              style: TextStyle(
+                  fontSize: 11.5, fontWeight: FontWeight.w700, color: p.muted)),
+          const SizedBox(height: 10),
+          if (s == null || s.incidents.isEmpty)
+            Text(
+              source.restState == 'perlu token'
+                  ? 'Butuh token akses.'
+                  : 'Belum ada kejadian.',
+              style: TextStyle(fontSize: 11.5, color: p.muted),
+            )
+          else
+            for (final inc in s.incidents.take(4))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(top: 5),
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                          color: inc.severity.color(p), shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(inc.title,
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.ink)),
+                          Text(
+                            '${_hhmm(inc.time)} · ${inc.detail}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10.5, color: p.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.panelAlt,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(children: [
+              _ActuatorDot(
+                  label: 'Kipas', on: _isOn(source.live.fan)),
+              const SizedBox(width: 18),
+              _ActuatorDot(
+                  label: 'Sirine', on: _isOn(source.live.siren)),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static bool _isOn(String? v) {
+    if (v == null) return false;
+    final s = v.toLowerCase();
+    return s == 'true' || s == 'on' || s == '1';
+  }
+}
+
+class _ActuatorDot extends StatelessWidget {
+  const _ActuatorDot({required this.label, required this.on});
+
+  final String label;
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+      Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+            color: on ? p.safe : p.muted.withValues(alpha: 0.4),
+            shape: BoxShape.circle),
+      ),
       const SizedBox(width: 6),
-      Text(text, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      Text('$label ${on ? 'ON' : 'OFF'}',
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: on ? p.safe : p.muted)),
     ]);
+  }
+}
+
+class _StatRow extends StatelessWidget {
+  const _StatRow({
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
+
+  final String label;
+  final String value;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(
+            child: Text(label,
+                style: TextStyle(fontSize: 12, color: p.muted)),
+          ),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w700, color: p.ink)),
+          if (unit.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            Text(unit, style: TextStyle(fontSize: 10.5, color: p.muted)),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -1034,54 +1504,75 @@ class _HistoryTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = source.history.reversed.take(50).toList();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Tabel telemetri (50 terbaru)',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            if (rows.isEmpty)
-              const Text('Tidak ada data.', style: TextStyle(color: Colors.black45))
-            else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  headingRowHeight: 40,
-                  dataRowMinHeight: 36,
-                  dataRowMaxHeight: 36,
-                  columns: const [
-                    DataColumn(label: Text('Waktu')),
-                    DataColumn(label: Text('Asap')),
-                    DataColumn(label: Text('CO')),
-                    DataColumn(label: Text('Suhu')),
-                    DataColumn(label: Text('Lembap')),
-                    DataColumn(label: Text('Status')),
-                  ],
-                  rows: [
-                    for (final r in rows)
-                      DataRow(cells: [
-                        DataCell(Text(_hhmmss(r.time),
-                            style: const TextStyle(fontSize: 12))),
-                        DataCell(Text(r.smoke.toStringAsFixed(0),
-                            style: const TextStyle(fontSize: 12))),
-                        DataCell(Text(r.co.toStringAsFixed(0),
-                            style: const TextStyle(fontSize: 12))),
-                        DataCell(Text('${r.temperature.toStringAsFixed(1)} °C',
-                            style: const TextStyle(fontSize: 12))),
-                        DataCell(Text('${r.humidity.toStringAsFixed(0)} %',
-                            style: const TextStyle(fontSize: 12))),
-                        DataCell(_Pill(hazard: hazardFromStatus(r.status))),
-                      ]),
-                  ],
+    final p = context.pal;
+    final rows = source.history.reversed.take(12).toList();
+
+    Widget cell(String text, {double w = 110, Color? color, bool bold = false}) =>
+        SizedBox(
+          width: w,
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: color ?? p.ink,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        );
+
+    return _Panel(
+      title: 'Telemetri terbaru',
+      subtitle: '12 baris terakhir · ${_Ranges.options[source.range]}',
+      child: rows.isEmpty
+          ? Text('Tidak ada data.',
+              style: TextStyle(fontSize: 12, color: p.muted))
+          : Column(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: p.panelAlt,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(children: [
+                    cell('Waktu', w: 130, color: p.muted, bold: true),
+                    cell('Asap', w: 90, color: p.muted, bold: true),
+                    cell('CO', w: 90, color: p.muted, bold: true),
+                    cell('Suhu', w: 110, color: p.muted, bold: true),
+                    cell('Kelembapan', w: 120, color: p.muted, bold: true),
+                    Expanded(
+                      child: Text('Status',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: p.muted)),
+                    ),
+                  ]),
                 ),
-              ),
-          ],
-        ),
-      ),
+                for (final r in rows)
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    child: Row(
+                      children: [
+                        cell(_hhmmss(r.time), w: 130, color: p.muted),
+                        cell(r.smoke.toStringAsFixed(0), w: 90),
+                        cell(r.co.toStringAsFixed(0), w: 90),
+                        cell('${r.temperature.toStringAsFixed(1)} °C', w: 110),
+                        cell('${r.humidity.toStringAsFixed(0)} %', w: 120),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _Pill(hazard: hazardFromStatus(r.status)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -1093,15 +1584,67 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration:
-          BoxDecoration(color: hazard.bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(hazard.label,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w800, color: hazard.color)),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+          color: hazard.bg(p), borderRadius: BorderRadius.circular(20)),
+      child: Text(
+        hazard.label,
+        style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
+            color: hazard.color(p)),
+      ),
     );
   }
+}
+
+Future<void> _askToken(BuildContext context, DashboardSource source) async {
+  final ctrl = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Token akses riwayat', style: TextStyle(fontSize: 16)),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Data live (kartu sensor) sudah tampil tanpa token. '
+              'Riwayat, ringkasan, dan grafik butuh Firebase ID token dari login.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              maxLines: 3,
+              style: const TextStyle(fontSize: 12),
+              decoration: const InputDecoration(
+                hintText: 'eyJhbGciOiJSUzI1NiIs...(ID token)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => source.setToken(''),
+            child: const Text('Hapus token')),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal')),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Simpan')),
+      ],
+    ),
+  );
+  if (ok == true) source.setToken(ctrl.text);
 }
 
 String _two(int v) => v.toString().padLeft(2, '0');

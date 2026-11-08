@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -1024,7 +1025,34 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+
+    final header = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink)),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!,
+                    style: TextStyle(fontSize: 11, color: p.muted)),
+              ],
+            ],
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+
+    // fixedHeight = tinggi total kartu. Isi memakai sisa ruang (Expanded),
+    // sehingga daftar panjang memotong rapi alih-alih menembus batas kartu.
     return Container(
+      height: fixedHeight,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: BoxDecoration(
         color: p.panel,
@@ -1032,36 +1060,12 @@ class _Panel extends StatelessWidget {
         border: Border.all(color: p.line),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: fixedHeight == null ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: p.ink)),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle!,
-                          style: TextStyle(fontSize: 11, color: p.muted)),
-                    ],
-                  ],
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
+          header,
           const SizedBox(height: 16),
-          if (fixedHeight != null)
-            SizedBox(height: fixedHeight! - 68, child: child)
-          else
-            child,
+          if (fixedHeight != null) Expanded(child: child) else child,
         ],
       ),
     );
@@ -1131,20 +1135,43 @@ class _ChartCard extends StatelessWidget {
 
   final DashboardSource source;
 
+  /// Batas atas sumbu kiri (ADC). Dipilih dari "angka bulat" agar jarak antar
+  /// label selalu rapi dan tidak ada label bertumpuk.
+  static double _niceMax(double raw) {
+    if (raw <= 0) return 400;
+    final magnitude = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+    for (final step in [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0]) {
+      final candidate = step * magnitude;
+      if (candidate >= raw * 1.08) return candidate;
+    }
+    return raw * 1.25;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final rows = source.history;
-    final smokeMax = rows.isEmpty
-        ? 100.0
-        : rows.map((r) => r.smoke).reduce((a, b) => a > b ? a : b);
-    final tempMax = rows.isEmpty
-        ? 60.0
-        : rows.map((r) => r.temperature).reduce((a, b) => a > b ? a : b);
+
+    var smokePeak = 0.0;
+    var tempPeak = 0.0;
+    for (final r in rows) {
+      if (r.smoke > smokePeak) smokePeak = r.smoke;
+      if (r.temperature > tempPeak) tempPeak = r.temperature;
+    }
+    final smokeMax = _niceMax([smokePeak, 300.0].reduce((a, b) => a > b ? a : b));
+    final tempMax = _niceMax([tempPeak, 40.0].reduce((a, b) => a > b ? a : b));
+    final smokeInterval = smokeMax / 5;
+    final tempInterval = tempMax / 5;
+    final xInterval = rows.length <= 1
+        ? 1.0
+        : math.max(1.0, (rows.length - 1) / 5);
 
     return _Panel(
       title: 'Tren asap & suhu',
-      subtitle: 'Rata-rata per menit dari server · ${rows.length} titik',
+      subtitle: rows.isEmpty
+          ? 'Rata-rata per menit dari server'
+          : '${rows.length} titik · '
+              '${_hhmm(rows.first.time)} – ${_hhmm(rows.last.time)}',
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (source.loadingHistory) ...[
           SizedBox(
@@ -1156,64 +1183,134 @@ class _ChartCard extends StatelessWidget {
         ],
         _RangeTabs(source: source),
       ]),
-      child: SizedBox(
-        height: 332,
-        child: rows.isEmpty
-            ? _EmptyChart(message: _emptyMessage(source))
-            : Stack(
-                children: [
-                  LineChart(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            _Legend(color: p.chartSmoke, text: 'Asap — ADC (kiri)'),
+            const SizedBox(width: 18),
+            _Legend(color: p.chartTemp, text: 'Suhu — °C (kanan)'),
+            const SizedBox(width: 18),
+            _Legend(color: p.danger, text: 'Ambang 300 ADC', dashed: true),
+          ]),
+          const SizedBox(height: 12),
+          Expanded(
+            child: rows.isEmpty
+                ? _EmptyChart(message: _emptyMessage(source))
+                : LineChart(
                     LineChartData(
+                      minX: 0,
+                      maxX: math.max(1, rows.length - 1).toDouble(),
                       minY: 0,
-                      maxY: (smokeMax * 1.15).ceilToDouble(),
+                      maxY: smokeMax,
+                      clipData: const FlClipData.all(),
                       gridData: FlGridData(
                         show: true,
+                        horizontalInterval: smokeInterval,
                         drawVerticalLine: false,
                         getDrawingHorizontalLine: (_) =>
                             FlLine(color: p.line, strokeWidth: 1),
                       ),
-                      borderData: FlBorderData(show: false),
+                      borderData: FlBorderData(
+                        show: true,
+                        border: Border(
+                          left: BorderSide(color: p.line),
+                          bottom: BorderSide(color: p.line),
+                        ),
+                      ),
                       titlesData: FlTitlesData(
                         topTitles: const AxisTitles(
                             sideTitles: SideTitles(showTitles: false)),
-                        rightTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize: 44,
-                            getTitlesWidget: (v, meta) => Text(
-                              v.toStringAsFixed(0),
-                              style: TextStyle(fontSize: 10, color: p.chartTemp),
-                            ),
-                          ),
-                        ),
                         leftTitles: AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
-                            reservedSize: 44,
-                            getTitlesWidget: (v, meta) => Text(
-                              v.toStringAsFixed(0),
-                              style: TextStyle(fontSize: 10, color: p.chartSmoke),
+                            reservedSize: 42,
+                            interval: smokeInterval,
+                            getTitlesWidget: (v, meta) => SideTitleWidget(
+                              meta: meta,
+                              space: 8,
+                              child: Text(
+                                v.toStringAsFixed(0),
+                                style: TextStyle(fontSize: 10, color: p.chartSmoke),
+                              ),
+                            ),
+                          ),
+                        ),
+                        rightTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 38,
+                            interval: tempInterval,
+                            getTitlesWidget: (v, meta) => SideTitleWidget(
+                              meta: meta,
+                              space: 8,
+                              child: Text(
+                                (v / smokeMax * tempMax).toStringAsFixed(0),
+                                style: TextStyle(fontSize: 10, color: p.chartTemp),
+                              ),
                             ),
                           ),
                         ),
                         bottomTitles: AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
-                            reservedSize: 26,
-                            interval: (rows.length / 6).clamp(1, 999).toDouble(),
+                            reservedSize: 30,
+                            interval: xInterval,
                             getTitlesWidget: (v, meta) {
                               final i = v.round();
                               if (i < 0 || i >= rows.length) {
                                 return const SizedBox.shrink();
                               }
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(_hhmm(rows[i].time),
-                                    style: TextStyle(
-                                        fontSize: 10, color: p.muted)),
+                              return SideTitleWidget(
+                                meta: meta,
+                                space: 8,
+                                child: Text(
+                                  _hhmm(rows[i].time),
+                                  style:
+                                      TextStyle(fontSize: 10, color: p.muted),
+                                ),
                               );
                             },
                           ),
+                        ),
+                      ),
+                      extraLinesData: ExtraLinesData(horizontalLines: [
+                        HorizontalLine(
+                          y: 300,
+                          color: p.danger.withValues(alpha: 0.85),
+                          strokeWidth: 1.4,
+                          dashArray: [6, 4],
+                          label: HorizontalLineLabel(
+                            show: true,
+                            alignment: Alignment.topRight,
+                            padding: const EdgeInsets.only(right: 6, bottom: 2),
+                            style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                color: p.danger),
+                            labelResolver: (_) => '300.0',
+                          ),
+                        ),
+                      ]),
+                      lineTouchData: LineTouchData(
+                        touchTooltipData: LineTouchTooltipData(
+                          getTooltipColor: (_) => p.panelAlt,
+                          getTooltipItems: (spots) {
+                            final i = spots.first.x.round();
+                            if (i < 0 || i >= rows.length) return const [];
+                            return [
+                              LineTooltipItem(
+                                '${_hhmm(rows[i].time)}\n'
+                                'Asap ${rows[i].smoke.toStringAsFixed(0)} ADC\n'
+                                'Suhu ${rows[i].temperature.toStringAsFixed(1)} °C',
+                                TextStyle(
+                                    fontSize: 11,
+                                    height: 1.45,
+                                    color: p.ink,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            ];
+                          },
                         ),
                       ),
                       lineBarsData: [
@@ -1222,44 +1319,46 @@ class _ChartCard extends StatelessWidget {
                             for (var i = 0; i < rows.length; i++)
                               FlSpot(i.toDouble(), rows[i].smoke),
                           ],
-                          isCurved: true,
-                          curveSmoothness: 0.2,
+                          isCurved: rows.length > 2,
+                          curveSmoothness: 0.15,
+                          preventCurveOverShooting: true,
                           barWidth: 2,
                           color: p.chartSmoke,
-                          dotData: const FlDotData(show: false),
+                          isStrokeCapRound: true,
+                          dotData: FlDotData(show: rows.length <= 12),
                           belowBarData: BarAreaData(
-                              show: true,
-                              color: p.chartSmoke.withValues(alpha: 0.10)),
+                            show: true,
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                p.chartSmoke.withValues(alpha: 0.22),
+                                p.chartSmoke.withValues(alpha: 0.0),
+                              ],
+                            ),
+                          ),
                         ),
                         LineChartBarData(
+                          // Suhu dipetakan ke skala sumbu kiri; label sumbu kanan
+                          // membalikkannya lagi sehingga angkanya tetap °C.
                           spots: [
                             for (var i = 0; i < rows.length; i++)
                               FlSpot(i.toDouble(),
-                                  rows[i].temperature * smokeMax / tempMax),
+                                  rows[i].temperature / tempMax * smokeMax),
                           ],
-                          isCurved: true,
-                          curveSmoothness: 0.2,
+                          isCurved: rows.length > 2,
+                          curveSmoothness: 0.15,
+                          preventCurveOverShooting: true,
                           barWidth: 2,
                           color: p.chartTemp,
-                          dotData: const FlDotData(show: false),
+                          isStrokeCapRound: true,
+                          dotData: FlDotData(show: rows.length <= 12),
                         ),
                       ],
                     ),
                   ),
-                  // Garis ambang bahaya asap (300 ADC).
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(
-                        painter: _ThresholdPainter(
-                          value: 300,
-                          maxY: (smokeMax * 1.15).ceilToDouble(),
-                          color: p.danger.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          ),
+        ],
       ),
     );
   }
@@ -1269,6 +1368,36 @@ class _ChartCard extends StatelessWidget {
       return 'Grafik butuh token akses. Tekan "Masukkan token" di kanan atas.';
     }
     return 'Belum ada data pada rentang ini.';
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({
+    required this.color,
+    required this.text,
+    this.dashed = false,
+  });
+
+  final Color color;
+  final String text;
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 14,
+        height: dashed ? 0 : 3,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(2),
+          border: dashed ? Border(top: BorderSide(color: color, width: 1.4)) : null,
+        ),
+      ),
+      const SizedBox(width: 6),
+      Text(text, style: TextStyle(fontSize: 10.5, color: p.muted)),
+    ]);
   }
 }
 
@@ -1291,37 +1420,6 @@ class _EmptyChart extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ThresholdPainter extends CustomPainter {
-  _ThresholdPainter({
-    required this.value,
-    required this.maxY,
-    required this.color,
-  });
-
-  final double value;
-  final double maxY;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const leftPad = 44.0;
-    const rightPad = 44.0;
-    const bottomPad = 26.0;
-    final usableW = size.width - leftPad - rightPad;
-    final usableH = size.height - bottomPad;
-    if (usableW <= 0 || usableH <= 0) return;
-    final y = usableH - (value / maxY) * usableH;
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.2;
-    canvas.drawLine(Offset(leftPad, y), Offset(leftPad + usableW, y), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ThresholdPainter old) =>
-      old.value != value || old.maxY != maxY || old.color != color;
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -1356,71 +1454,75 @@ class _SummaryCard extends StatelessWidget {
               label: 'Jumlah sampel',
               value: s == null ? '—' : '${s.samples}',
               unit: ''),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Divider(height: 1, color: p.line),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text('Kejadian terakhir',
               style: TextStyle(
                   fontSize: 11.5, fontWeight: FontWeight.w700, color: p.muted)),
-          const SizedBox(height: 10),
-          if (s == null || s.incidents.isEmpty)
-            Text(
-              source.restState == 'perlu token'
-                  ? 'Butuh token akses.'
-                  : 'Belum ada kejadian.',
-              style: TextStyle(fontSize: 11.5, color: p.muted),
-            )
-          else
-            for (final inc in s.incidents.take(4))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 5),
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                          color: inc.severity.color(p), shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(inc.title,
-                              style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.ink)),
-                          Text(
-                            '${_hhmm(inc.time)} · ${inc.detail}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 10.5, color: p.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: p.panelAlt,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Row(children: [
-              _ActuatorDot(
-                  label: 'Kipas', on: _isOn(source.live.fan)),
-              const SizedBox(width: 18),
-              _ActuatorDot(
-                  label: 'Sirine', on: _isOn(source.live.siren)),
-            ]),
+          const SizedBox(height: 8),
+          // Daftar memakai sisa ruang dan dipotong di dalam kartu, jadi tidak
+          // pernah menembus batas bawah meski kejadiannya banyak.
+          Expanded(
+            child: s == null || s.incidents.isEmpty
+                ? Text(
+                    source.restState == 'perlu token'
+                        ? 'Butuh token akses.'
+                        : 'Belum ada kejadian.',
+                    style: TextStyle(fontSize: 11.5, color: p.muted),
+                  )
+                : ListView.builder(
+                    padding: EdgeInsets.zero,
+                    itemCount: s.incidents.length,
+                    itemBuilder: (context, i) {
+                      final inc = s.incidents[i];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.only(top: 5),
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                  color: inc.severity.color(p),
+                                  shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(inc.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.ink)),
+                                  Text(
+                                    '${_hhmm(inc.time)} · ${inc.detail}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 10.5, color: p.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
           ),
+          const SizedBox(height: 10),
+          Row(children: [
+            _ActuatorDot(label: 'Kipas', on: _isOn(source.live.fan)),
+            const SizedBox(width: 18),
+            _ActuatorDot(label: 'Sirine', on: _isOn(source.live.siren)),
+          ]),
         ],
       ),
     );

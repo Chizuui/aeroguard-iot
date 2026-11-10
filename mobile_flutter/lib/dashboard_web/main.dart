@@ -38,13 +38,13 @@ void main() => runApp(const AeroGuardWebApp());
 
 const String kBackendUrl = String.fromEnvironment(
   'BACKEND_URL',
-  defaultValue: 'http://192.168.54.80:3000',
+  defaultValue: 'https://api.chizuui.com',
 );
 const String kMqttHost = String.fromEnvironment(
   'MQTT_HOST',
-  defaultValue: '192.168.54.80',
+  defaultValue: 'mqtt.chizuui.com',
 );
-const int kMqttWsPort = int.fromEnvironment('MQTT_WS_PORT', defaultValue: 8083);
+const int kMqttWsPort = int.fromEnvironment('MQTT_WS_PORT', defaultValue: 443);
 
 const String kTopicSmoke = 'aeroguard/room/smoke';
 const String kTopicClimate = 'aeroguard/room/climate';
@@ -355,7 +355,7 @@ class DashboardSource extends ChangeNotifier {
   Future<void> _connectMqtt() async {
     // MqttBrowserClient selalu memakai WebSocket; port diambil dari parameter ke-3.
     final client = MqttBrowserClient.withPort(
-      'ws://$kMqttHost',
+      'wss://$kMqttHost',
       'aeroguard-web-monitor-${DateTime.now().millisecondsSinceEpoch}',
       kMqttWsPort,
     )

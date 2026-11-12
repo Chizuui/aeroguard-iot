@@ -53,16 +53,42 @@ services:
       - aeroguard_net
 
   # Node 3: MQTT Broker & Automated Backup
+  #
+  # Broker aktif: EMQX. Topik, port, dan path WebSocket sengaja dibuat SAMA
+  # dengan Mosquitto (WS path /mqtt pada 8083) supaya firmware ESP32, aplikasi
+  # Flutter, web dashboard, dan backend tidak perlu diubah.
+  #
+  # Dashboard EMQX : http://<host>:18083  (admin / aeroguard123)
+  # Kembali ke Mosquitto: hentikan service ini, lalu
+  #   docker compose up -d mosquitto-legacy
   node-c-mqtt:
-    image: eclipse-mosquitto:2.0
+    image: emqx/emqx:5.8.5
     container_name: aeroguard_node_c_mqtt
     restart: always
+    environment:
+      - EMQX_DASHBOARD__DEFAULT_USERNAME=admin
+      - EMQX_DASHBOARD__DEFAULT_PASSWORD=aeroguard123
+      # Listener tanpa autentikasi, sama seperti mosquitto.conf sebelumnya.
+      - EMQX_ALLOW_ANONYMOUS=true
+    volumes:
+      - emqx_data:/opt/emqx/data
+      - emqx_log:/opt/emqx/log
+    ports:
+      - "1883:1883"   # MQTT TCP (ESP32, simulator, aplikasi Android)
+      - "8083:8083"   # MQTT over WebSocket (web dashboard, Flutter web)
+      - "18083:18083" # Dashboard EMQX
+    networks:
+      - aeroguard_net
+
+  # Cadangan: broker lama, tidak dijalankan otomatis dan tanpa port yang
+  # diekspos supaya tidak bentrok dengan EMQX.
+  mosquitto-legacy:
+    image: eclipse-mosquitto:2.0
+    container_name: aeroguard_mosquitto_legacy
+    restart: "no"
     volumes:
       - ./node-c-mqtt-backup/mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto_data:/mosquitto/data
-    ports:
-      - "1883:1883"
-      - "8083:8083"
     networks:
       - aeroguard_net
 
@@ -104,3 +130,5 @@ volumes:
   pgdata:
   mosquitto_data:
   backup_volume:
+  emqx_data:
+  emqx_log:

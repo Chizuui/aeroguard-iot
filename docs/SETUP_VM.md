@@ -212,14 +212,25 @@ cloudflared tunnel route dns aeroguard mqtt.domain-kamu.com
 cloudflared tunnel run --config ~/aeroguard-iot/cloud/tunnel/config.yml
 ```
 
-### 7c. Alternatif ngrok
+### 7c. ngrok — tidak dipakai lagi
+
+ngrok sudah dinonaktifkan di VM Azure (`systemctl disable ngrok`). Alasannya:
+
+- Port `1883` sudah terbuka langsung di NSG Azure, jadi ESP32 dan aplikasi Android
+  bisa menembak `20.92.116.74:1883` tanpa perantara (lebih rendah latensi dan
+  tidak terkena batas kuota ngrok gratis).
+- Web dashboard tetap butuh WebSocket TLS ke `wss://mqtt.chizuui.com:443`, dan itu
+  dilayani Cloudflare Tunnel — bukan ngrok.
+
+Kalau suatu saat port 1883 harus ditutup, ngrok bisa dihidupkan kembali:
 
 ```bash
-curl -fsSL https://ngrok-agent.s3.amazonaws.com/ngrok-v3-stable-linux-amd64.zip -o /tmp/ngrok.zip
-sudo unzip -o /tmp/ngrok.zip -d /usr/local/bin
-ngrok config add-authtoken <TOKEN_ANDA>
-ngrok start --config ~/aeroguard-iot/cloud/tunnel/ngrok.yml --all
+sudo systemctl enable --now ngrok
+ngrok api tunnels list   # lihat URL tcp:// publik yang baru
 ```
+
+Ingat: URL ngrok gratis berubah setiap restart, jadi firmware perlu di-upload ulang
+dengan host yang baru. Karena itu jalur IP publik lebih disarankan.
 
 ---
 

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/models/telemetry.dart';
-import '../core/services/notification_service.dart';
 import '../core/state/app_scope.dart';
 import '../core/state/app_state.dart';
 import 'alert/presentation/alert_sos_bottom_sheet.dart';
@@ -90,7 +89,6 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold>
         _sosVisible = false;
         _sosSheetContext = null;
       }
-      NotificationService.cancelEmergencyAlert();
     }
     _lastSeen = level;
   }

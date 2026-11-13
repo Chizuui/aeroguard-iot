@@ -12,6 +12,10 @@ class LocalStorage {
   static const _kRestUrl = 'rest_api_url';
   static const _kDemoMode = 'demo_mode';
   static const _kBiometricEnabled = 'biometric_enabled';
+  static const _kToken = 'auth_token';
+  static const _kEmail = 'auth_email';
+  static const _kName = 'auth_name';
+  static const _kRole = 'auth_role';
 
   Future<ConnectionSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -35,6 +39,38 @@ class LocalStorage {
     );
   }
 
+  /// Sesi tersimpan: dipakai untuk masuk otomatis saat aplikasi dibuka.
+  /// Token adalah JWT bertanda tangan; disimpan di SharedPreferences
+  /// (= localStorage di web). Ini setara cara kerja token akses pada umumnya,
+  /// bukan password pengguna.
+  Future<StoredSession?> loadSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(_kToken);
+    if (token == null || token.isEmpty) return null;
+    return StoredSession(
+      token: token,
+      email: prefs.getString(_kEmail) ?? '',
+      name: prefs.getString(_kName) ?? '',
+      role: prefs.getString(_kRole) ?? 'viewer',
+    );
+  }
+
+  Future<void> saveSession(StoredSession session) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kToken, session.token);
+    await prefs.setString(_kEmail, session.email);
+    await prefs.setString(_kName, session.name);
+    await prefs.setString(_kRole, session.role);
+  }
+
+  Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kToken);
+    await prefs.remove(_kEmail);
+    await prefs.remove(_kName);
+    await prefs.remove(_kRole);
+  }
+
   Future<bool> isBiometricEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_kBiometricEnabled) ?? false;
@@ -53,6 +89,20 @@ class LocalStorage {
     await prefs.setString(_kRestUrl, settings.restUrl);
     await prefs.setBool(_kDemoMode, settings.demoMode);
   }
+}
+
+class StoredSession {
+  const StoredSession({
+    required this.token,
+    required this.email,
+    required this.name,
+    required this.role,
+  });
+
+  final String token;
+  final String email;
+  final String name;
+  final String role;
 }
 
 class ConnectionSettings {

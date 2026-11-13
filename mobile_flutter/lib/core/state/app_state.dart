@@ -9,7 +9,6 @@ import '../models/telemetry.dart';
 import '../network/api_client.dart';
 import '../network/mqtt_service.dart';
 import '../services/local_storage.dart';
-import '../services/notification_service.dart';
 
 /// Single source of truth for the whole app.
 ///
@@ -40,6 +39,10 @@ class AppState extends ChangeNotifier {
   String _userEmail = '';
   String _userRole = 'viewer';
   String _userProvider = '';
+  String? _storedToken;
+  String? _storedEmail;
+  String? _storedName;
+  String? _storedRole;
   String? _userPhotoUrl;
 
   String get userName => _userName;
@@ -101,7 +104,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> snooze({Duration duration = const Duration(minutes: 5)}) async {
     _snoozeUntil = DateTime.now().add(duration);
-    await NotificationService.cancelEmergencyAlert();
     notifyListeners();
   }
 
@@ -136,13 +138,18 @@ class AppState extends ChangeNotifier {
     _settings = await _storage.load();
     api.configure(baseUrl: _settings.restUrl);
 
-    // Restore Firebase Auth session if user was already logged in
+    // Pulihkan sesi JWT yang tersimpan (bila ada).
     try {
-      if (auth.currentUser != null) {
+      final saved = await storage.loadSession();
+      if (saved != null) {
+        _storedToken = saved.token;
+        _storedEmail = saved.email;
+        _storedName = saved.name;
+        _storedRole = saved.role;
         await restoreSession();
       }
     } catch (e) {
-      debugPrint('Sesi Firebase tidak dapat di-restore otomatis: $e');
+      debugPrint('Sesi tersimpan tidak dapat dipulihkan: $e');
     }
 
     _stateSub = mqtt.states.listen((state) {
@@ -190,14 +197,11 @@ class AppState extends ChangeNotifier {
 
     if (next == HazardLevel.danger) {
       if (previous != HazardLevel.danger) {
-        NotificationService.triggerEmergencyAlert(
-          title: 'PERINGATAN KEBAKARAN AeroGuard',
-          body: 'Asap ${snapshot.smokePpm} PPM • Suhu ${snapshot.temperature.toStringAsFixed(1)}°C',
-        );
+        debugPrint('[alert] BAHAYA: asap ${snapshot.smokePpm} PPM, '
+            'suhu ${snapshot.temperature.toStringAsFixed(1)} C');
       }
       _snoozeUntil = null;
     } else {
-      NotificationService.cancelEmergencyAlert();
       _snoozeUntil = null;
     }
   }
@@ -343,111 +347,106 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // ---- Auth (Firebase) ------------------------------------------------------
-  /// Login email/password lewat Firebase, lalu tukar ID token-nya ke Node A.
+  // ---- Auth (backend sendiri: email + kata sandi, JWT) ---------------------
   Future<String> login({required String email, required String password}) async {
-    final session = await auth.signInWithEmail(email: email, password: password);
-    return _adoptSession(session);
+    final result = await auth.signIn(email: email, password: password);
+    return _adoptSession(result.session, token: result.token);
   }
 
-  /// Daftar akun baru lewat Firebase Auth.
-  Future<String> register({required String email, required String password}) async {
-    final session = await auth.registerWithEmail(email: email, password: password);
-    return _adoptSession(session);
+  Future<String> register({
+    required String email,
+    required String password,
+    String? name,
+  }) async {
+    final result = await auth.register(email: email, password: password, name: name);
+    return _adoptSession(result.session, token: result.token);
   }
 
-  /// Login lewat Google (popup di web, Credential Manager di Android).
-  Future<String> loginWithGoogle() async {
-    final session = await auth.signInWithGoogle();
-    return _adoptSession(session);
-  }
-  /// Tautkan (bind) akun saat ini ke akun Google
-  Future<void> linkAccountWithGoogle() async {
-    final session = await auth.linkWithGoogle();
-    _userProvider = 'google.com';
-    if (session.displayName.isNotEmpty && _userName.isEmpty) {
-      _userName = session.displayName;
-    }
-    if (session.photoUrl != null && _userPhotoUrl == null) {
-      _userPhotoUrl = session.photoUrl;
-    }
-    notifyListeners();
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await api.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
   }
 
-  bool get isGoogleLinked => auth.isGoogleLinked;
+  // ---- Daftar pengguna (admin) ---------------------------------------------
+  Future<List<Map<String, dynamic>>> adminUsers() => api.adminUsers();
 
-  /// Verifikasi sesi tersimpan: tukar token Firebase terbaru ke Node A.
+  Future<void> setUserRole(String uid, String role) => api.setUserRole(uid, role);
+
+  /// Pulihkan sesi dari token yang tersimpan di perangkat.
+  ///
+  /// Token diverifikasi ke backend (`GET /auth/me`) supaya role dan status akun
+  /// yang terbaru selalu dipakai. Bila backend tidak terjangkau, sesi lokal
+  /// tetap dipakai dalam mode luring.
   Future<bool> restoreSession({bool bypassBiometric = false}) async {
-    final user = auth.currentUser;
-    if (user == null) return false;
+    final token = _storedToken;
+    if (token == null || token.isEmpty) return false;
 
-    // Jika pengguna mengaktifkan login fingerprint, jangan langsung set _authenticated = true
-    // Biarkan aplikasi menunggu pemindaian sidik jari fisik terlebih dahulu di layar login
     final isBio = await storage.isBiometricEnabled();
-    if (isBio && !bypassBiometric) {
-      return false;
-    }
+    if (isBio && !bypassBiometric) return false;
 
-    // Set identitas dari Firebase user
+    api.setToken(token);
     _authenticated = true;
-    _userEmail = user.email ?? '';
-    _userName = user.displayName?.isNotEmpty == true
-        ? user.displayName!
-        : (user.email?.split('@').first ?? 'Pengguna AeroGuard');
-    _userPhotoUrl = user.photoURL;
-    _userProvider = user.providerData.isNotEmpty
-        ? user.providerData.first.providerId
-        : 'firebase';
+    _userEmail = _storedEmail ?? '';
+    _userName = _storedName ?? _userEmail.split('@').first;
+    _userRole = _storedRole ?? 'viewer';
 
     try {
-      final idToken = await auth.idToken();
-      if (idToken != null) {
-        final result = await api.exchangeFirebaseToken(idToken);
-        if (result.name.isNotEmpty) _userName = result.name;
-        _userRole = result.role;
-      }
+      final profile = await api.me();
+      if (profile.name.isNotEmpty) _userName = profile.name;
+      _userRole = profile.role;
     } catch (e) {
-      debugPrint('Restore backend session gagal (offline / server unreachable): $e');
-      // Tetap authenticated secara lokal dengan info Firebase
+      debugPrint('Cek sesi ke server gagal (luring?): $e');
     }
 
     notifyListeners();
     return true;
   }
 
-  /// Update profil pengguna (nama tampilan dan/atau foto profil)
+  /// Simpan nama tampilan / foto profil secara lokal.
+  /// (Belum ada endpoint profil di backend; nilai disimpan di perangkat.)
   Future<void> updateProfile({String? displayName, String? photoUrl}) async {
-    final user = auth.currentUser;
-    if (user != null) {
-      if (displayName != null && displayName != user.displayName) {
-        await user.updateDisplayName(displayName);
-      }
-      if (photoUrl != null && photoUrl != user.photoURL) {
-        await user.updatePhotoURL(photoUrl);
-      }
-      await user.reload();
-    }
     if (displayName != null && displayName.isNotEmpty) {
       _userName = displayName;
+      _storedName = displayName;
     }
     if (photoUrl != null) {
       _userPhotoUrl = photoUrl;
     }
+    await _persistSession();
     notifyListeners();
   }
 
-  Future<String> _adoptSession(AuthSession session) async {
-    final idToken = await auth.idToken();
-    if (idToken == null) {
-      throw const AuthException('Login berhasil tetapi token Firebase kosong.');
-    }
-    final result = await api.exchangeFirebaseToken(idToken);
+  /// Simpan token + profil ke perangkat agar bisa masuk otomatis.
+  Future<void> _persistSession() async {
+    final token = _storedToken;
+    if (token == null || token.isEmpty) return;
+    await storage.saveSession(StoredSession(
+      token: token,
+      email: _storedEmail ?? _userEmail,
+      name: _storedName ?? _userName,
+      role: _storedRole ?? _userRole,
+    ));
+  }
+
+  Future<String> _adoptSession(AuthSession session, {required String token}) async {
+    api.setToken(token);
+    _storedToken = token;
     _authenticated = true;
-    _userName = result.name.isEmpty ? session.displayName : result.name;
+    _userName = session.displayName.isEmpty
+        ? session.email.split('@').first
+        : session.displayName;
     _userEmail = session.email;
-    _userRole = result.role;
-    _userProvider = session.provider;
+    _userRole = session.role;
     _userPhotoUrl = session.photoUrl;
+    _storedEmail = session.email;
+    _storedName = _userName;
+    _storedRole = session.role;
+    await _persistSession();
     notifyListeners();
     return _userName;
   }
@@ -461,6 +460,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _storedToken = null;
+    _storedEmail = null;
+    _storedName = null;
+    _storedRole = null;
+    await storage.clearSession();
     _authenticated = false;
     _userName = '';
     _userEmail = '';

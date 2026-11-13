@@ -41,25 +41,58 @@ class ApiClient {
         headers: {if (_token != null) 'Authorization': 'Bearer $_token'},
       );
 
-  /// Tukar Firebase ID token menjadi sesi backend.
-  /// Token dipakai langsung sebagai Bearer pada request berikutnya.
-  Future<({String token, String name, String role})> exchangeFirebaseToken(
-    String idToken,
-  ) async {
+  /// Ambil profil pemilik token aktif (dipakai saat memulihkan sesi).
+  Future<({String name, String role})> me() async {
     try {
-      final res = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/auth/login',
-        data: {'idToken': idToken},
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/auth/me',
+        options: _authOptions,
       );
       final data = res.data ?? const {};
-      final token = '${data['token'] ?? ''}';
-      if (token.isEmpty) throw const ApiException('Token tidak diterima dari server');
-      _token = token;
-      final user = data['user'] as Map<String, dynamic>?;
       return (
-        token: token,
-        name: '${user?['name'] ?? 'Teknisi'}',
-        role: '${user?['role'] ?? 'viewer'}',
+        name: '${data['name'] ?? 'Teknisi'}',
+        role: '${data['role'] ?? 'viewer'}',
+      );
+    } on DioException catch (e) {
+      throw ApiException(_message(e));
+    }
+  }
+
+  /// Daftar akun (khusus admin) dan ubah role.
+  Future<List<Map<String, dynamic>>> adminUsers() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/admin/users',
+        options: _authOptions,
+      );
+      final list = (res.data?['users'] as List?) ?? const [];
+      return list.whereType<Map<String, dynamic>>().toList();
+    } on DioException catch (e) {
+      throw ApiException(_message(e));
+    }
+  }
+
+  Future<void> setUserRole(String uid, String role) async {
+    try {
+      await _dio.patch(
+        '/api/v1/admin/users/$uid/role',
+        data: {'role': role},
+        options: _authOptions,
+      );
+    } on DioException catch (e) {
+      throw ApiException(_message(e));
+    }
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _dio.post(
+        '/api/v1/auth/password',
+        data: {'current_password': currentPassword, 'new_password': newPassword},
+        options: _authOptions,
       );
     } on DioException catch (e) {
       throw ApiException(_message(e));

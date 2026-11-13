@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:local_auth/local_auth.dart';
 import '../../../core/state/app_scope.dart';
 import '../../../core/theme/aeroguard_theme.dart';
 import '../../auth/presentation/login_screen.dart';
@@ -25,7 +24,6 @@ class _ProfileDialogState extends State<ProfileDialog> {
   late final TextEditingController _nameCtrl;
   bool _biometricEnabled = false;
   bool _saving = false;
-  bool _linking = false;
   String? _selectedAvatarUrl;
   // Preset avatar colors/icons or URLs
   static const List<String> _avatarPresets = [
@@ -65,70 +63,24 @@ class _ProfileDialogState extends State<ProfileDialog> {
       return;
     }
 
-    final auth = LocalAuthentication();
-    try {
-      final canCheck = await auth.canCheckBiometrics || await auth.isDeviceSupported();
-      if (!canCheck) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Perangkat tidak mendukung autentikasi sidik jari.')),
-        );
-        return;
-      }
-
-      final ok = await auth.authenticate(
-        localizedReason: 'Pindai sidik jari untuk mengaktifkan login biometrik',
-        biometricOnly: true,
-      );
-
-      if (!mounted) return;
-      if (ok) {
-        setState(() => _biometricEnabled = true);
-        await state.storage.setBiometricEnabled(true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Login sidik jari berhasil diaktifkan!')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Verifikasi sidik jari dibatalkan.')),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memverifikasi sidik jari: $e')),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    super.dispose();
+    // Biometrik butuh plugin native yang tidak tersedia di web, jadi fitur ini
+    // dinonaktifkan sampai plugin dikembalikan khusus untuk Android.
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Login sidik jari belum tersedia pada versi ini.')),
+    );
   }
 
   Future<void> _saveProfile() async {
-    final newName = _nameCtrl.text.trim();
-    if (newName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nama lengkap tidak boleh kosong')),
-      );
-      return;
-    }
-
     setState(() => _saving = true);
     final state = AppScope.read(context);
     try {
-      await state.updateProfile(
-        displayName: newName,
-        photoUrl: _selectedAvatarUrl,
-      );
-      await state.storage.setBiometricEnabled(_biometricEnabled);
+      await state.updateProfile(displayName: _nameCtrl.text.trim());
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil berhasil diperbarui')),
-      );
       Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil diperbarui.')),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -136,24 +88,6 @@ class _ProfileDialogState extends State<ProfileDialog> {
       );
     } finally {
       if (mounted) setState(() => _saving = false);
-    }
-  }
-  Future<void> _linkGoogle() async {
-    setState(() => _linking = true);
-    final state = AppScope.read(context);
-    try {
-      await state.linkAccountWithGoogle();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Akun berhasil ditautkan dengan Google!')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menautkan akun Google: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => _linking = false);
     }
   }
 
@@ -378,57 +312,6 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 value: _biometricEnabled,
                 onChanged: _onBiometricToggle,
                 secondary: const Icon(Icons.fingerprint),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              elevation: 0,
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
-                  ),
-                  child: Text(
-                    'G',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 20,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  state.isGoogleLinked ? 'Akun Google Tertaut' : 'Tautkan Akun Google',
-                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  state.isGoogleLinked
-                      ? 'Akun Anda sudah terhubung dengan Google Sign-In.'
-                      : 'Tautkan agar bisa login instan dengan Google.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                trailing: state.isGoogleLinked
-                    ? const Icon(Icons.check_circle, color: Color(0xFF15803D))
-                    : OutlinedButton(
-                        onPressed: _linking ? null : _linkGoogle,
-                        child: _linking
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Tautkan'),
-                      ),
               ),
             ),
             const SizedBox(height: 20),

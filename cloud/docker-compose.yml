@@ -16,17 +16,18 @@ services:
       - DB_NAME=${DB_NAME:-aeroguard_db}
       - MQTT_HOST=node-c-mqtt
       - MQTT_PORT=1883
-      # Firebase: project id dipakai untuk verifikasi ID token (audience).
-      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-aeroguard-iot-pbl}
-      # Opsional: service account JSON untuk FCM push (volume di bawah).
-      - FIREBASE_SERVICE_ACCOUNT=/run/secrets/firebase-service-account.json
+      # Autentikasi sendiri: secret penandatangan access token JWT.
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET wajib diisi di .env}
+      # Email yang otomatis menjadi admin saat mendaftar.
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-admin@gmail.com,teknisi@aeroguard.id}
+      # Opsional: kunci push notification (legacy FCM HTTP).
+      - FCM_SERVER_KEY=${FCM_SERVER_KEY:-}
       - FCM_TOPIC=${FCM_TOPIC:-aeroguard_alerts}
     ports:
       - "3000:3000"
     volumes:
       # Service account Firebase (opsional, hanya untuk FCM push).
       # Buat file: cloud/firebase-service-account.json
-      - ./firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
       - /var/www/html/apk:/var/www/html/apk:ro
       - ./node-a-backend/version.json:/app/version.json:ro
     depends_on:

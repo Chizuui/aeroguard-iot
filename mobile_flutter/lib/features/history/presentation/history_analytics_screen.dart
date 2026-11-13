@@ -1,10 +1,7 @@
-import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_config.dart';
@@ -122,25 +119,15 @@ class _HistoryAnalyticsScreenState extends State<HistoryAnalyticsScreen> {
       }
       final filename = 'aeroguard_telemetry_${_range.query}_${DateTime.now().millisecondsSinceEpoch}.csv';
 
-      if (kIsWeb) {
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv')],
-            fileNameOverrides: [filename],
-            text: 'Laporan Data Telemetri Kebakaran AeroGuard',
-          ),
-        );
-      } else {
-        final dir = await getTemporaryDirectory();
-        final file = File('${dir.path}/$filename');
-        await file.writeAsBytes(bytes, flush: true);
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(file.path, mimeType: 'text/csv')],
-            text: 'Laporan Data Telemetri Kebakaran AeroGuard',
-          ),
-        );
-      }
+      // Satu jalur untuk web & Android: share_plus menulis file sementara
+      // sendiri (unduhan di browser, share sheet di perangkat).
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv')],
+          fileNameOverrides: [filename],
+          text: 'Laporan Data Telemetri Kebakaran AeroGuard',
+        ),
+      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

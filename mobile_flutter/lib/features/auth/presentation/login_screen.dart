@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:local_auth/local_auth.dart';
 
 import '../../../core/auth/auth_service.dart';
 import '../../../core/config/app_config.dart';
@@ -9,10 +7,9 @@ import '../../../core/state/app_scope.dart';
 import '../../../core/theme/aeroguard_theme.dart';
 import '../../main_navigation_scaffold.dart';
 
-/// Identitas dikelola Firebase Auth:
-///  - email + kata sandi (sign in / daftar)
-///  - Google Sign-In (popup di web, Credential Manager di Android)
-///  - biometrik untuk buka cepat sesi yang sudah ada di perangkat
+/// Identitas dikelola backend AeroGuard sendiri (JWT):
+///  - email + kata sandi (masuk / daftar)
+///  - satu jalur untuk Android dan web, tanpa Firebase
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -35,16 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkServer();
-      _checkAutoBiometric();
     });
-  }
-
-  Future<void> _checkAutoBiometric() async {
-    final state = AppScope.read(context);
-    final enabled = await state.storage.isBiometricEnabled();
-    if (enabled && mounted) {
-      await _biometricSignIn();
-    }
   }
 
   @override
@@ -110,87 +98,27 @@ class _LoginScreenState extends State<LoginScreen> {
         ));
   }
 
-  Future<void> _googleSignIn() async {
-    final state = AppScope.read(context);
-    await _run(state.loginWithGoogle);
-  }
-
+  /// Pemulihan kata sandi dilakukan admin (tidak ada email otomatis).
   Future<void> _forgotPassword() async {
-    final email = _emailCtrl.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      setState(() => _error = 'Isi email dulu untuk mengirim tautan pemulihan.');
-      return;
-    }
-    try {
-      await AppScope.read(context).auth.sendPasswordReset(email);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Tautan pemulihan dikirim ke $email')),
-      );
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.message);
-    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Lupa kata sandi'),
+        content: const Text(
+          'Hubungi admin AeroGuard untuk mengatur ulang kata sandi akun ini. '
+          'Admin dapat mereset dari dashboard pada menu Kelola user.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Biometrik hanya membuka sesi di perangkat ini — bukan login baru.
-  Future<void> _biometricSignIn() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-
-    final auth = LocalAuthentication();
-    try {
-      final supported = await auth.isDeviceSupported() && await auth.canCheckBiometrics;
-      if (!supported) {
-        if (!mounted) return;
-        setState(() {
-          _busy = false;
-          _error = 'Perangkat ini belum memiliki biometrik terdaftar.';
-        });
-        return;
-      }
-
-      final ok = await auth.authenticate(
-        localizedReason: 'Pindai sidik jari untuk akses darurat AeroGuard',
-        biometricOnly: true,
-      );
-      if (!mounted) return;
-      if (!ok) {
-        setState(() {
-          _busy = false;
-          _error = 'Biometrik tidak cocok. Coba lagi atau gunakan kata sandi.';
-        });
-        return;
-      }
-
-      final state = AppScope.read(context);
-      final restored = await state.restoreSession(bypassBiometric: true);
-      if (!mounted) return;
-      if (restored) {
-        _goToDashboard(greeting: state.userName);
-      } else {
-        setState(() {
-          _busy = false;
-          _error = 'Tidak ada sesi tersimpan di perangkat ini. Masuk dengan email terlebih dahulu.';
-        });
-      }
-    } on PlatformException {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = 'Biometrik tidak tersedia di perangkat ini.';
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = 'Biometrik gagal: $e';
-      });
-    }
-  }
-
   void _goToDashboard({String greeting = 'Teknisi'}) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => MainNavigationScaffold(greeting: greeting)),
@@ -220,11 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 28),
                     _buildForm(theme, safety),
                     const SizedBox(height: 20),
-                    _buildBiometric(theme),
                     const SizedBox(height: 28),
                     Center(
                       child: Text(
-                        'Autentikasi Firebase • Broker MQTT • REST API',
+                        'Akun AeroGuard • Broker MQTT • REST API',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -359,29 +286,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: _busy ? null : _register,
                 child: const Text('Daftar Akun Baru'),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('atau', style: theme.textTheme.labelSmall),
-                  ),
-                  const Expanded(child: Divider()),
-                ],
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _googleSignIn,
-                icon: Text(
-                  'G',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                label: const Text('Lanjutkan dengan Google'),
-              ),
             ],
           ),
         ),
@@ -389,43 +293,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildBiometric(ThemeData theme) {
-    return Column(
-      children: [
-        Semantics(
-          button: true,
-          label: 'Masuk dengan biometrik',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(40),
-            onTap: _busy ? null : _biometricSignIn,
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.7),
-                shape: BoxShape.circle,
-              ),
-              child: _busy
-                  ? const Padding(
-                      padding: EdgeInsets.all(18),
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    )
-                  : Icon(
-                      Icons.fingerprint,
-                      size: 30,
-                      color: theme.colorScheme.onPrimaryContainer,
-                    ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Sentuh sensor sidik jari untuk akses darurat',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
-      ],
-    );
-  }
 }
 
 class _BrandHeader extends StatelessWidget {

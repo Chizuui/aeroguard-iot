@@ -1,9 +1,7 @@
-import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'core/config/firebase_options.dart';
-import 'core/services/notification_service.dart';
 import 'core/state/app_scope.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/aeroguard_theme.dart';
@@ -12,25 +10,19 @@ import 'features/main_navigation_scaffold.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-  // Firebase Auth adalah sumber identitas — tanpa ini login tidak bisa jalan.
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Orientasi portrait hanya relevan di perangkat; browser tidak mendukung
+  // setPreferredOrientations dan akan melempar error bila dipanggil.
+  if (!kIsWeb) {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
 
   final state = AppState();
 
-  // Tampilkan splash / UI langsung seketika (Instant Launch)
+  // Tampilkan UI seketika; inisialisasi sesi & notifikasi berjalan di latar.
   runApp(AeroGuardApp(state: state));
 
-  // Inisialisasi background secara asynchronous (Non-blocking)
-  state.auth.initialize().then((_) async {
-    try {
-      await NotificationService.initialize();
-    } catch (err) {
-      debugPrint('Notifikasi tidak tersedia: $err');
-    }
-    await state.boot();
-  });
+  state.boot();
 }
 
 class AeroGuardApp extends StatelessWidget {

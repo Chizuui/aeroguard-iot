@@ -3,8 +3,19 @@ import express from 'express';
 import cors from 'cors';
 import mqtt from 'mqtt';
 import { pool } from './db';
-import { login, requireAuth, requireRole } from './controllers/auth.controller';
-import { listUsers, setUserRole } from './controllers/admin.controller';
+import {
+  login,
+  register,
+  me,
+  requireAuth,
+  requireRole,
+} from './controllers/auth.controller';
+import {
+  listUsers,
+  setUserRole,
+  resetUserPassword,
+  changeOwnPassword,
+} from './controllers/admin.controller';
 import {
   getHistory,
   getSummary,
@@ -52,9 +63,11 @@ app.get('/api/v1/health', async (_req, res) => {
 app.get('/api/v1/app/version', getLatestVersion);
 app.get('/api/v1/app/download', downloadLatestApk);
 
-// ---- Auth ------------------------------------------------------------------
+// ---- Auth (akun sendiri, bukan Firebase) ------------------------------------
+app.post('/api/v1/auth/register', register);
 app.post('/api/v1/auth/login', login);
-app.get('/api/v1/auth/me', requireAuth, (req, res) => res.json(req.user));
+app.get('/api/v1/auth/me', requireAuth, me);
+app.post('/api/v1/auth/password', requireAuth, changeOwnPassword);
 
 // ---- Telemetry (auth required) ---------------------------------------------
 app.get('/api/v1/telemetry/latest', requireAuth, getLatest);
@@ -65,6 +78,12 @@ app.get('/api/v1/telemetry/export-csv', requireAuth, exportCsv);
 // ---- Admin: kelola role pengguna (admin only) -------------------------------
 app.get('/api/v1/admin/users', requireAuth, requireRole('admin'), listUsers);
 app.patch('/api/v1/admin/users/:uid/role', requireAuth, requireRole('admin'), setUserRole);
+app.post(
+  '/api/v1/admin/users/:uid/password',
+  requireAuth,
+  requireRole('admin'),
+  resetUserPassword,
+);
 
 // ---- Device commands (admin only) ------------------------------------------
 app.post('/api/v1/devices/fan', requireAuth, requireRole('admin'), (req, res) => {

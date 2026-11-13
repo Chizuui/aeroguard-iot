@@ -391,12 +391,14 @@ class DashboardSource extends ChangeNotifier {
         adminAllowlist = ((j['admin_emails'] as List?) ?? const [])
             .map((e) => '$e')
             .toList();
+      } else if (res.statusCode == 401) {
+        adminError = 'Sesi kedaluwarsa. Masuk ulang lalu coba lagi.';
       } else if (res.statusCode == 403) {
         adminError = 'Akun ini bukan admin.';
       } else if (res.statusCode == 503) {
         adminError = 'Service account Firebase belum terpasang di server.';
       } else {
-        adminError = 'HTTP ${res.statusCode}';
+        adminError = 'Server membalas HTTP ${res.statusCode}.';
       }
     } catch (_) {
       adminError = 'Tidak dapat menghubungi server.';
@@ -2195,12 +2197,105 @@ Future<void> _showUserManager(BuildContext context, DashboardSource source) asyn
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocal) {
         final p = ctx.pal;
+
+        Widget body;
+        if (source.loadingUsers) {
+          body = const Center(child: CircularProgressIndicator());
+        } else if (source.adminError != null) {
+          body = Center(
+            child: Text(source.adminError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: p.danger)),
+          );
+        } else if (source.adminUsers.isEmpty) {
+          body = Center(
+            child: Text('Tidak ada akun Firebase yang terbaca.',
+                style: TextStyle(fontSize: 12, color: p.muted)),
+          );
+        } else {
+          body = ListView.separated(
+            itemCount: source.adminUsers.length,
+            separatorBuilder: (_, _) => Divider(height: 1, color: p.line),
+            itemBuilder: (ctx, i) {
+              final u = source.adminUsers[i];
+              final email = '${u['email'] ?? '-'}';
+              final role = '${u['role'] ?? 'viewer'}';
+              final uid = '${u['uid'] ?? ''}';
+              final allow = u['fromAllowlist'] == true;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: p.ink),
+                        ),
+                        if (allow)
+                          Text('admin via ADMIN_EMAILS',
+                              style: TextStyle(fontSize: 10.5, color: p.muted)),
+                      ],
+                    ),
+                  ),
+                  _Pill(
+                      hazard: role == 'admin' ? Hazard.safe : Hazard.warn),
+                  const SizedBox(width: 10),
+                  SegmentedButton<String>(
+                    style: ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      textStyle: WidgetStatePropertyAll(
+                          TextStyle(fontSize: 11, color: p.ink)),
+                    ),
+                    segments: const [
+                      ButtonSegment(value: 'viewer', label: Text('viewer')),
+                      ButtonSegment(value: 'admin', label: Text('admin')),
+                    ],
+                    selected: {role},
+                    onSelectionChanged: (sel) async {
+                      final err = await source.setRole(
+                        uid: uid,
+                        email: email,
+                        role: sel.first,
+                      );
+                      setLocal(() {});
+                      if (err != null && ctx.mounted) {
+                        await showDialog<void>(
+                          context: ctx,
+                          builder: (c) => AlertDialog(
+                            content: Text(err,
+                                style: const TextStyle(fontSize: 13)),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(c),
+                                child: const Text('Tutup'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ]),
+              );
+            },
+          );
+        }
+
         return AlertDialog(
           title: Row(children: [
             const Icon(Icons.manage_accounts_outlined, size: 20),
             const SizedBox(width: 10),
-            const Text('Kelola role pengguna', style: TextStyle(fontSize: 16)),
-            const Spacer(),
+            const Expanded(
+              child: Text('Kelola role pengguna',
+                  style: TextStyle(fontSize: 16)),
+            ),
             IconButton(
               tooltip: 'Muat ulang',
               onPressed: () async {
@@ -2213,103 +2308,36 @@ Future<void> _showUserManager(BuildContext context, DashboardSource source) asyn
           content: SizedBox(
             width: 760,
             height: 460,
-            child: source.loadingUsers
-                ? const Center(child: CircularProgressIndicator())
-                : source.adminError != null
-                    ? Center(
-                        child: Text(source.adminError!,
-                            style: TextStyle(fontSize: 12, color: p.danger)))
-                    : ListView.separated(
-                        itemCount: source.adminUsers.length,
-                        separatorBuilder: (_, _) =>
-                            Divider(height: 1, color: p.line),
-                        itemBuilder: (ctx, i) {
-                          final u = source.adminUsers[i];
-                          final email = '${u['email'] ?? '-'}';
-                          final role = '${u['role'] ?? 'viewer'}';
-                          final uid = '${u['uid'] ?? ''}';
-                          final allow = u['fromAllowlist'] == true;
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Row(children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(email,
-                                        style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: p.ink)),
-                                    if (allow)
-                                      Text('admin via ADMIN_EMAILS',
-                                          style: TextStyle(
-                                              fontSize: 10.5, color: p.muted)),
-                                  ],
-                                ),
-                              ),
-                              _Pill(
-                                  hazard: role == 'admin'
-                                      ? Hazard.safe
-                                      : Hazard.warn),
-                              const SizedBox(width: 10),
-                              SegmentedButton<String>(
-                                style: ButtonStyle(
-                                  visualDensity: VisualDensity.compact,
-                                  textStyle: WidgetStatePropertyAll(
-                                      TextStyle(fontSize: 11, color: p.ink)),
-                                ),
-                                segments: const [
-                                  ButtonSegment(value: 'viewer', label: Text('viewer')),
-                                  ButtonSegment(value: 'admin', label: Text('admin')),
-                                ],
-                                selected: {role},
-                                onSelectionChanged: (sel) async {
-                                  final err = await source.setRole(
-                                    uid: uid,
-                                    email: email,
-                                    role: sel.first,
-                                  );
-                                  setLocal(() {});
-                                  if (err != null && ctx.mounted) {
-                                    await showDialog<void>(
-                                      context: ctx,
-                                      builder: (c) => AlertDialog(
-                                        content: Text(err,
-                                            style: const TextStyle(fontSize: 13)),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(c),
-                                            child: const Text('Tutup'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                            ]),
-                          );
-                        },
-                      ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (source.adminAllowlist.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'ADMIN_EMAILS: ${source.adminAllowlist.join(', ')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: p.muted),
+                    ),
+                  ),
+                Expanded(child: body),
+              ],
+            ),
           ),
           actions: [
-            if (source.adminAllowlist.isNotEmpty)
-              Expanded(
-                child: Text(
-                  'ADMIN_EMAILS: ${source.adminAllowlist.join(', ')}',
-                  style: TextStyle(fontSize: 10.5, color: p.muted),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
             TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Tutup'),
+            ),
           ],
         );
       },
     ),
   );
 }
+
+
 
 Future<void> _promptLogin(BuildContext context, DashboardSource source) async {
   final result = await showLoginDialog(context);

@@ -4,7 +4,7 @@ Sistem deteksi dini kebakaran untuk ruangan tertutup (lab, gudang, kantin) yang
 menggabungkan **perangkat tepi ESP32**, **backend terdistribusi berbasis Docker**,
 **broker MQTT**, **aplikasi Flutter**, dan **dashboard monitoring web**.
 
-Status: **berjalan di production** (`20.92.116.74`, domain `*.chizuui.com`).
+Status: **berjalan di production** (`<server-ip>`, domain `*.chizuui.com`).
 Untuk ringkasan serah-terima teknis, baca `AGENTS.md`.
 
 ---
@@ -58,7 +58,7 @@ graph LR
         N2["Node 2<br/>ESP32 + DHT22<br/>relay kipas · relay pompa · buzzer"]
     end
 
-    subgraph VM["VM Azure 20.92.116.74 · Docker"]
+    subgraph VM["VM Azure <server-ip> · Docker"]
         BROKER["Node C<br/>EMQX 5.8.5<br/>1883 · 8083 · 18083"]
         API["Node A<br/>Express + TypeScript<br/>:3000"]
         DB[("Node B<br/>PostgreSQL 15<br/>:5432")]
@@ -312,7 +312,7 @@ Path `/mqtt` wajib sama di Mosquitto maupun EMQX — jangan diubah.
 
 ## 5. REST API
 
-Base: `https://api.chizuui.com` (production) atau `http://20.92.116.74:3000`.
+Base: `https://api.chizuui.com` (production) atau `http://<server-ip>:3000`.
 Dokumentasi interaktif: `/docs`.
 
 | Method | Path | Auth | Keterangan |
@@ -509,14 +509,14 @@ Edit `hardware/node1_esp32_sensor/src/main.cpp` (baris ~20–28):
 ```cpp
 const char* WIFI_SSID     = "nama-wifi";
 const char* WIFI_PASSWORD = "password-wifi";
-const char* MQTT_HOST     = "20.92.116.74";   // IP publik VM
+const char* MQTT_HOST     = "<server-ip>";   // IP publik VM
 const uint16_t MQTT_PORT  = 1883;
 ```
 
 Lakukan hal yang sama di `hardware/node2_esp32_actuator/src/main.cpp`.
 
 > Node 2 (ESP8266/ESP32) memakai **TCP polos** karena modul tidak memuat
-> sertifikat TLS. Jadi harus lewat IP publik `20.92.116.74:1883`, bukan
+> sertifikat TLS. Jadi harus lewat IP publik `<server-ip>:1883`, bukan
 > `mqtt.chizuui.com:443`.
 
 ### 9.3 Build & upload
@@ -562,8 +562,8 @@ flutter devices                       # daftar perangkat
 Aplikasi start dalam **Mode Demo** (data disimulasikan). Untuk data nyata:
 
 1. Tab **Perangkat** → matikan **Mode Demo**
-2. Isi host broker: `20.92.116.74`, port `1883`
-3. Isi REST URL: `http://20.92.116.74:3000` (atau `https://api.chizuui.com`)
+2. Isi host broker: `<server-ip>`, port `1883`
+3. Isi REST URL: `http://<server-ip>:3000` (atau `https://api.chizuui.com`)
 4. Klik **Simpan Konfigurasi** (tersimpan di `shared_preferences`)
 
 Nilai default ada di `lib/core/config/app_config.dart`.
@@ -575,7 +575,7 @@ flutter build apk --release
 # hasil: build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Saat ini APK terbaru tersedia di `http://20.92.116.74/apk/aeroguard-latest.apk`.
+Saat ini APK terbaru tersedia di `http://<server-ip>/apk/aeroguard-latest.apk`.
 
 ---
 
@@ -656,7 +656,7 @@ Opsi lain:
 python cloud/deploy/simulate_sensors.py --scenario danger --interval 1
 
 # lewat TCP lokal (tanpa TLS)
-python cloud/deploy/simulate_sensors.py --host 20.92.116.74 --port 1883 --scenario normal
+python cloud/deploy/simulate_sensors.py --host <server-ip> --port 1883 --scenario normal
 ```
 
 Hentikan dengan **Ctrl + C**.
@@ -735,7 +735,7 @@ menghasilkan **502 Bad Gateway**.
 | Field | Nilai |
 |---|---|
 | Network type | **PostgreSQL** (bukan MySQL) |
-| Host | `20.92.116.74` |
+| Host | `<server-ip>` |
 | Port | `5432` |
 | User | `aeroguard_user` |
 | Password | lihat `cloud/.env` (`DB_PASS`) |
@@ -847,7 +847,7 @@ curl https://api.chizuui.com/api/v1/app/version
 | Teks sumbu kanan bertumpuk | Dua sumbu Y dengan interval berbeda | Sumbu kanan dimatikan, nilai detail lewat tooltip |
 | Tabel kosong di HeidiSQL | Terhubung ke database `postgres` | Isi *Databases* dengan `aeroguard_db`, buka schema `public` |
 | Portainer `unhealthy` | Image from-scratch tanpa shell/wget | Healthcheck sudah dihapus; status `running` cukup |
-| ESP32 gagal konek | `MQTT_HOST` masih `YOUR_VPS_IP` | Isi `20.92.116.74`, port `1883` |
+| ESP32 gagal konek | `MQTT_HOST` masih `YOUR_VPS_IP` | Isi `<server-ip>`, port `1883` |
 | `flutter` error `shared.sh` | Path repo mengandung `{` | Jalankan `flutter.bat` langsung dari folder SDK |
 | `web_dashboard/index.html` root | Sisa versi lama, tidak dipakai | Boleh dihapus |
 | Backend gagal build (`error TS`) | Tipe/huruf besar-kecil salah | Cek log: `docker compose build node-a-backend` |

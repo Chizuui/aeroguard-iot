@@ -8,13 +8,19 @@ class AppConfig {
 
   /// Default broker host & REST URL: server VPS AeroGuard.
   /// Bisa diubah kapan saja di tab "Perangkat" (tersimpan di shared_preferences).
-  static const String defaultMqttHost = '192.168.54.80';
+  static const String defaultMqttHost = String.fromEnvironment(
+    'MQTT_HOST',
+    defaultValue: 'your-server-host',
+  );
   static const int defaultMqttPort = 1883; // TCP langsung ke broker VM
   static const int defaultTcpPort = 1883;
   static const int defaultWsPort = 8083;   // WebSocket (build web)
   static const String defaultClientId = 'aeroguard-mobile-app'; // Client ID default aplikasi
 
-  static const String defaultRestUrl = 'http://192.168.54.80:3000';
+  static const String defaultRestUrl = String.fromEnvironment(
+    'REST_URL',
+    defaultValue: 'http://your-server-host:3000',
+  );
 
   static const String topicSmoke = 'aeroguard/room/smoke';
   static const String topicClimate = 'aeroguard/room/climate';

@@ -30,7 +30,7 @@ const char* WIFI_PASSWORD = "";
 const char* API_BASE_URL = "http://YOUR_VPS_IP:3000";
 
 // MQTT Broker Domain Publik AeroGuard (Cloudflare VM)
-const char* MQTT_HOST = "YOUR_VPS_IP";   // mis. 192.168.54.80
+const char* MQTT_HOST = "YOUR_VPS_IP";   // IP publik server, lihat .env
 const uint16_t MQTT_PORT = 1883; // Port 1883 TCP (atau via WSS jika menggunakan TLS client)
 const char* CLIENT_ID = "aeroguard-device-01"; // Client ID perangkat IoT
 

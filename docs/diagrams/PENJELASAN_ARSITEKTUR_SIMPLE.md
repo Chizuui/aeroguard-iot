@@ -37,7 +37,7 @@ hanya menampilkan — ini yang disebut *thin client*.
   diagram ini fokus pada alur data.
 
 ### Kotak 3 — BROKER MQTT · MOSQUITTO
-- Berada di VPS (`192.168.54.80`), port **1883** (TCP) dan **8083** (WebSocket).
+- Berada di VPS (`<server-ip>`), port **1883** (TCP) dan **8083** (WebSocket).
 - Tugasnya hanya **meneruskan pesan** ke semua pihak yang berlangganan topik tersebut.
 - Kunci pengelompokan data adalah **nama topik**, bukan alamat IP:
   `aeroguard/room/smoke` dan `aeroguard/room/climate`.
@@ -61,7 +61,7 @@ hanya menampilkan — ini yang disebut *thin client*.
 - Jika database rusak, data bisa dipulihkan dari file backup.
 
 ### Kotak 7 — APLIKASI FLUTTER
-- Data **live** (gauge, status) masuk lewat **MQTT**: `192.168.54.80:1883` di jaringan lokal,
+- Data **live** (gauge, status) masuk lewat **MQTT**: `<server-ip>:1883` di jaringan lokal,
   atau `mqtt.chizuui.com:443` (WebSocket) dari luar.
 - Data **riwayat & ekspor CSV** diambil lewat **REST API**, bukan MQTT.
 - Tampilan: Dashboard, Denah 3D, Riwayat, Perangkat.

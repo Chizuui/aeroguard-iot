@@ -6,8 +6,8 @@ name: portainer
 # Pasang / update:
 #   cd /root/portainer && docker compose up -d
 # Buka:
-#   http://192.168.54.80:9000      (HTTP)
-#   https://192.168.54.80:9443     (HTTPS, sertifikat self-signed)
+#   http://<server-ip>:9000      (HTTP)
+#   https://<server-ip>:9443     (HTTPS, sertifikat self-signed)
 #
 # Login pertama: buat admin, lalu pilih environment "Docker Standalone" -> "Local".
 # Data (admin, environment, template) disimpan di volume portainer_data.

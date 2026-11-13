@@ -42,8 +42,8 @@ aeroguard-iot/
 
 | Item | Nilai |
 |---|---|
-| **VM produksi (aktif)** | `chizui@20.92.116.74` — Azure Ubuntu 24.04, hostname `projekan1`, sudo tanpa password |
-| **VM lama (MATI)** | `root@192.168.54.80` — sudah di-shutdown, jangan dipakai |
+| **VM produksi (aktif)** | `chizui@<server-ip>` — Azure Ubuntu 24.04, hostname `projekan1`, sudo tanpa password |
+| **VM lama (MATI)** | `<old-lan-ip>` — sudah di-shutdown, jangan dipakai |
 | **Lokasi stack** | `~/aeroguard-iot/cloud` di VM produksi |
 | **Web statis** | `/var/www/html` (Apache2, port 80) |
 | **APK** | `/var/www/html/apk/aeroguard-latest.apk` |
@@ -67,10 +67,10 @@ lokal. Tunnel token ada di `/etc/cloudflared/token` di VM; service
 
 | Port | Dipakai oleh |
 |---|---|
-| `20.92.116.74:1883` | ESP32 (TCP), aplikasi Android, simulator |
-| `20.92.116.74:5432` | HeidiSQL / pgAdmin (PostgreSQL) |
-| `20.92.116.74:9000` / `:9443` | Portainer |
-| `20.92.116.74:18083` | Dashboard EMQX |
+| `<server-ip>:1883` | ESP32 (TCP), aplikasi Android, simulator |
+| `<server-ip>:5432` | HeidiSQL / pgAdmin (PostgreSQL) |
+| `<server-ip>:9000` / `:9443` | Portainer |
+| `<server-ip>:18083` | Dashboard EMQX |
 
 **ngrok sudah dinonaktifkan** (`systemctl disable ngrok`). Port 1883 terbuka
 langsung di NSG Azure, jadi tidak diperlukan lagi.
@@ -177,10 +177,10 @@ jangan pernah di-commit.
 
 ```bash
 # dari laptop, upload file yang berubah
-scp cloud/node-a-backend/src/... chizui@20.92.116.74:/tmp/
+scp cloud/node-a-backend/src/... chizui@$SERVER:/tmp/
 
 # di VM
-ssh chizui@20.92.116.74
+ssh chizui@$SERVER
 cp /tmp/<file> ~/aeroguard-iot/cloud/node-a-backend/src/<path>
 cd ~/aeroguard-iot/cloud
 sudo docker compose build node-a-backend
@@ -200,8 +200,8 @@ src = open('web_dashboard/index.html', encoding='utf-8').read().replace('$FLUTTE
 open('build/web/index.html', 'w', encoding='utf-8').write(src)
 PY
 
-scp build/web/main.dart.js build/web/index.html chizui@20.92.116.74:/tmp/
-ssh chizui@20.92.116.74 "sudo cp /tmp/main.dart.js /tmp/index.html /var/www/html/ && sudo chown www-data:www-data /var/www/html/main.dart.js /var/www/html/index.html"
+scp build/web/main.dart.js build/web/index.html chizui@$SERVER:/tmp/
+ssh chizui@$SERVER "sudo cp /tmp/main.dart.js /tmp/index.html /var/www/html/ && sudo chown www-data:www-data /var/www/html/main.dart.js /var/www/html/index.html"
 ```
 
 Jika ada perubahan aset (ikon/font), salin seluruh `build/web/` dan bersihkan
@@ -212,8 +212,8 @@ dulu `assets/`, `canvaskit/`, `flutter*.js` di `/var/www/html`.
 ```bash
 cd mobile_flutter
 flutter build apk --release
-scp build/app/outputs/flutter-apk/app-release.apk chizui@20.92.116.74:/var/www/html/apk/aeroguard-latest.apk
-ssh chizui@20.92.116.74 "sudo chown www-data:www-data /var/www/html/apk/aeroguard-latest.apk"
+scp build/app/outputs/flutter-apk/app-release.apk chizui@$SERVER:/var/www/html/apk/aeroguard-latest.apk
+ssh chizui@$SERVER "sudo chown www-data:www-data /var/www/html/apk/aeroguard-latest.apk"
 ```
 
 Lalu perbarui `cloud/node-a-backend/version.json` (versi + changelog). Endpoint
@@ -225,14 +225,14 @@ file di-mount.
 ```bash
 python cloud/deploy/simulate_sensors.py                    # default: WSS domain
 python cloud/deploy/simulate_sensors.py --scenario danger --interval 1
-python cloud/deploy/simulate_sensors.py --host 20.92.116.74 --port 1883 --scenario normal
+python cloud/deploy/simulate_sensors.py --host $SERVER --port 1883 --scenario normal
 ```
 
 Butuh `pip install paho-mqtt`.
 
 ### Akses database
 
-HeidiSQL → PostgreSQL, host `20.92.116.74`, port `5432`, db `aeroguard_db`,
+HeidiSQL → PostgreSQL, host `<server-ip>`, port `5432`, db `aeroguard_db`,
 user `aeroguard_user`. **Tabel ada di schema `public`**, bukan di database
 `postgres`. Password ada di `.env` VM.
 
@@ -295,11 +295,12 @@ Catatan Flutter di mesin ini: jalankan lewat
    - `hardware/node2_esp32_actuator/src/main.cpp:29`
    - `hardware/wokwi_full_system/sketch.ino:33`
 
-   Ganti menjadi `20.92.116.74` (ESP8266 Node 2 tidak bisa TLS, jadi harus TCP
+   Ganti menjadi `<server-ip>` (ESP8266 Node 2 tidak bisa TLS, jadi harus TCP
    polos ke port 1883).
-2. **`AppConfig.defaultMqttHost` masih `192.168.54.80`** (VM lama yang sudah
-   mati) di `mobile_flutter/lib/core/config/app_config.dart:11`. Ganti ke
-   `20.92.116.74` lalu rebuild APK.
+2. **Default host aplikasi masih placeholder `your-server-host`** di
+   `mobile_flutter/lib/core/config/app_config.dart`. Isi saat build dengan
+   `--dart-define=MQTT_HOST=$SERVER --dart-define=REST_URL=http://$SERVER:3000`,
+   atau lewat tab **Perangkat** di aplikasi (tersimpan di shared_preferences).
 3. **Auto-update di aplikasi belum ada.** Endpoint backend sudah siap
    (`/api/v1/app/version` + `/download`), tapi Flutter belum memanggilnya.
    Rencana: `package_info_plus` + `ota_update`/`open_filex`, dialog changelog.

@@ -217,7 +217,7 @@ cloudflared tunnel run --config ~/aeroguard-iot/cloud/tunnel/config.yml
 ngrok sudah dinonaktifkan di VM Azure (`systemctl disable ngrok`). Alasannya:
 
 - Port `1883` sudah terbuka langsung di NSG Azure, jadi ESP32 dan aplikasi Android
-  bisa menembak `20.92.116.74:1883` tanpa perantara (lebih rendah latensi dan
+  bisa menembak `<server-ip>:1883` tanpa perantara (lebih rendah latensi dan
   tidak terkena batas kuota ngrok gratis).
 - Web dashboard tetap butuh WebSocket TLS ke `wss://mqtt.chizuui.com:443`, dan itu
   dilayani Cloudflare Tunnel — bukan ngrok.

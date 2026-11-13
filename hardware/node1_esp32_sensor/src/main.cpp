@@ -24,7 +24,7 @@
 // ---- User configuration ----------------------------------------------------
 const char* WIFI_SSID = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-const char* MQTT_HOST = "YOUR_VPS_IP";   // mis. 192.168.54.80
+const char* MQTT_HOST = "YOUR_VPS_IP";   // IP publik server, lihat .env
 const uint16_t MQTT_PORT = 1883;
 const char* NODE_ID = "ESP32-SENS-01";
 const char* API_BASE_URL = "http://YOUR_VPS_IP:3000";

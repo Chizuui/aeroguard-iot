@@ -72,7 +72,7 @@
 
     <div class="field" style="margin-bottom:12px">
       <label>URL REST API</label>
-      <input id="apiUrl" value="http://192.168.54.80:3000" />
+      <input id="apiUrl" value="http://<server-ip>:3000" />
     </div>
     <div class="field" style="margin-bottom:16px">
       <label>Firebase ID Token (dari login Firebase)</label>
@@ -181,7 +181,7 @@
   "use strict";
 
   const S = {
-    api: localStorage.getItem("ag_api") || "http://192.168.54.80:3000",
+    api: localStorage.getItem("ag_api") || "http://<server-ip>:3000",
     token: localStorage.getItem("ag_token") || "",
     user: null,
     timer: null,

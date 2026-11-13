@@ -9,6 +9,8 @@ import 'package:mqtt_client/mqtt_browser_client.dart';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:web/web.dart' as web;
 
+import 'web_auth.dart';
+
 /// AeroGuard — Dashboard Monitoring Web.
 ///
 /// Entry point terpisah dari aplikasi mobile (`lib/main.dart`). Tidak memakai
@@ -48,6 +50,8 @@ const int kMqttWsPort = int.fromEnvironment('MQTT_WS_PORT', defaultValue: 443);
 
 const String kTopicSmoke = 'aeroguard/room/smoke';
 const String kTopicClimate = 'aeroguard/room/climate';
+const String kTopicControlFan = 'aeroguard/room/control/fan';
+const String kTopicControlSiren = 'aeroguard/room/control/siren';
 
 const Color kSeed = Color(0xFF1B6EF3);
 
@@ -87,10 +91,13 @@ class Palette extends ThemeExtension<Palette> {
   final Color chartSmoke;
   final Color chartTemp;
 
+  /// Samakan dengan `AeroGuardTheme.light` di aplikasi mobile:
+  /// surface `#F8F9FA`, kartu putih, garis `#E3E5E8`, seed `#1B6EF3`,
+  /// warna keselamatan dari `SafetyColors.light`.
   static const light = Palette(
-    surface: Color(0xFFF3F5F7),
+    surface: Color(0xFFF8F9FA),
     panel: Color(0xFFFFFFFF),
-    panelAlt: Color(0xFFF8F9FA),
+    panelAlt: Color(0xFFF1F3F4),
     line: Color(0xFFE3E5E8),
     ink: Color(0xFF1A1C1E),
     muted: Color(0xFF5F6368),
@@ -101,7 +108,7 @@ class Palette extends ThemeExtension<Palette> {
     danger: Color(0xFFB3261E),
     dangerBg: Color(0xFFF9DEDC),
     chartSmoke: Color(0xFF1B6EF3),
-    chartTemp: Color(0xFFE8710A),
+    chartTemp: Color(0xFF15803D),
   );
 
   static const dark = Palette(
@@ -182,9 +189,19 @@ class LiveReading {
   double? humidity;
   String? status;
   String? fan;
+  String? pump;
   String? siren;
 
   Hazard get hazard => hazardFromStatus(status ?? '');
+  bool get fanOn => _on(fan);
+  bool get pumpOn => _on(pump);
+  bool get sirenOn => _on(siren);
+
+  static bool _on(String? v) {
+    if (v == null) return false;
+    final t = v.toLowerCase();
+    return t == 'true' || t == 'on' || t == '1';
+  }
 }
 
 /// Satu baris telemetri hasil olahan server.
@@ -337,6 +354,10 @@ class DashboardSource extends ChangeNotifier {
         final j = jsonDecode(res.body) as Map<String, dynamic>;
         userEmail = '${j['email'] ?? ''}';
         userRole = '${j['role'] ?? ''}';
+      } else if (res.statusCode == 401) {
+        // Token kedaluwarsa: buang supaya UI kembali ke tombol "Masuk".
+        setToken('');
+        return;
       } else {
         userEmail = null;
         userRole = null;
@@ -506,6 +527,7 @@ class DashboardSource extends ChangeNotifier {
       if (j.containsKey('temperature')) live.temperature = _d(j['temperature']);
       if (j.containsKey('humidity')) live.humidity = _d(j['humidity']);
       if (j.containsKey('fan_state')) live.fan = '${j['fan_state']}';
+      if (j.containsKey('pump_state')) live.pump = '${j['pump_state']}';
       if (j.containsKey('siren_state')) live.siren = '${j['siren_state']}';
       final now = DateTime.now();
       lastLiveAt = _hhmmss(now);
@@ -570,6 +592,79 @@ class DashboardSource extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Kirim perintah aktuator lewat MQTT (jalur cepat, tanpa backend).
+  /// Backend tetap menyediakan REST sebagai cadangan bila MQTT terputus.
+  bool publishCommand(String topic, Map<String, dynamic> payload) {
+    final client = _client;
+    if (client == null ||
+        client.connectionStatus?.state != MqttConnectionState.connected) {
+      return false;
+    }
+    final builder = MqttClientPayloadBuilder()
+      ..addString(jsonEncode(payload));
+    client.publishMessage(topic, MqttQos.atMostOnce, builder.payload!);
+    return true;
+  }
+
+  bool commandBusy = false;
+
+  /// Kontrol kipas. MQTT dulu; kalau gagal, pakai REST.
+  Future<String> setFan(bool on) async {
+    if (!isAdmin) return 'Akses ditolak: butuh role admin.';
+    commandBusy = true;
+    notifyListeners();
+    try {
+      final sent = publishCommand(kTopicControlFan, {
+        'target': 'exhaust_fan',
+        'action': on ? 'ON' : 'OFF',
+        'source': 'web_dashboard',
+      });
+      if (sent) return 'Perintah kipas ${on ? 'ON' : 'OFF'} terkirim via MQTT.';
+      return await _restCommand('/api/v1/devices/fan', {'action': on ? 'ON' : 'OFF'});
+    } finally {
+      commandBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Uji sirine selama [seconds] detik.
+  Future<String> testSiren({int seconds = 3}) async {
+    if (!isAdmin) return 'Akses ditolak: butuh role admin.';
+    commandBusy = true;
+    notifyListeners();
+    try {
+      final sent = publishCommand(kTopicControlSiren, {
+        'action': 'TEST',
+        'duration_sec': seconds,
+      });
+      if (sent) return 'Sirine berbunyi $seconds detik (via MQTT).';
+      return await _restCommand(
+        '/api/v1/devices/siren',
+        {'action': 'TEST', 'duration_sec': seconds},
+      );
+    } finally {
+      commandBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String> _restCommand(String path, Map<String, dynamic> body) async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$kBackendUrl$path'),
+            headers: {..._headers, 'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 10));
+      final j = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200) return 'Perintah terkirim via REST API.';
+      return '${j['message'] ?? 'HTTP ${res.statusCode}'}';
+    } catch (_) {
+      return 'Gagal mengirim perintah.';
+    }
+  }
+
   Future<void> reconnectMqtt() async {
     await _sub?.cancel();
     _client?.disconnect();
@@ -607,14 +702,15 @@ class AeroGuardWebApp extends StatefulWidget {
 
 class _AeroGuardWebAppState extends State<AeroGuardWebApp> {
   final source = DashboardSource();
-  ThemeMode _mode = ThemeMode.dark;
+  ThemeMode _mode = ThemeMode.light;
 
   @override
   void initState() {
     super.initState();
-    // Ingat pilihan tema; default gelap.
+    // Pilihan tema diingat per browser; default terang agar seragam dengan
+    // aplikasi mobile (AeroGuardTheme.light).
     final saved = web.window.localStorage.getItem('aeroguard_theme');
-    _mode = saved == 'light' ? ThemeMode.light : ThemeMode.dark;
+    _mode = saved == 'dark' ? ThemeMode.dark : ThemeMode.light;
     source.start();
   }
 
@@ -632,26 +728,78 @@ class _AeroGuardWebAppState extends State<AeroGuardWebApp> {
     });
   }
 
+  /// Cermin dari `AeroGuardTheme.light` (mobile): seed `#1B6EF3`,
+  /// kartu radius 28, tombol stadium, input radius 14, teks rapat.
   ThemeData _theme(Palette p, Brightness b) {
     final scheme = ColorScheme.fromSeed(seedColor: kSeed, brightness: b)
         .copyWith(surface: p.surface, onSurface: p.ink, outlineVariant: p.line);
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       brightness: b,
       colorScheme: scheme,
       scaffoldBackgroundColor: p.surface,
+    );
+    final typography = base.textTheme.copyWith(
+      headlineMedium:
+          base.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.6),
+      titleLarge:
+          base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.2),
+      titleMedium: base.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+      bodyLarge: base.textTheme.bodyLarge?.copyWith(height: 1.45),
+      bodyMedium: base.textTheme.bodyMedium?.copyWith(height: 1.45),
+      labelLarge: base.textTheme.labelLarge?.copyWith(letterSpacing: 0.1),
+    );
+    return base.copyWith(
+      textTheme: typography,
       extensions: [p],
       dividerColor: p.line,
-      cardTheme: const CardThemeData(
+      cardTheme: CardThemeData(
         elevation: 0,
+        color: p.panel,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(28)),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          textStyle: typography.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: const StadiumBorder(),
+          side: BorderSide(color: scheme.outlineVariant),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          textStyle: typography.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: false,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.primary, width: 1.6),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: p.panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }
@@ -748,6 +896,8 @@ class DashboardPage extends StatelessWidget {
                       _SummaryCard(source: source),
                     ],
                     const SizedBox(height: 20),
+                    _ControlCard(source: source),
+                    const SizedBox(height: 20),
                     _HistoryTable(source: source),
                   ],
                 ),
@@ -826,9 +976,17 @@ class _TopBar extends StatelessWidget {
                     style: TextStyle(fontSize: 11, color: p.muted)),
                 const SizedBox(width: 16),
                 _BarButton(
-                  icon: source.hasToken ? Icons.lock_outline : Icons.lock_open,
-                  label: source.hasToken ? 'Token aktif' : 'Masukkan token',
-                  onTap: () => _askToken(context, source),
+                  icon: source.hasToken
+                      ? Icons.account_circle_outlined
+                      : Icons.login_rounded,
+                  label: source.hasToken
+                      ? (source.userRole == 'admin'
+                          ? '${source.userEmail ?? 'Masuk'} · admin'
+                          : '${source.userEmail ?? 'Masuk'} · viewer')
+                      : 'Masuk',
+                  onTap: () => source.hasToken
+                      ? _showAccountMenu(context, source)
+                      : _promptLogin(context, source),
                 ),
                 if (source.isAdmin) ...[
                   const SizedBox(width: 8),
@@ -1590,6 +1748,144 @@ class _EmptyChart extends StatelessWidget {
   }
 }
 
+
+/// Panel kontrol aktuator — padanan `_FanCard` + `_SirenCard` di aplikasi mobile.
+/// Hanya tampil untuk akun admin; viewer melihat status saja tanpa tombol.
+class _ControlCard extends StatelessWidget {
+  const _ControlCard({required this.source});
+
+  final DashboardSource source;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final admin = source.isAdmin;
+    final fanOn = source.live.fanOn;
+
+    return _Panel(
+      title: 'Kontrol aktuator',
+      subtitle: admin
+          ? 'Perintah dikirim lewat MQTT, cadangan REST API'
+          : 'Masuk sebagai admin untuk mengendalikan perangkat',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ControlRow(
+            icon: Icons.mode_fan_off_outlined,
+            title: 'Exhaust Fan (Relay)',
+            note: fanOn ? 'Aktif — manual override' : 'Otomatis aktif saat Bahaya',
+            active: fanOn,
+            onToggle: admin && !source.commandBusy
+                ? (v) async {
+                    final msg = await source.setFan(v);
+                    if (context.mounted) _toast(context, msg);
+                  }
+                : null,
+          ),
+          const SizedBox(height: 12),
+          _ControlRow(
+            icon: Icons.volume_up_outlined,
+            title: 'Sirine (Buzzer)',
+            note: 'Uji selama 3 detik',
+            active: source.live.sirenOn,
+            action: admin && !source.commandBusy
+                ? () async {
+                    final msg = await source.testSiren();
+                    if (context.mounted) _toast(context, msg);
+                  }
+                : null,
+          ),
+          if (!admin) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Akun viewer hanya dapat memantau. Role diatur oleh admin.',
+              style: TextStyle(fontSize: 11, color: p.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _ControlRow extends StatelessWidget {
+  const _ControlRow({
+    required this.icon,
+    required this.title,
+    required this.note,
+    required this.active,
+    this.onToggle,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String note;
+  final bool active;
+  final ValueChanged<bool>? onToggle;
+  final Future<void> Function()? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.panelAlt,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: Row(children: [
+        Icon(icon, size: 22, color: p.muted),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600, color: p.ink)),
+              const SizedBox(height: 2),
+              Text(note, style: TextStyle(fontSize: 10.5, color: p.muted)),
+            ],
+          ),
+        ),
+        if (onToggle != null)
+          Switch(value: active, onChanged: onToggle)
+        else if (action != null)
+          OutlinedButton.icon(
+            onPressed: action,
+            icon: const Icon(Icons.play_arrow_rounded, size: 16),
+            label: const Text('Uji'),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: active ? p.safeBg : p.panel,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: active ? p.safe : p.line),
+            ),
+            child: Text(
+              active ? 'ON' : 'OFF',
+              style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: active ? p.safe : p.muted),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({required this.source});
 
@@ -1686,20 +1982,17 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Row(children: [
-            _ActuatorDot(label: 'Kipas', on: _isOn(source.live.fan)),
+            _ActuatorDot(label: 'Kipas', on: source.live.fanOn),
             const SizedBox(width: 18),
-            _ActuatorDot(label: 'Sirine', on: _isOn(source.live.siren)),
+            _ActuatorDot(label: 'Pompa', on: source.live.pumpOn),
+            const SizedBox(width: 18),
+            _ActuatorDot(label: 'Sirine', on: source.live.sirenOn),
           ]),
         ],
       ),
     );
   }
 
-  static bool _isOn(String? v) {
-    if (v == null) return false;
-    final s = v.toLowerCase();
-    return s == 'true' || s == 'on' || s == '1';
-  }
 }
 
 class _ActuatorDot extends StatelessWidget {
@@ -2018,50 +2311,72 @@ Future<void> _showUserManager(BuildContext context, DashboardSource source) asyn
   );
 }
 
-Future<void> _askToken(BuildContext context, DashboardSource source) async {
-  final ctrl = TextEditingController();
-  final ok = await showDialog<bool>(
+Future<void> _promptLogin(BuildContext context, DashboardSource source) async {
+  final result = await showLoginDialog(context);
+  if (result == null) return;
+  source.setToken(result.token);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Masuk sebagai ${result.email} (${result.role}).'),
+      ));
+  }
+}
+
+Future<void> _showAccountMenu(
+  BuildContext context,
+  DashboardSource source,
+) async {
+  final p = context.pal;
+  await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Token akses riwayat', style: TextStyle(fontSize: 16)),
+      title: const Text('Akun', style: TextStyle(fontSize: 16)),
       content: SizedBox(
-        width: 460,
+        width: 380,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Data live (kartu sensor) sudah tampil tanpa token. '
-              'Riwayat, ringkasan, dan grafik butuh Firebase ID token dari login.',
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              maxLines: 3,
-              style: const TextStyle(fontSize: 12),
-              decoration: const InputDecoration(
-                hintText: 'eyJhbGciOiJSUzI1NiIs...(ID token)',
-                border: OutlineInputBorder(),
-              ),
+            Text(source.userEmail ?? '-',
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w700, color: p.ink)),
+            const SizedBox(height: 4),
+            Row(children: [
+              _Pill(hazard: source.isAdmin ? Hazard.safe : Hazard.warn),
+              const SizedBox(width: 8),
+              Text(source.isAdmin ? 'admin' : 'viewer',
+                  style: TextStyle(fontSize: 12, color: p.muted)),
+            ]),
+            const SizedBox(height: 16),
+            Text(
+              'Token berlaku sekitar 1 jam. Keluar lalu masuk lagi bila role '
+              'diubah oleh admin lain.',
+              style: TextStyle(fontSize: 11.5, color: p.muted, height: 1.45),
             ),
           ],
         ),
       ),
       actions: [
         TextButton(
-            onPressed: () => source.setToken(''),
-            child: const Text('Hapus token')),
+          onPressed: () {
+            source.setToken('');
+            Navigator.pop(ctx);
+          },
+          child: const Text('Keluar'),
+        ),
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal')),
-        FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Simpan')),
+          onPressed: () {
+            Navigator.pop(ctx);
+            _promptLogin(context, source);
+          },
+          child: const Text('Ganti akun'),
+        ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
       ],
     ),
   );
-  if (ok == true) source.setToken(ctrl.text);
 }
 
 String _two(int v) => v.toString().padLeft(2, '0');

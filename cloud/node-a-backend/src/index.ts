@@ -4,6 +4,7 @@ import cors from 'cors';
 import mqtt from 'mqtt';
 import { pool } from './db';
 import { login, requireAuth, requireRole } from './controllers/auth.controller';
+import { listUsers, setUserRole } from './controllers/admin.controller';
 import {
   getHistory,
   getSummary,
@@ -60,6 +61,10 @@ app.get('/api/v1/telemetry/latest', requireAuth, getLatest);
 app.get('/api/v1/telemetry/history', requireAuth, getHistory);
 app.get('/api/v1/telemetry/summary', requireAuth, getSummary);
 app.get('/api/v1/telemetry/export-csv', requireAuth, exportCsv);
+
+// ---- Admin: kelola role pengguna (admin only) -------------------------------
+app.get('/api/v1/admin/users', requireAuth, requireRole('admin'), listUsers);
+app.patch('/api/v1/admin/users/:uid/role', requireAuth, requireRole('admin'), setUserRole);
 
 // ---- Device commands (admin only) ------------------------------------------
 app.post('/api/v1/devices/fan', requireAuth, requireRole('admin'), (req, res) => {

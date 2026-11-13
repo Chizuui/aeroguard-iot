@@ -316,6 +316,98 @@ class DashboardSource extends ChangeNotifier {
   String? _token;
   bool get hasToken => _token != null;
 
+  /// Profil pemilik token (dari GET /api/v1/auth/me). Null bila belum login.
+  String? userEmail;
+  String? userRole;
+  bool get isAdmin => userRole == 'admin';
+
+  /// Ambil profil + role token yang tersimpan. Menentukan panel admin muncul.
+  Future<void> loadProfile() async {
+    if (_token == null) {
+      userEmail = null;
+      userRole = null;
+      notifyListeners();
+      return;
+    }
+    try {
+      final res = await http
+          .get(Uri.parse('$kBackendUrl/api/v1/auth/me'), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) {
+        final j = jsonDecode(res.body) as Map<String, dynamic>;
+        userEmail = '${j['email'] ?? ''}';
+        userRole = '${j['role'] ?? ''}';
+      } else {
+        userEmail = null;
+        userRole = null;
+      }
+    } catch (_) {
+      userEmail = null;
+      userRole = null;
+    }
+    notifyListeners();
+  }
+
+  /// Daftar akun Firebase + role efektif (butuh role admin).
+  List<Map<String, dynamic>> adminUsers = const [];
+  List<String> adminAllowlist = const [];
+  String? adminError;
+  bool loadingUsers = false;
+
+  Future<void> loadUsers() async {
+    loadingUsers = true;
+    adminError = null;
+    notifyListeners();
+    try {
+      final res = await http
+          .get(Uri.parse('$kBackendUrl/api/v1/admin/users'), headers: _headers)
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final j = jsonDecode(res.body) as Map<String, dynamic>;
+        adminUsers = ((j['users'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        adminAllowlist = ((j['admin_emails'] as List?) ?? const [])
+            .map((e) => '$e')
+            .toList();
+      } else if (res.statusCode == 403) {
+        adminError = 'Akun ini bukan admin.';
+      } else if (res.statusCode == 503) {
+        adminError = 'Service account Firebase belum terpasang di server.';
+      } else {
+        adminError = 'HTTP ${res.statusCode}';
+      }
+    } catch (_) {
+      adminError = 'Tidak dapat menghubungi server.';
+    }
+    loadingUsers = false;
+    notifyListeners();
+  }
+
+  Future<String?> setRole({
+    required String uid,
+    required String email,
+    required String role,
+  }) async {
+    try {
+      final res = await http
+          .patch(
+            Uri.parse('$kBackendUrl/api/v1/admin/users/$uid/role'),
+            headers: {..._headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'role': role}),
+          )
+          .timeout(const Duration(seconds: 15));
+      final j = jsonDecode(res.body) as Map<String, dynamic>;
+      if (res.statusCode == 200) {
+        await loadUsers();
+        return null;
+      }
+      return '${j['message'] ?? 'HTTP ${res.statusCode}'}';
+    } catch (_) {
+      return 'Gagal mengubah role.';
+    }
+  }
+
   Map<String, String> get _headers =>
       {if (_token != null) 'Authorization': 'Bearer $_token'};
 
@@ -327,6 +419,7 @@ class DashboardSource extends ChangeNotifier {
     } else {
       web.window.localStorage.setItem('aeroguard_token', t);
     }
+    loadProfile();
     refresh();
   }
 
@@ -347,6 +440,7 @@ class DashboardSource extends ChangeNotifier {
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
     loadSavedToken();
     _consumeUrlToken();
+    await loadProfile();
     await _connectMqtt();
     await refresh();
     _restTimer = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
@@ -736,6 +830,14 @@ class _TopBar extends StatelessWidget {
                   label: source.hasToken ? 'Token aktif' : 'Masukkan token',
                   onTap: () => _askToken(context, source),
                 ),
+                if (source.isAdmin) ...[
+                  const SizedBox(width: 8),
+                  _BarButton(
+                    icon: Icons.manage_accounts_outlined,
+                    label: 'Kelola user',
+                    onTap: () => _showUserManager(context, source),
+                  ),
+                ],
                 const SizedBox(width: 8),
                 _IconBarButton(
                   icon: Icons.refresh,
@@ -1788,6 +1890,132 @@ class _Pill extends StatelessWidget {
       ),
     );
   }
+}
+
+
+Future<void> _showUserManager(BuildContext context, DashboardSource source) async {
+  await source.loadUsers();
+  if (!context.mounted) return;
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) {
+        final p = ctx.pal;
+        return AlertDialog(
+          title: Row(children: [
+            const Icon(Icons.manage_accounts_outlined, size: 20),
+            const SizedBox(width: 10),
+            const Text('Kelola role pengguna', style: TextStyle(fontSize: 16)),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Muat ulang',
+              onPressed: () async {
+                await source.loadUsers();
+                setLocal(() {});
+              },
+              icon: const Icon(Icons.refresh, size: 18),
+            ),
+          ]),
+          content: SizedBox(
+            width: 760,
+            height: 460,
+            child: source.loadingUsers
+                ? const Center(child: CircularProgressIndicator())
+                : source.adminError != null
+                    ? Center(
+                        child: Text(source.adminError!,
+                            style: TextStyle(fontSize: 12, color: p.danger)))
+                    : ListView.separated(
+                        itemCount: source.adminUsers.length,
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: p.line),
+                        itemBuilder: (ctx, i) {
+                          final u = source.adminUsers[i];
+                          final email = '${u['email'] ?? '-'}';
+                          final role = '${u['role'] ?? 'viewer'}';
+                          final uid = '${u['uid'] ?? ''}';
+                          final allow = u['fromAllowlist'] == true;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(email,
+                                        style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: p.ink)),
+                                    if (allow)
+                                      Text('admin via ADMIN_EMAILS',
+                                          style: TextStyle(
+                                              fontSize: 10.5, color: p.muted)),
+                                  ],
+                                ),
+                              ),
+                              _Pill(
+                                  hazard: role == 'admin'
+                                      ? Hazard.safe
+                                      : Hazard.warn),
+                              const SizedBox(width: 10),
+                              SegmentedButton<String>(
+                                style: ButtonStyle(
+                                  visualDensity: VisualDensity.compact,
+                                  textStyle: WidgetStatePropertyAll(
+                                      TextStyle(fontSize: 11, color: p.ink)),
+                                ),
+                                segments: const [
+                                  ButtonSegment(value: 'viewer', label: Text('viewer')),
+                                  ButtonSegment(value: 'admin', label: Text('admin')),
+                                ],
+                                selected: {role},
+                                onSelectionChanged: (sel) async {
+                                  final err = await source.setRole(
+                                    uid: uid,
+                                    email: email,
+                                    role: sel.first,
+                                  );
+                                  setLocal(() {});
+                                  if (err != null && ctx.mounted) {
+                                    await showDialog<void>(
+                                      context: ctx,
+                                      builder: (c) => AlertDialog(
+                                        content: Text(err,
+                                            style: const TextStyle(fontSize: 13)),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(c),
+                                            child: const Text('Tutup'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                            ]),
+                          );
+                        },
+                      ),
+          ),
+          actions: [
+            if (source.adminAllowlist.isNotEmpty)
+              Expanded(
+                child: Text(
+                  'ADMIN_EMAILS: ${source.adminAllowlist.join(', ')}',
+                  style: TextStyle(fontSize: 10.5, color: p.muted),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 Future<void> _askToken(BuildContext context, DashboardSource source) async {

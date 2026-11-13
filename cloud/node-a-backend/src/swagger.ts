@@ -250,6 +250,59 @@ export const swaggerDocument = {
         }
       }
     },
+    "/api/v1/admin/users": {
+      get: {
+        tags: ["User Management (Admin Only)"],
+        summary: "Daftar akun Firebase beserta role efektif (admin/viewer)",
+        description: "Butuh service account Firebase untuk membaca custom claims. Mengembalikan juga daftar ADMIN_EMAILS dari environment.",
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: "Daftar pengguna dan role-nya" },
+          401: { description: "Memerlukan autentikasi" },
+          403: { description: "Bukan admin" },
+          503: { description: "Service account Firebase belum terpasang" }
+        }
+      }
+    },
+    "/api/v1/admin/users/{uid}/role": {
+      patch: {
+        tags: ["User Management (Admin Only)"],
+        summary: "Ubah role satu akun lewat custom claim Firebase",
+        description: "Mengatur nilai custom claim `role` menjadi admin atau viewer. Pengguna terkait harus logout lalu login ulang agar token baru berlaku.",
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          {
+            name: "uid",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+            description: "UID Firebase pengguna"
+          }
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["role"],
+                properties: {
+                  role: { type: "string", enum: ["admin", "viewer"], example: "admin" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: "Role berhasil diubah" },
+          400: { description: "Nilai role tidak valid" },
+          403: { description: "Bukan admin" },
+          404: { description: "Pengguna tidak ditemukan" },
+          409: { description: "Email terdaftar di ADMIN_EMAILS sehingga tetap admin" },
+          503: { description: "Service account Firebase belum terpasang" }
+        }
+      }
+    },
     "/api/v1/devices/fan": {
       post: {
         tags: ["Actuator Controls (Admin Only)"],

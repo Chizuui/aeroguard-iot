@@ -1,4 +1,5 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
+import fs from 'fs';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
 /**
@@ -6,13 +7,30 @@ import { getAuth } from 'firebase-admin/auth';
  *
  * firebase-admin mengambil sertifikat publik Google otomatis, jadi Node A
  * hanya butuh PROJECT_ID — tidak perlu service account untuk verifikasi.
- * (Service account hanya dibutuhkan untuk FCM push dan menulis custom claims.)
+ * Service account hanya dibutuhkan untuk menulis custom claims (kelola role)
+ * dan FCM push. Bila file-nya ada, dipakai sekaligus supaya satu app instance
+ * bisa melakukan keduanya.
  */
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'aeroguard-iot-pbl';
+const SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+
+function serviceAccountCredential() {
+  if (!SERVICE_ACCOUNT || !fs.existsSync(SERVICE_ACCOUNT)) return null;
+  try {
+    return cert(JSON.parse(fs.readFileSync(SERVICE_ACCOUNT, 'utf8')));
+  } catch (err) {
+    console.warn('[auth] service account tidak terbaca:', (err as Error).message);
+    return null;
+  }
+}
 
 if (getApps().length === 0) {
-  initializeApp({ projectId: PROJECT_ID });
+  const credential = serviceAccountCredential();
+  initializeApp(credential ? { credential, projectId: PROJECT_ID } : { projectId: PROJECT_ID });
 }
+
+/** True bila custom claims bisa ditulis (butuh service account). */
+export const canManageRoles = serviceAccountCredential() !== null;
 
 export type AuthUser = {
   uid: string;

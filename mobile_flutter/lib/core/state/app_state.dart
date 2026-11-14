@@ -137,6 +137,7 @@ class AppState extends ChangeNotifier {
   Future<void> boot() async {
     _settings = await _storage.load();
     api.configure(baseUrl: _settings.restUrl);
+    auth.configure(baseUrl: _settings.restUrl);
 
     // Pulihkan sesi JWT yang tersimpan (bila ada).
     try {
@@ -281,6 +282,7 @@ class AppState extends ChangeNotifier {
     _settings = next;
     await _storage.save(next);
     api.configure(baseUrl: next.restUrl);
+    auth.configure(baseUrl: next.restUrl);
 
     _demoTimer?.cancel();
     if (next.demoMode) {

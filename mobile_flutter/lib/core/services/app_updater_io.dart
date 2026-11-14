@@ -80,8 +80,16 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         },
       );
       if (!mounted) return;
+      final result = await OpenFilex.open(path);
+      if (!mounted) return;
+      if (result.type != ResultType.done) {
+        setState(() {
+          _downloading = false;
+          _error = 'Gagal membuka installer: ${result.message}';
+        });
+        return;
+      }
       Navigator.of(context).pop();
-      await OpenFilex.open(path);
     } catch (e) {
       if (!mounted) return;
       setState(() {

@@ -10,7 +10,7 @@ services:
     environment:
       - PORT=3000
       - DB_HOST=node-b-database
-      - DB_PORT=5432
+      - DB_PORT=3306
       - DB_USER=${DB_USER:-aeroguard_user}
       - DB_PASS=${DB_PASS:-SecretAeroPass123}
       - DB_NAME=${DB_NAME:-aeroguard_db}
@@ -38,18 +38,36 @@ services:
 
   # Node 2: Database Storage Cluster
   node-b-database:
-    image: postgres:15-alpine
+    image: mysql:8.0
     container_name: aeroguard_node_b_db
     restart: always
     environment:
-      - POSTGRES_USER=${DB_USER:-aeroguard_user}
-      - POSTGRES_PASSWORD=${DB_PASS:-SecretAeroPass123}
-      - POSTGRES_DB=${DB_NAME:-aeroguard_db}
+      - MYSQL_ROOT_PASSWORD=${DB_PASS:-SecretAeroPass123}
+      - MYSQL_USER=${DB_USER:-aeroguard_user}
+      - MYSQL_PASSWORD=${DB_PASS:-SecretAeroPass123}
+      - MYSQL_DATABASE=${DB_NAME:-aeroguard_db}
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./node-b-database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - mysqldata:/var/lib/mysql
+      - ./node-b-database/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./node-b-database/001_users.sql:/docker-entrypoint-initdb.d/02_users.sql:ro
     ports:
-      - "5432:5432"
+      - "3306:3306"
+    networks:
+      - aeroguard_net
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: aeroguard_phpmyadmin
+    restart: always
+    environment:
+      - PMA_HOST=node-b-database
+      - PMA_PORT=3306
+      - PMA_USER=${DB_USER:-aeroguard_user}
+      - PMA_PASSWORD=${DB_PASS:-SecretAeroPass123}
+    ports:
+      - "8081:80"
+    depends_on:
+      - node-b-database
     networks:
       - aeroguard_net
 
@@ -128,7 +146,7 @@ networks:
     driver: bridge
 
 volumes:
-  pgdata:
+  mysqldata:
   mosquitto_data:
   backup_volume:
   emqx_data:

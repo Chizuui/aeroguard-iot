@@ -17,14 +17,14 @@ type UserRow = {
 /** GET /api/v1/admin/users — daftar akun dari tabel `users`. */
 export async function listUsers(_req: Request, res: Response) {
   try {
-    const result = await pool.query<UserRow>(
+    const [rows] = await pool.query<any[]>(
       `SELECT id, email, display_name, role, disabled, created_at, last_login_at
          FROM users
         ORDER BY created_at ASC`,
     );
     res.json({
-      count: result.rowCount ?? 0,
-      users: result.rows.map((r) => ({
+      count: rows.length,
+      users: rows.map((r: UserRow) => ({
         id: r.id,
         uid: String(r.id), // nama lama dipertahankan agar UI web tidak berubah
         email: r.email,
@@ -59,15 +59,18 @@ export async function setUserRole(req: Request, res: Response) {
   }
 
   try {
-    const updated = await pool.query<UserRow>(
-      `UPDATE users SET role = $1 WHERE id = $2
-       RETURNING id, email, display_name, role, disabled, created_at, last_login_at`,
+    const [updated] = await pool.query<any>(
+      'UPDATE users SET role = ? WHERE id = ?',
       [role, targetId],
     );
-    if (!updated.rowCount) {
+    if (!updated.affectedRows) {
       return res.status(404).json({ message: 'Pengguna tidak ditemukan.' });
     }
-    const row = updated.rows[0];
+    const [rows] = await pool.query<any[]>(
+      'SELECT id, email, display_name, role FROM users WHERE id = ? LIMIT 1',
+      [targetId],
+    );
+    const row = rows[0];
     console.log(`[admin] ${row.email} -> role="${role}" oleh ${req.user?.email}`);
     res.json({
       uid: String(row.id),
@@ -93,14 +96,15 @@ export async function resetUserPassword(req: Request, res: Response) {
 
   try {
     const hash = await bcrypt.hash(password, 10);
-    const updated = await pool.query(
-      'UPDATE users SET password_hash = $1 WHERE id = $2 RETURNING email',
-      [hash, targetId],
+    const [rows] = await pool.query<any[]>(
+      'SELECT email FROM users WHERE id = ? LIMIT 1',
+      [targetId],
     );
-    if (!updated.rowCount) {
+    if (rows.length === 0) {
       return res.status(404).json({ message: 'Pengguna tidak ditemukan.' });
     }
-    console.log(`[admin] sandi ${updated.rows[0].email} direset oleh ${req.user?.email}`);
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [hash, targetId]);
+    console.log(`[admin] sandi ${rows[0].email} direset oleh ${req.user?.email}`);
     res.json({ ok: true });
   } catch (err) {
     console.error('[admin] resetUserPassword gagal:', err);
@@ -118,15 +122,15 @@ export async function changeOwnPassword(req: Request, res: Response) {
   if (error) return res.status(400).json({ message: error });
 
   try {
-    const found = await pool.query<{ password_hash: string }>(
-      'SELECT password_hash FROM users WHERE id = $1',
+    const [rows] = await pool.query<any[]>(
+      'SELECT password_hash FROM users WHERE id = ? LIMIT 1',
       [req.user.id],
     );
-    const hash = found.rows[0]?.password_hash;
+    const hash = rows[0]?.password_hash;
     if (!hash || !(await bcrypt.compare(current, hash))) {
       return res.status(401).json({ message: 'Kata sandi saat ini salah.' });
     }
-    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [
       await bcrypt.hash(next, 10),
       req.user.id,
     ]);

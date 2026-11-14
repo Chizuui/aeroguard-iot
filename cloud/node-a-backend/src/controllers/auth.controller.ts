@@ -67,21 +67,28 @@ export async function register(req: Request, res: Response) {
   if (passwordError) return res.status(400).json({ message: passwordError });
 
   try {
-    const existing = await pool.query('SELECT 1 FROM users WHERE LOWER(email) = $1', [email]);
-    if (existing.rowCount) {
+    const [existing] = await pool.query<any[]>(
+      'SELECT 1 FROM users WHERE LOWER(email) = ? LIMIT 1',
+      [email],
+    );
+    if (existing.length > 0) {
       return res.status(409).json({ message: 'Email ini sudah terdaftar. Silakan masuk.' });
     }
 
     const role = isAdminEmail(email) ? 'admin' : 'viewer';
     const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    const inserted = await pool.query<UserRow>(
+    const [resInsert] = await pool.query<any>(
       `INSERT INTO users (email, password_hash, display_name, role)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, email, password_hash, display_name, role, disabled`,
+       VALUES (?, ?, ?, ?)`,
       [email, hash, name || email.split('@')[0], role],
     );
 
-    const user = profileOf(inserted.rows[0]);
+    const user = {
+      id: resInsert.insertId as number,
+      email,
+      name: name || email.split('@')[0],
+      role: role as 'admin' | 'viewer',
+    };
     console.log(`[auth] akun baru: ${email} (${role})`);
     return res.status(201).json({ token: signToken({ id: user.id, email, role }), user });
   } catch (err) {
@@ -100,11 +107,11 @@ export async function login(req: Request, res: Response) {
   }
 
   try {
-    const found = await pool.query<UserRow>(
-      'SELECT * FROM users WHERE LOWER(email) = $1',
+    const [rows] = await pool.query<any[]>(
+      'SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1',
       [email],
     );
-    const row = found.rows[0];
+    const row: UserRow | undefined = rows[0];
 
     // Tetap jalankan bcrypt walau user tidak ada, supaya waktu respons serupa
     // dan penyerang tidak bisa menebak email terdaftar dari latensi.
@@ -118,7 +125,7 @@ export async function login(req: Request, res: Response) {
       return res.status(403).json({ message: 'Akun ini dinonaktifkan administrator.' });
     }
 
-    await pool.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = $1', [row.id]);
+    await pool.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?', [row.id]);
 
     const user = profileOf(row);
     return res.json({ token: signToken({ id: user.id, email: user.email, role: user.role }), user });
@@ -152,9 +159,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   // Baca ulang dari DB agar perubahan role / penonaktifan langsung berlaku,
   // tanpa menunggu token kedaluwarsa.
   pool
-    .query<UserRow>('SELECT * FROM users WHERE id = $1', [payload.sub])
-    .then((result) => {
-      const row = result.rows[0];
+    .query<any[]>('SELECT * FROM users WHERE id = ? LIMIT 1', [payload.sub])
+    .then(([rows]) => {
+      const row: UserRow | undefined = rows[0];
       if (!row || row.disabled) {
         return res.status(401).json({ message: 'Akun tidak aktif. Silakan masuk kembali.' });
       }

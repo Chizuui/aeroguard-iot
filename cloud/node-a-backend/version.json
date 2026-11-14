@@ -1,14 +1,14 @@
 {
-  "latest_version": "v2.5.0",
-  "version_code": 25,
+  "latest_version": "v2.5.1",
+  "version_code": 26,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-11-08",
+  "release_date": "2026-11-14",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
-  "file_size_mb": 60.6,
+  "file_size_mb": 58.5,
   "changelog": [
-    "Label ambang bahaya di grafik riwayat diperjelas (Ambang Bahaya Asap 300 PPM)",
-    "Fitur ekspor berkas telemetri ke format CSV",
-    "Peningkatan akurasi skala nilai sensor dan stabilitas koneksi MQTT"
+    "Perbaikan tema gelap (Dark Mode) pada dialog Profil Pengguna",
+    "Penghapusan tombol Keluar dari sesi di tab Perangkat",
+    "Dukungan pembaruan aplikasi otomatis (OTA)"
   ]
 }

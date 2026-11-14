@@ -382,16 +382,6 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
             'Konfigurasi disimpan di perangkat. Kata sandi tidak pernah disimpan — sesi REST memakai token di memori.',
             style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 10),
-          TextButton.icon(
-            onPressed: () async {
-              await AppScope.read(context).logout();
-              if (!context.mounted) return;
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            },
-            icon: const Icon(Icons.logout, size: 18),
-            label: const Text('Keluar dari sesi'),
-          ),
         ],
       ),
     );

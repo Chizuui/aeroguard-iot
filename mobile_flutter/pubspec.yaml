@@ -42,6 +42,9 @@ dependencies:
   shared_preferences: ^2.5.6 # sesi & pengaturan (localStorage di web)
   share_plus: ^13.3.1       # bagikan/unduh CSV
   model_viewer_plus: ^1.10.0 # denah 3D
+  local_auth: ^3.0.2         # login fingerprint (Android)
+  package_info_plus: ^10.2.2  # baca versi aplikasi terpasang
+  open_filex: ^4.7.0         # buka installer APK hasil unduhan
 
 dev_dependencies:
   flutter_test:

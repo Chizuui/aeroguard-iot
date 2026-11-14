@@ -12,6 +12,7 @@ class LocalStorage {
   static const _kRestUrl = 'rest_api_url';
   static const _kDemoMode = 'demo_mode';
   static const _kBiometricEnabled = 'biometric_enabled';
+  static const _kDarkMode = 'dark_mode';
   static const _kToken = 'auth_token';
   static const _kEmail = 'auth_email';
   static const _kName = 'auth_name';
@@ -71,6 +72,16 @@ class LocalStorage {
     await prefs.remove(_kRole);
   }
 
+
+  Future<bool> isDarkMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kDarkMode) ?? false;
+  }
+
+  Future<void> setDarkMode(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kDarkMode, enabled);
+  }
   Future<bool> isBiometricEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_kBiometricEnabled) ?? false;

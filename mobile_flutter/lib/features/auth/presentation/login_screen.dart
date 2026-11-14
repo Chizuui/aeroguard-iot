@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:local_auth/local_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/auth/auth_service.dart';
@@ -26,13 +28,75 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String? _error;
   bool? _serverReachable;
+  bool _biometricEnabled = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkServer();
+      _checkAutoBiometric();
     });
+  }
+
+  Future<void> _checkAutoBiometric() async {
+    if (kIsWeb) return;
+    final state = AppScope.read(context);
+    final enabled = await state.storage.isBiometricEnabled();
+    if (!mounted) return;
+    setState(() => _biometricEnabled = enabled);
+    if (enabled) {
+      await _biometricSignIn();
+    }
+  }
+
+  Future<void> _biometricSignIn() async {
+    if (kIsWeb) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final auth = LocalAuthentication();
+    try {
+      final supported = await auth.isDeviceSupported() && await auth.canCheckBiometrics;
+      if (!supported) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = 'Perangkat ini belum memiliki biometrik terdaftar.';
+        });
+        return;
+      }
+      final ok = await auth.authenticate(
+        localizedReason: 'Pindai sidik jari untuk masuk ke AeroGuard',
+        biometricOnly: true,
+      );
+      if (!mounted) return;
+      if (!ok) {
+        setState(() {
+          _busy = false;
+          _error = 'Biometrik tidak cocok. Coba lagi atau gunakan kata sandi.';
+        });
+        return;
+      }
+      final state = AppScope.read(context);
+      final restored = await state.restoreSession(bypassBiometric: true);
+      if (!mounted) return;
+      if (restored) {
+        _goToDashboard(greeting: state.userName);
+      } else {
+        setState(() {
+          _busy = false;
+          _error = 'Tidak ada sesi tersimpan. Masuk dengan email terlebih dahulu.';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'Biometrik gagal: $e';
+      });
+    }
   }
 
   @override
@@ -149,6 +213,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     _buildForm(theme, safety),
                     const SizedBox(height: 20),
                     const SizedBox(height: 28),
+                    if (!kIsWeb && _biometricEnabled) ...[
+                      Center(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _biometricSignIn,
+                          icon: const Icon(Icons.fingerprint),
+                          label: const Text('Masuk dengan Sidik Jari'),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     Center(
                       child: Text(
                         'Akun AeroGuard • Broker MQTT • REST API',

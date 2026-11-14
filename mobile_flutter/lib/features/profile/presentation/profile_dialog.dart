@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:local_auth/local_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/state/app_scope.dart';
@@ -63,12 +65,47 @@ class _ProfileDialogState extends State<ProfileDialog> {
       return;
     }
 
-    // Biometrik butuh plugin native yang tidak tersedia di web, jadi fitur ini
-    // dinonaktifkan sampai plugin dikembalikan khusus untuk Android.
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Login sidik jari belum tersedia pada versi ini.')),
-    );
+    if (kIsWeb) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Login sidik jari hanya tersedia di Android.')),
+      );
+      return;
+    }
+
+    final auth = LocalAuthentication();
+    try {
+      final canCheck = await auth.canCheckBiometrics || await auth.isDeviceSupported();
+      if (!canCheck) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Perangkat tidak mendukung autentikasi sidik jari.')),
+        );
+        return;
+      }
+      final ok = await auth.authenticate(
+        localizedReason: 'Pindai sidik jari untuk mengaktifkan login biometrik',
+        biometricOnly: true,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _biometricEnabled = true);
+        await state.storage.setBiometricEnabled(true);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Login sidik jari berhasil diaktifkan!')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Verifikasi sidik jari dibatalkan.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengaktifkan biometrik: $e')),
+      );
+    }
   }
 
   Future<void> _saveProfile() async {
@@ -293,6 +330,28 @@ class _ProfileDialogState extends State<ProfileDialog> {
               ),
             ),
             const SizedBox(height: 16),
+            Card(
+              elevation: 0,
+              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                title: Text(
+                  'Mode Gelap',
+                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Ubah tampilan aplikasi ke tema gelap.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                value: state.darkMode,
+                onChanged: (v) => state.setDarkMode(v),
+                secondary: const Icon(Icons.dark_mode_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               elevation: 0,
               color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show ThemeMode;
 import 'dart:async';
 import 'dart:math';
 
@@ -44,6 +45,15 @@ class AppState extends ChangeNotifier {
   String? _storedName;
   String? _storedRole;
   String? _userPhotoUrl;
+  bool _darkMode = false;
+  bool get darkMode => _darkMode;
+  ThemeMode get themeMode => _darkMode ? ThemeMode.dark : ThemeMode.light;
+
+  Future<void> setDarkMode(bool enabled) async {
+    _darkMode = enabled;
+    await _storage.setDarkMode(enabled);
+    notifyListeners();
+  }
 
   String get userName => _userName;
   String get userEmail => _userEmail;
@@ -136,6 +146,7 @@ class AppState extends ChangeNotifier {
   // ---- Boot ----------------------------------------------------------------
   Future<void> boot() async {
     _settings = await _storage.load();
+    _darkMode = await _storage.isDarkMode();
     api.configure(baseUrl: _settings.restUrl);
     auth.configure(baseUrl: _settings.restUrl);
 

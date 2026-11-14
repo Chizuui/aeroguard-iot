@@ -34,17 +34,18 @@ class AeroGuardApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       state: state,
-      child: MaterialApp(
-        theme: AeroGuardTheme.light,
-        themeMode: ThemeMode.light,
-        home: AnimatedBuilder(
-          animation: state,
-          builder: (context, _) {
-            return state.isAuthenticated
+      child: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) {
+          return MaterialApp(
+            theme: AeroGuardTheme.light,
+            darkTheme: AeroGuardTheme.dark,
+            themeMode: state.themeMode,
+            home: state.isAuthenticated
                 ? MainNavigationScaffold(greeting: state.userName)
-                : const LoginScreen();
-          },
-        ),
+                : const LoginScreen(),
+          );
+        },
       ),
     );
   }

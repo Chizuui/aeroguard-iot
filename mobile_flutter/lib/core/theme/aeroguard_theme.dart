@@ -32,6 +32,16 @@ class SafetyColors extends ThemeExtension<SafetyColors> {
     outline: Color(0xFFDADCE0),
   );
 
+  static const dark = SafetyColors(
+    safe: Color(0xFF3FB950),
+    safeContainer: Color(0xFF12261A),
+    warning: Color(0xFFD29922),
+    warningContainer: Color(0xFF2A2113),
+    danger: Color(0xFFF85149),
+    dangerContainer: Color(0xFF2D1315),
+    outline: Color(0xFF30363D),
+  );
+
   @override
   SafetyColors copyWith({
     Color? safe,
@@ -188,6 +198,56 @@ class AeroGuardTheme {
       bodyMedium: base.bodyMedium?.copyWith(height: 1.45),
       labelLarge: base.labelLarge?.copyWith(letterSpacing: 0.1),
       labelSmall: base.labelSmall?.copyWith(letterSpacing: 0.2),
+    );
+  }
+  static ThemeData get dark {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: _seed,
+      brightness: Brightness.dark,
+    ).copyWith(
+      surface: const Color(0xFF0D1117),
+      surfaceContainerLowest: const Color(0xFF161B22),
+      outlineVariant: const Color(0xFF30363D),
+    );
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: scheme.surface,
+    );
+    return base.copyWith(
+      textTheme: _textTheme(base.textTheme),
+      extensions: const [SafetyColors.dark],
+      appBarTheme: AppBarTheme(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: base.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: scheme.surfaceContainerLowest,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: cardRadius),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 76,
+        indicatorColor: scheme.primaryContainer.withValues(alpha: 0.45),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1, space: 1),
     );
   }
 }

@@ -19,7 +19,7 @@ class AppConfig {
 
   static const String defaultRestUrl = String.fromEnvironment(
     'REST_URL',
-    defaultValue: 'http://your-server-host:3000',
+    defaultValue: 'https://api.chizuui.com',
   );
 
   static const String topicSmoke = 'aeroguard/room/smoke';

@@ -10,7 +10,7 @@ class AppConfig {
   /// Bisa diubah kapan saja di tab "Perangkat" (tersimpan di shared_preferences).
   static const String defaultMqttHost = String.fromEnvironment(
     'MQTT_HOST',
-    defaultValue: 'your-server-host',
+    defaultValue: 'mqtt.chizuui.com',
   );
   static const int defaultMqttPort = 1883; // TCP langsung ke broker VM
   static const int defaultTcpPort = 1883;

@@ -28,10 +28,21 @@
 #include "DHT.h"
 
 // ===========================================================================
-// 1. KONFIGURASI — WAJIB DIISI
+// 1. DAFTAR JARINGAN WiFi
 // ===========================================================================
-const char* WIFI_SSID     = "chizui";
-const char* WIFI_PASSWORD = "GANTI_PASSWORD_WIFI";
+// Isi beberapa jaringan sekaligus. Saat menyambung, ESP32 memindai 2.4 GHz
+// lalu memilih jaringan yang TERLIHAT dengan sinyal paling kuat.
+// Tambahkan hotspot HP, hotspot laptop, dan WiFi kampus di sini.
+struct WifiCred {
+  const char* ssid;
+  const char* pass;
+};
+
+WifiCred WIFI_LIST[] = {
+  {"chizui",         "GANTI_PASSWORD_WIFI"},
+  {"ShiZu Thinkpad", "GANTI_PASSWORD_WIFI"},
+};
+const int WIFI_COUNT = sizeof(WIFI_LIST) / sizeof(WIFI_LIST[0]);
 
 // IP publik VPS. Cloudflare Tunnel hanya melayani HTTP/WebSocket, jadi port
 // TCP 1883 harus ditembak langsung ke IP (bukan mqtt.chizuui.com).
@@ -67,8 +78,8 @@ const int OFFSET_BAHAYA_MQ135  = 750;
 const unsigned long WARMUP_MS     = 15000;
 const unsigned long PUBLISH_MS    = 2000;
 const unsigned long CLIMATE_MS    = 3000;
-const unsigned long WIFI_TIMEOUT  = 20000;   // berhenti mencoba setelah 20 s
-const unsigned long WIFI_RETRY_MS = 10000;   // jeda antar percobaan baru
+const unsigned long WIFI_TIMEOUT  = 20000;   // menyerah setelah 20 s
+const unsigned long WIFI_RETRY_MS = 15000;   // jeda sebelum memindai lagi
 const int FILTER_SAMPLES = 5;
 
 // ===========================================================================
@@ -103,11 +114,10 @@ MovingAverage coFilter;
 unsigned long lastSmoke   = 0;
 unsigned long lastClimate = 0;
 
-// WiFi state machine (non-blocking)
 bool wifiAttempting = false;
-bool wifiScanned    = false;
 unsigned long wifiAttemptStart = 0;
 unsigned long lastWifiTry = 0;
+int activeNetwork = -1;          // indeks WIFI_LIST yang sedang dipakai
 
 // ===========================================================================
 // 5. LED
@@ -125,7 +135,7 @@ void ledTest() {
 }
 
 // ===========================================================================
-// 6. WiFi — non-blocking
+// 6. WiFi — pilih jaringan terkuat yang terlihat, lalu sambung
 // ===========================================================================
 const char* wifiStatusName(wl_status_t s) {
   switch (s) {
@@ -140,31 +150,60 @@ const char* wifiStatusName(wl_status_t s) {
   }
 }
 
-/** Cetak semua SSID 2.4 GHz yang terlihat. Membantu memastikan nama WiFi. */
-void scanAndReport() {
-  Serial.println("Memindai jaringan 2.4 GHz di sekitar...");
-  Serial.printf("  SSID yang dicari: \"%s\"\n", WIFI_SSID);
-
+/**
+ * Pindai 2.4 GHz dan kembalikan indeks WIFI_LIST terbaik, atau -1 bila tidak
+ * ada satu pun yang terlihat. Sekaligus mencetak daftar jaringan terdeteksi
+ * supaya masalah SSID langsung kelihatan.
+ */
+int pickBestNetwork() {
+  Serial.println("Memindai jaringan 2.4 GHz...");
   int n = WiFi.scanNetworks();
+
   if (n <= 0) {
-    Serial.println("  Tidak ada jaringan terdeteksi sama sekali.");
-  } else {
-    bool found = false;
-    for (int i = 0; i < n; i++) {
-      String ssid = WiFi.SSID(i);
-      bool match = (ssid == WIFI_SSID);
-      if (match) found = true;
-      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d %s%s\n",
-                    i + 1, ssid.c_str(), WiFi.channel(i), WiFi.RSSI(i),
-                    WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "terkunci",
-                    match ? "  <-- COCOK" : "");
+    Serial.println("  Tidak ada jaringan terdeteksi.");
+    WiFi.scanDelete();
+    return -1;
+  }
+
+  Serial.println("  Jaringan yang terlihat:");
+  int bestCred = -1;
+  int bestRssi = -1000;
+
+  for (int i = 0; i < n; i++) {
+    String ssid = WiFi.SSID(i);
+    int rssi = WiFi.RSSI(i);
+
+    int credIndex = -1;
+    for (int k = 0; k < WIFI_COUNT; k++) {
+      if (ssid == WIFI_LIST[k].ssid) {
+        credIndex = k;
+        break;
+      }
     }
-    if (!found) {
-      Serial.println("  !! SSID tidak terlihat. Cek ejaan (huruf besar/kecil),");
-      Serial.println("     pastikan hotspot 2.4 GHz, dan bukan jaringan tersembunyi.");
+
+    bool known = credIndex >= 0;
+    if (known) {
+      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d  <-- DIKENAL\n",
+                    i + 1, ssid.c_str(), WiFi.channel(i), rssi);
+      if (rssi > bestRssi) {
+        bestRssi = rssi;
+        bestCred = credIndex;
+      }
+    } else if (rssi > -75) {
+      // Hanya tampilkan yang sinyalnya cukup kuat, agar log tidak penuh.
+      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d\n",
+                    i + 1, ssid.c_str(), WiFi.channel(i), rssi);
     }
   }
+
   WiFi.scanDelete();
+
+  if (bestCred < 0) {
+    Serial.println("  !! Tidak ada jaringan dari WIFI_LIST yang terlihat.");
+    Serial.println("     Cek: hotspot 2.4 GHz aktif? nama SSID benar?");
+    Serial.println("     Jaringan 5 GHz TIDAK akan muncul di daftar ini.");
+  }
+  return bestCred;
 }
 
 /** Panggil sering di loop. Tidak pernah memblokir lama. */
@@ -172,14 +211,15 @@ void serviceWifi() {
   if (WiFi.status() == WL_CONNECTED) {
     if (wifiAttempting) {
       wifiAttempting = false;
-      Serial.printf("WiFi TERHUBUNG. IP: %s  RSSI: %d dBm\n",
-                    WiFi.localIP().toString().c_str(), WiFi.RSSI());
+      Serial.printf("WiFi TERHUBUNG ke \"%s\". IP: %s  RSSI: %d dBm\n",
+                    WIFI_LIST[activeNetwork].ssid,
+                    WiFi.localIP().toString().c_str(),
+                    WiFi.RSSI());
     }
     return;
   }
 
   if (wifiAttempting) {
-    // Beri waktu; jangan panggil begin() lagi selama masih mencoba.
     if (millis() - wifiAttemptStart < WIFI_TIMEOUT) return;
 
     wifiAttempting = false;
@@ -187,28 +227,25 @@ void serviceWifi() {
                   WIFI_TIMEOUT / 1000, wifiStatusName(WiFi.status()));
     WiFi.disconnect(true, false);
     delay(50);
-
-    if (!wifiScanned) {
-      wifiScanned = true;
-      scanAndReport();
-    }
     return;
   }
 
-  // Jeda antar percobaan
   if (lastWifiTry != 0 && millis() - lastWifiTry < WIFI_RETRY_MS) return;
-
   lastWifiTry = millis();
+
+  int cred = pickBestNetwork();
+  if (cred < 0) return;   // coba lagi setelah WIFI_RETRY_MS
+
+  activeNetwork = cred;
   wifiAttempting = true;
   wifiAttemptStart = millis();
-  wifiScanned = false;
 
-  Serial.printf("Menghubungkan WiFi \"%s\"...\n", WIFI_SSID);
+  Serial.printf("Menghubungkan WiFi \"%s\"...\n", WIFI_LIST[cred].ssid);
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);        // penting: hindari MQTT timeout saat idle
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.begin(WIFI_LIST[cred].ssid, WIFI_LIST[cred].pass);
 }
 
 // ===========================================================================
@@ -216,7 +253,7 @@ void serviceWifi() {
 // ===========================================================================
 void connectMqtt() {
   if (mqtt.connected()) return;
-  if (WiFi.status() != WL_CONNECTED) return;   // tidak ada jaringan, jangan spam
+  if (WiFi.status() != WL_CONNECTED) return;   // tidak ada jaringan
 
   static unsigned long lastTry = 0;
   if (lastTry != 0 && millis() - lastTry < 5000) return;

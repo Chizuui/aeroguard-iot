@@ -440,6 +440,14 @@ void loop() {
                   (co > batasBahayaMQ135) ? "BAHAYA" :
                   (co > batasWaspadaMQ135) ? "WASPADA" : "Aman");
 
+    // Status yang benar-benar menggerakkan LED dan dikirim ke MQTT. Berbeda
+    // dari baris di atas karena memakai histeresis: keluar dari WASPADA baru
+    // terjadi setelah nilai turun di bawah (ambang - HYSTERESIS).
+    Serial.printf("Status sistem: %s | keluar WASPADA bila MQ-2 <= %d DAN MQ-135 <= %d\n",
+                  statusLabel(),
+                  batasWaspadaMQ2 - HYSTERESIS,
+                  batasWaspadaMQ135 - HYSTERESIS);
+
     if (mqtt.connected()) {
       publishSmoke(smoke, co);
 

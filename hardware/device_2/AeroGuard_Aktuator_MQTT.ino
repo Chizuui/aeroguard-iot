@@ -340,9 +340,12 @@ void applyHazard(const char* status) {
     if (!manualFanOverride && fanState) setFan(false);
     setSirenMode(SIREN_PULSE);
     if (entering) publishClimate();
-  } else if (strcmp(status, "AMAN") == 0 && !manualFanOverride && !failsafeLatched) {
-    if (fanState) setFan(false);
-    setSirenMode(SIREN_OFF);
+  } else if (strcmp(status, "AMAN") == 0) {
+    // Kipas menghormati override manual, tetapi sirine SELALU berhenti saat
+    // kondisi aman — jangan biarkan alarm berbunyi terus hanya karena admin
+    // pernah menyalakan kipas secara manual.
+    if (!manualFanOverride && !failsafeLatched && fanState) setFan(false);
+    if (!failsafeLatched) setSirenMode(SIREN_OFF);
     if (entering) publishClimate();
   }
 }

@@ -94,7 +94,17 @@ DHT dht(PIN_DHT, DHTTYPE);
 #endif
 
 bool fanState = false;
-bool sirenState = false;
+
+// Pola sirine: mati, nyala terus, atau putus-putus untuk peringatan WASPADA.
+enum SirenMode { SIREN_OFF, SIREN_CONT, SIREN_PULSE };
+SirenMode sirenMode = SIREN_OFF;
+bool sirenState = false;   // true bila sirine sedang aktif (dikirim ke aplikasi)
+bool buzzerOn = false;
+unsigned long lastPulse = 0;
+
+// Cadence bunyi putus-putus saat WASPADA.
+const unsigned long PULSE_ON_MS  = 300;
+const unsigned long PULSE_OFF_MS = 1200;
 bool manualFanOverride = false;   // true setelah perintah ON/OFF manual
 bool failsafeLatched = false;
 char lastHazard[8] = "AMAN";
@@ -123,10 +133,36 @@ void setFan(bool on) {
                 (FAN_OUTPUT_INVERTED ? !on : on) ? "aktif" : "mati");
 }
 
-void setSiren(bool on) {
-  sirenState = on;
-  digitalWrite(PIN_BUZZER, on ? HIGH : LOW);
-  Serial.printf("  Sirine -> %s\n", on ? "ON" : "OFF");
+void setSirenMode(SirenMode mode) {
+  if (sirenMode == mode) return;
+  sirenMode = mode;
+  sirenState = (mode != SIREN_OFF);
+
+  if (mode == SIREN_OFF) {
+    buzzerOn = false;
+    digitalWrite(PIN_BUZZER, LOW);
+    Serial.println("  Sirine -> OFF");
+  } else if (mode == SIREN_CONT) {
+    buzzerOn = true;
+    digitalWrite(PIN_BUZZER, HIGH);
+    Serial.println("  Sirine -> ON (terus)");
+  } else {
+    buzzerOn = true;
+    lastPulse = millis();
+    digitalWrite(PIN_BUZZER, HIGH);
+    Serial.println("  Sirine -> ON (putus-putus)");
+  }
+}
+
+/** Dipanggil terus di loop; hanya bekerja saat mode putus-putus. */
+void serviceSirenPulse() {
+  if (sirenMode != SIREN_PULSE) return;
+  unsigned long interval = buzzerOn ? PULSE_ON_MS : PULSE_OFF_MS;
+  if (millis() - lastPulse >= interval) {
+    lastPulse = millis();
+    buzzerOn = !buzzerOn;
+    digitalWrite(PIN_BUZZER, buzzerOn ? HIGH : LOW);
+  }
 }
 
 /** Uji saat boot: kipas menyala sebentar (mengikuti status logis), lalu bip. */
@@ -296,17 +332,17 @@ void applyHazard(const char* status) {
     // Bahaya mengalahkan override manual: kipas & sirine wajib nyala.
     manualFanOverride = false;
     if (!fanState) setFan(true);
-    if (!sirenState) setSiren(true);
+    setSirenMode(SIREN_CONT);
     if (entering) publishClimate();
   } else if (strcmp(status, "WASPADA") == 0) {
     // Waspada = peringatan dini: hanya buzzer yang berbunyi, kipas tetap mati
     // (kecuali sedang di-override manual oleh admin).
     if (!manualFanOverride && fanState) setFan(false);
-    if (!sirenState) setSiren(true);
+    setSirenMode(SIREN_PULSE);
     if (entering) publishClimate();
   } else if (strcmp(status, "AMAN") == 0 && !manualFanOverride && !failsafeLatched) {
     if (fanState) setFan(false);
-    if (sirenState) setSiren(false);
+    setSirenMode(SIREN_OFF);
     if (entering) publishClimate();
   }
 }
@@ -334,15 +370,15 @@ void handleSiren(const JsonDocument& doc) {
   const char* action = doc["action"] | "";
   if (strcmp(action, "ON") == 0) {
     sirenUntil = 0;
-    setSiren(true);
+    setSirenMode(SIREN_CONT);
   } else if (strcmp(action, "OFF") == 0) {
     sirenUntil = 0;
-    setSiren(false);
+    setSirenMode(SIREN_OFF);
   } else if (strcmp(action, "TEST") == 0) {
     unsigned long duration = doc["duration_sec"] | 3UL;
     duration = constrain(duration, 1UL, 30UL);
     sirenUntil = millis() + duration * 1000UL;
-    setSiren(true);
+    setSirenMode(SIREN_CONT);
     Serial.printf("  Uji sirine %lu detik\n", duration);
   } else {
     Serial.printf("  Perintah siren tidak dikenal: \"%s\"\n", action);
@@ -449,12 +485,17 @@ void loop() {
     lastMqttAlive = millis();
   }
 
-  // --- Sirine uji waktu habis ---
+  // --- Sirine uji waktu habis: kembali sesuai status terakhir ---
   if (sirenUntil != 0 && millis() > sirenUntil) {
     sirenUntil = 0;
-    setSiren(false);
+    if (strcmp(lastHazard, "BAHAYA") == 0) setSirenMode(SIREN_CONT);
+    else if (strcmp(lastHazard, "WASPADA") == 0) setSirenMode(SIREN_PULSE);
+    else setSirenMode(SIREN_OFF);
     publishClimate();
   }
+
+  // --- Pola bunyi putus-putus saat WASPADA ---
+  serviceSirenPulse();
 
   // --- Fail-safe lokal: broker hilang tapi status terakhir BAHAYA ---
   bool linkLost = !mqtt.connected() &&
@@ -462,7 +503,7 @@ void loop() {
   if (linkLost && strcmp(lastHazard, "BAHAYA") == 0 && !failsafeLatched) {
     failsafeLatched = true;
     setFan(true);
-    setSiren(true);
+    setSirenMode(SIREN_CONT);
     Serial.println("FAIL-SAFE: MQTT hilang saat BAHAYA, kipas & sirine dinyalakan.");
   } else if (mqtt.connected() && failsafeLatched) {
     failsafeLatched = false;

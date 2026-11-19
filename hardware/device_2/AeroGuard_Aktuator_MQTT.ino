@@ -287,21 +287,28 @@ void publishStatus(bool online) {
 // 8. HANDLER PERINTAH
 // ===========================================================================
 void applyHazard(const char* status) {
+  bool entering = strcmp(lastHazard, status) != 0;
+
   strncpy(lastHazard, status, sizeof(lastHazard) - 1);
   lastHazard[sizeof(lastHazard) - 1] = '\0';
 
   if (strcmp(status, "BAHAYA") == 0) {
     // Bahaya mengalahkan override manual: kipas & sirine wajib nyala.
     manualFanOverride = false;
-    setFan(true);
-    setSiren(true);
-    publishClimate();
+    if (!fanState) setFan(true);
+    if (!sirenState) setSiren(true);
+    if (entering) publishClimate();
+  } else if (strcmp(status, "WASPADA") == 0) {
+    // Waspada = peringatan dini: hanya buzzer yang berbunyi, kipas tetap mati
+    // (kecuali sedang di-override manual oleh admin).
+    if (!manualFanOverride && fanState) setFan(false);
+    if (!sirenState) setSiren(true);
+    if (entering) publishClimate();
   } else if (strcmp(status, "AMAN") == 0 && !manualFanOverride && !failsafeLatched) {
-    setFan(false);
-    setSiren(false);
-    publishClimate();
+    if (fanState) setFan(false);
+    if (sirenState) setSiren(false);
+    if (entering) publishClimate();
   }
-  // WASPADA: biarkan kondisi saat ini, hanya dicatat.
 }
 
 void handleFan(const JsonDocument& doc) {

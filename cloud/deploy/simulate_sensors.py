@@ -111,8 +111,8 @@ def main() -> None:
                         "node_id": "ESP32-ACT-01",
                         "temperature": temp,
                         "humidity": humidity,
-                        "fan_state": status == "BAHAYA",
-                        "siren_state": status == "BAHAYA",
+                        # fan_state/siren_state sengaja TIDAK dikirim: status
+                        # aktuator yang benar hanya berasal dari Device 2.
                         "timestamp": now,
                     }
                 ),

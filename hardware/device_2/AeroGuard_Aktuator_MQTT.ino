@@ -154,6 +154,7 @@ int pickBestNetwork() {
   int bestCred = -1;
   int bestRssi = -1000;
 
+  Serial.println("  Jaringan yang terlihat:");
   for (int i = 0; i < n; i++) {
     String ssid = WiFi.SSID(i);
     int rssi = WiFi.RSSI(i);
@@ -162,19 +163,35 @@ int pickBestNetwork() {
     for (int k = 0; k < WIFI_COUNT; k++) {
       if (ssid == WIFI_LIST[k].ssid) { credIndex = k; break; }
     }
-    if (credIndex < 0) continue;
 
-    Serial.printf("  %-28s ch=%2d rssi=%4d  <-- DIKENAL\n",
-                  ssid.c_str(), WiFi.channel(i), rssi);
-    if (rssi > bestRssi) { bestRssi = rssi; bestCred = credIndex; }
+    if (credIndex >= 0) {
+      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d  <-- DIKENAL\n",
+                    i + 1, ssid.c_str(), WiFi.channel(i), rssi);
+      if (rssi > bestRssi) { bestRssi = rssi; bestCred = credIndex; }
+    } else if (rssi > -80) {
+      // Cetak juga yang tidak dikenal agar ejaan SSID bisa dibandingkan.
+      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d\n",
+                    i + 1, ssid.c_str(), WiFi.channel(i), rssi);
+    }
   }
 
   WiFi.scanDelete();
   if (bestCred < 0) {
     Serial.println("  !! Tidak ada jaringan dari WIFI_LIST yang terlihat.");
-    Serial.println("     Jaringan 5 GHz tidak akan muncul di sini.");
+    Serial.println("     Bandingkan ejaan di atas dengan daftar berikut:");
   }
   return bestCred;
+}
+
+/** Cetak SSID yang benar-benar ikut terkompilasi (membuktikan file sudah di-upload). */
+void printConfiguredNetworks() {
+  Serial.printf("WIFI_LIST terkompilasi (%d entri):\n", WIFI_COUNT);
+  for (int k = 0; k < WIFI_COUNT; k++) {
+    Serial.printf("  %d) \"%s\"  (sandi %d karakter)\n",
+                  k + 1,
+                  WIFI_LIST[k].ssid,
+                  (int)strlen(WIFI_LIST[k].pass));
+  }
 }
 
 void serviceWifi() {
@@ -391,6 +408,7 @@ void setup() {
 
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
+  printConfiguredNetworks();
   serviceWifi();
   lastMqttAlive = millis();
 }

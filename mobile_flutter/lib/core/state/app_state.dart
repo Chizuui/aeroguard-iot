@@ -321,10 +321,17 @@ class AppState extends ChangeNotifier {
         'action': on ? 'ON' : 'OFF',
         'source': 'flutter_app',
       });
-      return ok ? 'Perintah fan terkirim ke broker' : 'Broker tidak merespons';
+      if (!ok) return 'Broker tidak merespons';
+      // Optimistis: sakelar langsung mengikuti perintah. Nilai sebenarnya tetap
+      // dikoreksi oleh `fan_state` dari perangkat pada pesan climate berikutnya.
+      _live = _live.copyWith(fanOn: on);
+      notifyListeners();
+      return 'Perintah fan terkirim ke broker';
     }
     try {
       await api.setFan(on ? 'ON' : 'OFF');
+      _live = _live.copyWith(fanOn: on);
+      notifyListeners();
       return 'Perintah fan dikirim via REST API';
     } on ApiException catch (e) {
       return e.message;

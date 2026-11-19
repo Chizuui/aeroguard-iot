@@ -59,6 +59,15 @@ const int PIN_RELAY  = 14;
 const int PIN_BUZZER = 27;
 const bool RELAY_ACTIVE_LOW = true;   // modul relay kuning biru: LOW = ON
 
+// Beberapa pemasangan menghasilkan kipas yang bergerak TERBALIK dari status
+// logis. Contoh: kabel kipas dipasang di kontak NC (normally closed) sehingga
+// kipas menyala justru saat relay mati.
+//   false -> kipas di kontak NO  (menyala saat relay aktif)   <- normal
+//   true  -> kipas di kontak NC  (menyala saat relay mati)
+// Nilai ini HANYA membalik keluaran relay; `fan_state` yang dikirim ke aplikasi
+// tetap mengikuti status logis, jadi sakelar di app tidak lagi terbalik.
+const bool FAN_OUTPUT_INVERTED = true;
+
 // DHT22 opsional. WAJIB berupa makro (#define), bukan const bool, karena
 // dipakai oleh #if untuk memilih apakah library DHT ikut dikompilasi.
 #define HAS_DHT22 0     // ubah ke 1 bila sensor suhu dipasang di GPIO 4
@@ -107,9 +116,11 @@ void relay(bool on) {
 }
 
 void setFan(bool on) {
-  fanState = on;
-  relay(on);
-  Serial.printf("  Relay kipas -> %s\n", on ? "ON" : "OFF");
+  fanState = on;                       // status logis (dikirim ke aplikasi)
+  relay(FAN_OUTPUT_INVERTED ? !on : on); // keluaran listrik menyesuaikan wiring
+  Serial.printf("  Kipas -> %s (relay %s)\n",
+                on ? "ON" : "OFF",
+                (FAN_OUTPUT_INVERTED ? !on : on) ? "aktif" : "mati");
 }
 
 void setSiren(bool on) {
@@ -118,10 +129,11 @@ void setSiren(bool on) {
   Serial.printf("  Sirine -> %s\n", on ? "ON" : "OFF");
 }
 
-/** Uji keras saat boot: relay klik sekali, buzzer bip pendek. */
+/** Uji saat boot: kipas menyala sebentar (mengikuti status logis), lalu bip. */
 void selfTest() {
-  Serial.println("Self-test: relay + buzzer");
-  relay(true);  delay(400); relay(false);
+  Serial.println("Self-test: kipas + buzzer");
+  setFan(true);  delay(700);
+  setFan(false);
   digitalWrite(PIN_BUZZER, HIGH); delay(150);
   digitalWrite(PIN_BUZZER, LOW);
 }
@@ -393,9 +405,15 @@ void setup() {
 
   pinMode(PIN_RELAY, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
-  relay(false);                       // pastikan mati saat boot
+
+  Serial.printf("Mode kipas: %s\n",
+                FAN_OUTPUT_INVERTED ? "NC (menyala saat relay mati)"
+                                    : "NO (menyala saat relay aktif)");
+
+  setFan(false);                      // kipas mati sesuai status logis
   digitalWrite(PIN_BUZZER, LOW);
   selfTest();
+  setFan(false);                      // kembalikan ke kondisi mati setelah uji relay
 
 #if HAS_DHT22
   dht.begin();

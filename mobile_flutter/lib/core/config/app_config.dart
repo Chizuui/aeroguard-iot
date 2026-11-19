@@ -12,7 +12,7 @@ class AppConfig {
     'MQTT_HOST',
     defaultValue: 'mqtt.chizuui.com',
   );
-  static const int defaultMqttPort = 1883; // TCP langsung ke broker VM
+  static const int defaultMqttPort = 443; // WSS lewat Cloudflare (port 1883 mentah tidak di-proxy)
   static const int defaultTcpPort = 1883;
   static const int defaultWsPort = 8083;   // WebSocket (build web)
   static const String defaultClientId = 'aeroguard-mobile-app'; // Client ID default aplikasi

@@ -1,14 +1,14 @@
 {
-  "latest_version": "v2.5.1",
-  "version_code": 26,
+  "latest_version": "v2.5.2",
+  "version_code": 27,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-11-14",
+  "release_date": "2026-11-19",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 58.5,
   "changelog": [
-    "Perbaikan tema gelap (Dark Mode) pada dialog Profil Pengguna",
-    "Penghapusan tombol Keluar dari sesi di tab Perangkat",
-    "Dukungan pembaruan aplikasi otomatis (OTA)"
+    "Perbaikan tampilan suhu & status kipas: data dari Device 1 dan Device 2 tidak lagi saling menimpa (sebelumnya suhu bisa tampil 0 °C)",
+    "Koneksi MQTT default kini lewat WSS port 443, lebih aman dan tetap jalan di jaringan kampus/kantor",
+    "Versi aplikasi ditampilkan pada layar masuk"
   ]
 }

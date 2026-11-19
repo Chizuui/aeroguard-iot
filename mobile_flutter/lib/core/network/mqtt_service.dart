@@ -167,14 +167,26 @@ class MqttService {
       );
       _snapshots.add(_last);
     } else if (topic == AppConfig.topicClimate) {
-      final temp = _num(json['temperature'] ?? json['temp']);
-      final humidity = _num(json['humidity'] ?? json['hum']);
+      // Device 1 dan Device 2 sama-sama publish climate dengan field berbeda.
+      // Jangan menimpa nilai lama dengan 0/false hanya karena field tidak ada.
+      final temp = json['temperature'] != null || json['temp'] != null
+          ? _num(json['temperature'] ?? json['temp'])
+          : _last.temperature;
+      final humidity = json['humidity'] != null || json['hum'] != null
+          ? _num(json['humidity'] ?? json['hum'])
+          : _last.humidity;
       final fanVal = json['fan_state'] ?? json['fan'];
       final sirenVal = json['siren_state'] ?? json['buzzer'];
       final pumpVal = json['pump_state'] ?? json['pump'];
-      final fanOn = fanVal == true || fanVal == 'ON' || fanVal == 1 || fanVal == 'true';
-      final sirenOn = sirenVal == true || sirenVal == 'ON' || sirenVal == 1 || sirenVal == 'true';
-      final pumpOn = pumpVal == true || pumpVal == 'ON' || pumpVal == 1 || pumpVal == 'true';
+      final fanOn = fanVal != null
+          ? (fanVal == true || fanVal == 'ON' || fanVal == 1 || fanVal == 'true')
+          : _last.fanOn;
+      final sirenOn = sirenVal != null
+          ? (sirenVal == true || sirenVal == 'ON' || sirenVal == 1 || sirenVal == 'true')
+          : _last.sirenOn;
+      final pumpOn = pumpVal != null
+          ? (pumpVal == true || pumpVal == 'ON' || pumpVal == 1 || pumpVal == 'true')
+          : _last.pumpOn;
 
       final serverStatus = (json['status'] ?? json['level'])?.toString();
       final level = serverStatus != null

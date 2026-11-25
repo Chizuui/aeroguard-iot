@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
@@ -31,12 +33,19 @@ class LocalStorage {
         ? AppConfig.defaultMqttHost
         : savedHost;
 
+    var clientId = prefs.getString(_kClientId) ?? '';
+    if (clientId.isEmpty || clientId == AppConfig.defaultClientId) {
+      final suffix = Random().nextInt(0xFFFF).toRadixString(16).padLeft(4, '0');
+      clientId = 'aeroguard-hp-$suffix';
+      await prefs.setString(_kClientId, clientId);
+    }
+
     return ConnectionSettings(
       mqttHost: mqttHost,
       mqttPort: int.tryParse(prefs.getString(_kMqttPort) ?? '') ?? AppConfig.defaultMqttPort,
-      clientId: prefs.getString(_kClientId)?.isNotEmpty == true ? prefs.getString(_kClientId)! : AppConfig.defaultClientId,
+      clientId: clientId,
       restUrl: restUrl,
-      demoMode: prefs.getBool(_kDemoMode) ?? true,
+      demoMode: prefs.getBool(_kDemoMode) ?? false,
     );
   }
 

@@ -130,7 +130,7 @@ class AlertSosScreen extends StatelessWidget {
 
     if (asBottomSheet) {
       return Material(
-        color: Colors.white,
+        color: theme.colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         clipBehavior: Clip.antiAlias,
         child: content,

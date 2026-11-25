@@ -1,21 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/models/telemetry.dart';
 import '../../../core/state/app_scope.dart';
 import '../../../core/theme/aeroguard_theme.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
-class FloorplanViewScreen extends StatefulWidget {
+import '../../../shared/widgets/status_widgets.dart';
+
+class FloorplanViewScreen extends StatelessWidget {
   const FloorplanViewScreen({super.key});
-
-  @override
-  State<FloorplanViewScreen> createState() => _FloorplanViewScreenState();
-}
-
-class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
-  String _roomFilter = 'Lantai 1';
-  bool _showSmoke = true;
-  bool _showHeat = false;
-  bool _showAirflow = true;
 
   @override
   Widget build(BuildContext context) {
@@ -23,48 +17,34 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
     final theme = Theme.of(context);
     final live = state.live;
     final safety = context.safety;
+    final nodes = state.nodes;
+    final node1Online = nodes.isNotEmpty ? nodes[0].online : false;
+    final node2Online = nodes.length > 1 ? nodes[1].online : false;
+
+    final smokeLevel = TelemetrySnapshot.classify(
+      smoke: live.smokePpm.toDouble(),
+      air: 0,
+      temp: 0,
+    );
+    final airLevel = TelemetrySnapshot.classify(
+      smoke: 0,
+      air: live.airAqi.toDouble(),
+      temp: 0,
+    );
+    final tempLevel = live.temperature >= AppConfig.tempDanger
+        ? HazardLevel.danger
+        : (live.temperature >= AppConfig.tempWarning
+            ? HazardLevel.warning
+            : HazardLevel.safe);
 
     return Scaffold(
       appBar: const AeroGuardAppBar(showBack: false),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final room in const ['Lantai 1', 'Semua Ruang', 'Dapur'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(room),
-                      selected: _roomFilter == room,
-                      showCheckmark: false,
-                      avatar: _roomFilter == room
-                          ? Icon(Icons.check, size: 16, color: theme.colorScheme.onPrimary)
-                          : null,
-                      selectedColor: theme.colorScheme.primary,
-                      labelStyle: TextStyle(
-                        color: _roomFilter == room
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      side: BorderSide(
-                        color: _roomFilter == room
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.outlineVariant,
-                      ),
-                      onSelected: (_) => setState(() => _roomFilter = room),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
           Card(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -72,15 +52,11 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _TelemetryChip(
-                        label: 'Asap: ${live.smokePpm} PPM',
-                        container: safety.safeContainer,
-                        foreground: safety.safe,
-                      ),
-                      _TelemetryChip(
+                      StatusPill(label: 'Asap: ${live.smokePpm} PPM', level: smokeLevel),
+                      StatusPill(label: 'Udara: ${live.airAqi} AQI', level: airLevel),
+                      StatusPill(
                         label: 'Suhu: ${live.temperature.toStringAsFixed(1)}°C',
-                        container: safety.warningContainer,
-                        foreground: safety.warning,
+                        level: tempLevel,
                       ),
                     ],
                   ),
@@ -93,7 +69,6 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                       color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
                       child: Stack(
                         children: [
-                          // Model 3D GLB interaktif (Bisa diputar 360°, di-pinch zoom, dan di-scale)
                           const ModelViewer(
                             src: 'assets/models/room_model.glb',
                             alt: 'Denah Ruangan 3D AeroGuard',
@@ -103,56 +78,23 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                             shadowIntensity: 1.0,
                             backgroundColor: Colors.transparent,
                           ),
-                          // Penanda Node 1 (Sensor Hazard ESP32 - Plafon/Tengah Ruangan)
                           Positioned(
-                            top: 18,
-                            left: 18,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1B6EF3).withValues(alpha: 0.9),
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: const [
-                                  BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
-                                ],
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.sensors, color: Colors.white, size: 16),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Node 1 (Sensor Gas/Asap)',
-                                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
+                            top: 14,
+                            left: 14,
+                            child: _NodeBadge(
+                              icon: Icons.sensors,
+                              label: 'Node 1 (${node1Online ? "Online" : "Offline"})',
+                              color: node1Online ? const Color(0xFF1B6EF3) : safety.danger,
                             ),
                           ),
-                          // Penanda Node 2 (Aktuator Kipas & DHT22 ESP32 - Dinding Ventilasi)
                           Positioned(
-                            bottom: 18,
-                            right: 18,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF15803D).withValues(alpha: 0.9),
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: const [
-                                  BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(state.fanOn ? Icons.air : Icons.mode_fan_off, color: Colors.white, size: 16),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Node 2 (Exhaust ${state.fanOn ? "ON" : "OFF"})',
-                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
+                            bottom: 14,
+                            right: 14,
+                            child: _NodeBadge(
+                              icon: state.fanOn ? Icons.air : Icons.mode_fan_off,
+                              label:
+                                  'Node 2 (${node2Online ? "Online" : "Offline"} • Kipas ${state.fanOn ? "ON" : "OFF"})',
+                              color: node2Online ? const Color(0xFF15803D) : safety.danger,
                             ),
                           ),
                         ],
@@ -160,42 +102,17 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const _NodeLegend(
-                    color: Color(0xFF1B6EF3),
-                    text: 'Node 1: ESP32 (MQ-2 Asap & MQ-135 Gas Plafon)',
+                  _NodeLegend(
+                    color: node1Online ? const Color(0xFF1B6EF3) : safety.danger,
+                    text: 'Node 1: ESP32-SENS-01 (MQ-2, MQ-135, DHT22)',
                   ),
                   const SizedBox(height: 8),
-                  const _NodeLegend(
-                    color: Color(0xFF15803D),
-                    text: 'Node 2: ESP32 (DHT22 Suhu & Relay Kipas Dinding)',
+                  _NodeLegend(
+                    color: node2Online ? const Color(0xFF15803D) : safety.danger,
+                    text: 'Node 2: ESP32-ACT-01 (Relay Kipas GPIO 14, Buzzer GPIO 27)',
                   ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _LayerChip(
-                  label: 'Partikel Asap',
-                  selected: _showSmoke,
-                  onTap: () => setState(() => _showSmoke = !_showSmoke),
-                ),
-                const SizedBox(width: 8),
-                _LayerChip(
-                  label: 'Suhu Heatmap',
-                  selected: _showHeat,
-                  onTap: () => setState(() => _showHeat = !_showHeat),
-                ),
-                const SizedBox(width: 8),
-                _LayerChip(
-                  label: 'Aliran Ventilasi',
-                  selected: _showAirflow,
-                  onTap: () => setState(() => _showAirflow = !_showAirflow),
-                ),
-              ],
             ),
           ),
           const SizedBox(height: 14),
@@ -213,7 +130,9 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                       children: [
                         Text('Ventilasi Siaga', style: theme.textTheme.titleSmall),
                         Text(
-                          state.fanOn ? 'Aktif • exhaust menyala' : 'Auto • 0.4 m/s',
+                          state.isAdmin
+                              ? (state.fanOn ? 'Aktif • exhaust menyala' : 'Otomatis saat Bahaya')
+                              : 'Hanya Admin yang dapat mengendalikan',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -223,20 +142,17 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
                   ),
                   Switch(
                     value: state.fanOn,
-                    onChanged: (value) async {
-                      final message = await state.setFan(value);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-                    },
+                    onChanged: state.isAdmin
+                        ? (value) async {
+                            final message = await state.setFan(value);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                          }
+                        : null,
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Pemantauan dua node dalam satu ruang. Semua sensor beroperasi normal.',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -244,31 +160,38 @@ class _FloorplanViewScreenState extends State<FloorplanViewScreen> {
   }
 }
 
-class _TelemetryChip extends StatelessWidget {
-  const _TelemetryChip({
+class _NodeBadge extends StatelessWidget {
+  const _NodeBadge({
+    required this.icon,
     required this.label,
-    required this.container,
-    required this.foreground,
+    required this.color,
   });
 
+  final IconData icon;
   final String label;
-  final Color container;
-  final Color foreground;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: container,
-        borderRadius: BorderRadius.circular(10),
+        color: color.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
+        ],
       ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w600,
-            ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 15),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+          ),
+        ],
       ),
     );
   }
@@ -285,48 +208,15 @@ class _NodeLegend extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 8,
-          height: 8,
+          width: 10,
+          height: 10,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
+          child: Text(text, style: Theme.of(context).textTheme.bodySmall),
         ),
       ],
-    );
-  }
-}
-
-class _LayerChip extends StatelessWidget {
-  const _LayerChip({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return FilterChip(
-      label: Text(label),
-      selected: selected,
-      showCheckmark: true,
-      checkmarkColor: theme.colorScheme.onPrimary,
-      selectedColor: theme.colorScheme.primary,
-      labelStyle: TextStyle(
-        color: selected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
-        fontWeight: FontWeight.w600,
-      ),
-      side: BorderSide(
-        color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
-      ),
-      onSelected: (_) => onTap(),
     );
   }
 }

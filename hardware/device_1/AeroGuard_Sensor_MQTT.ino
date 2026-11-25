@@ -76,7 +76,7 @@ const int OFFSET_WASPADA_MQ135 = 300;
 const int OFFSET_BAHAYA_MQ135  = 750;
 const int HYSTERESIS           = 40;    // mencegah LED kedip di batas ambang
 
-const unsigned long WARMUP_MS  = 20000; // 20 detik warm-up awal
+const unsigned long WARMUP_MS  = 60000; // 60 detik warm-up awal
 const unsigned long PRINT_MS   = 2000;  // interval Serial Monitor + publish
 const int FILTER_SAMPLES       = 20;    // rata-rata 20 sampel (anti-noise)
 
@@ -241,6 +241,29 @@ void serviceWifi() {
 // ===========================================================================
 // 7. MQTT
 // ===========================================================================
+void recalibrateBaseline() {
+  long totalMQ2 = 0;
+  long totalMQ135 = 0;
+  for (int i = 0; i < 10; i++) {
+    totalMQ2 += analogRead(MQ2_PIN);
+    totalMQ135 += analogRead(MQ135_PIN);
+    delay(50);
+  }
+  baselineMQ2 = totalMQ2 / 10;
+  baselineMQ135 = totalMQ135 / 10;
+  Serial.printf("[CALIBRATE] Baseline baru -> MQ-2: %d, MQ-135: %d\n",
+                baselineMQ2, baselineMQ135);
+}
+
+void onMqttMessage(char* topic, byte* payload, unsigned int length) {
+  (void)payload;
+  (void)length;
+  if (strcmp(topic, "aeroguard/room/control/calibrate") == 0) {
+    Serial.println("[MQTT] Perintah kalibrasi ulang diterima.");
+    recalibrateBaseline();
+  }
+}
+
 void connectMqtt() {
   if (mqtt.connected()) return;
   if (WiFi.status() != WL_CONNECTED) return;
@@ -254,6 +277,7 @@ void connectMqtt() {
 
   if (mqtt.connect(clientId.c_str())) {
     Serial.println("MQTT terhubung.");
+    mqtt.subscribe("aeroguard/room/control/calibrate");
   } else {
     Serial.printf("MQTT gagal (state=%d)\n", mqtt.state());
   }
@@ -268,19 +292,57 @@ const char* statusLabel() {
   return "AMAN";
 }
 
+void updateBaseline(int smoke, int co) {
+  if (smoke < baselineMQ2) {
+    int next = (baselineMQ2 * 9 + smoke) / 10;
+    baselineMQ2 = (next < baselineMQ2) ? next : (baselineMQ2 - 1);
+  }
+  if (co < baselineMQ135) {
+    int next = (baselineMQ135 * 9 + co) / 10;
+    baselineMQ135 = (next < baselineMQ135) ? next : (baselineMQ135 - 1);
+  }
+}
+
+int scaleToUi(int raw, int baseline, int offsetWarn, int offsetDanger,
+              int uiBase, int uiWarn, int uiDanger, int uiMax) {
+  int delta = raw - baseline;
+  if (delta <= 0) {
+    int val = uiBase + (delta * uiBase) / offsetWarn;
+    return (val < 5) ? 5 : val;
+  }
+  if (delta <= offsetWarn) {
+    return uiBase + (delta * (uiWarn - uiBase)) / offsetWarn;
+  }
+  if (delta <= offsetDanger) {
+    return uiWarn + ((delta - offsetWarn) * (uiDanger - uiWarn)) /
+                        (offsetDanger - offsetWarn);
+  }
+  int extra = ((delta - offsetDanger) * (uiDanger - uiWarn)) /
+              (offsetDanger - offsetWarn);
+  int val = uiDanger + extra;
+  return (val > uiMax) ? uiMax : val;
+}
+
 void publishSmoke(int smoke, int co) {
-  StaticJsonDocument<384> doc;
-  doc["node_id"]     = NODE_ID;
-  doc["smoke_adc"]   = smoke;
-  doc["co_adc"]      = co;
-  doc["status"]      = statusLabel();
-  doc["preheated"]   = true;          // paket hanya dikirim setelah kalibrasi
-  doc["uptime_sec"]  = millis() / 1000;
-  doc["timestamp"]   = (unsigned long)time(nullptr);
+  int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
+                              OFFSET_BAHAYA_MQ2, 15, 200, 300, 1000);
+  int coScaled = scaleToUi(co, baselineMQ135, OFFSET_WASPADA_MQ135,
+                           OFFSET_BAHAYA_MQ135, 15, 100, 200, 500);
+
+  StaticJsonDocument<512> doc;
+  doc["node_id"]       = NODE_ID;
+  doc["smoke_adc"]     = smokeScaled;
+  doc["co_adc"]        = coScaled;
+  doc["smoke_raw_adc"] = smoke;
+  doc["co_raw_adc"]    = co;
+  doc["status"]        = statusLabel();
+  doc["preheated"]     = true;          // paket hanya dikirim setelah kalibrasi
+  doc["uptime_sec"]    = millis() / 1000;
+  doc["timestamp"]     = (unsigned long)time(nullptr);
   doc["baseline_mq2"]   = baselineMQ2;
   doc["baseline_mq135"] = baselineMQ135;
 
-  char payload[384];
+  char payload[512];
   size_t len = serializeJson(doc, payload, sizeof(payload));
   if (mqtt.publish("aeroguard/room/smoke", payload, len)) {
     Serial.printf("   -> TX smoke: %s\n", payload);
@@ -322,15 +384,16 @@ void setup() {
   ledTest();
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  mqtt.setCallback(onMqttMessage);
   mqtt.setBufferSize(512);
   mqtt.setKeepAlive(30);
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
   printConfiguredNetworks();
-  serviceWifi();   // mulai menyambung di latar, warm-up 20 s memberi waktu
+  serviceWifi();   // mulai menyambung di latar, warm-up 60 s memberi waktu
 
-  // --- Fase Warm-up 20 detik (LED putih berkedip pelan) ---
-  Serial.println("Memanaskan sensor (warm-up 20 detik)...");
+  // --- Fase Warm-up 60 detik (LED putih berkedip pelan) ---
+  Serial.println("Memanaskan sensor (warm-up 60 detik)...");
   unsigned long start = millis();
   unsigned long lastBlink = 0;
   bool blink = false;
@@ -421,22 +484,30 @@ void loop() {
   if (millis() - lastPrint >= PRINT_MS) {
     lastPrint = millis();
 
+    if (currentState == 0) {
+      updateBaseline(smoke, co);
+    }
+
     float suhu = dht.readTemperature();
     float kelembaban = dht.readHumidity();
     float voltMQ2 = (smoke / 4095.0) * 3.3;
     float voltMQ135 = (co / 4095.0) * 3.3;
+    int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
+                                OFFSET_BAHAYA_MQ2, 15, 200, 300, 1000);
+    int coScaled = scaleToUi(co, baselineMQ135, OFFSET_WASPADA_MQ135,
+                             OFFSET_BAHAYA_MQ135, 15, 100, 200, 500);
 
     if (isnan(suhu) || isnan(kelembaban)) {
       Serial.println("Gagal membaca data dari sensor DHT22!");
     } else {
       Serial.printf("Suhu: %.1f C | Kelembaban: %.1f %%\n", suhu, kelembaban);
     }
-    Serial.printf("MQ-2   ADC: %d (%.2f V) [Base: %d] -> %s\n",
-                  smoke, voltMQ2, baselineMQ2,
+    Serial.printf("MQ-2   UI: %d PPM | Raw ADC: %d (%.2f V) [Base: %d] -> %s\n",
+                  smokeScaled, smoke, voltMQ2, baselineMQ2,
                   (smoke > batasBahayaMQ2) ? "BAHAYA" :
                   (smoke > batasWaspadaMQ2) ? "WASPADA" : "Aman");
-    Serial.printf("MQ-135 ADC: %d (%.2f V) [Base: %d] -> %s\n",
-                  co, voltMQ135, baselineMQ135,
+    Serial.printf("MQ-135 UI: %d AQI | Raw ADC: %d (%.2f V) [Base: %d] -> %s\n",
+                  coScaled, co, voltMQ135, baselineMQ135,
                   (co > batasBahayaMQ135) ? "BAHAYA" :
                   (co > batasWaspadaMQ135) ? "WASPADA" : "Aman");
 

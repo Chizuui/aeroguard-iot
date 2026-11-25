@@ -15,6 +15,9 @@ import {
   setUserRole,
   resetUserPassword,
   changeOwnPassword,
+  createUser,
+  setUserStatus,
+  deleteUser,
 } from './controllers/admin.controller';
 import {
   getHistory,
@@ -77,7 +80,10 @@ app.get('/api/v1/telemetry/export-csv', requireAuth, exportCsv);
 
 // ---- Admin: kelola role pengguna (admin only) -------------------------------
 app.get('/api/v1/admin/users', requireAuth, requireRole('admin'), listUsers);
+app.post('/api/v1/admin/users', requireAuth, requireRole('admin'), createUser);
 app.patch('/api/v1/admin/users/:uid/role', requireAuth, requireRole('admin'), setUserRole);
+app.patch('/api/v1/admin/users/:uid/status', requireAuth, requireRole('admin'), setUserStatus);
+app.delete('/api/v1/admin/users/:uid', requireAuth, requireRole('admin'), deleteUser);
 app.post(
   '/api/v1/admin/users/:uid/password',
   requireAuth,
@@ -106,6 +112,14 @@ app.post('/api/v1/devices/siren', requireAuth, requireRole('admin'), (req, res) 
     JSON.stringify({ action, duration_sec: durationSec }),
   );
   return res.json({ published: true, action, duration_sec: durationSec });
+});
+
+app.post('/api/v1/devices/calibrate', requireAuth, requireRole('admin'), (_req, res) => {
+  mqttClient.publish(
+    'aeroguard/room/control/calibrate',
+    JSON.stringify({ action: 'CALIBRATE', source: 'rest_api' }),
+  );
+  return res.json({ published: true, action: 'CALIBRATE' });
 });
 
 // ---- MQTT ingest -----------------------------------------------------------

@@ -124,24 +124,24 @@ class AppState extends ChangeNotifier {
   bool get sirenTesting => _sirenTesting;
 
   // ---- Device props --------------------------------------------------------
-  final List<DeviceNode> nodes = const [
-    DeviceNode(
-      id: 'node-1',
-      name: 'Node 1 — ESP32 DevKit V1',
-      role: 'Sensor & Hazard',
-      pins: 'MQ-2 (GPIO 34), MQ-135 (GPIO 35), RGB LED',
-      online: true,
-      rssi: -58,
-    ),
-    DeviceNode(
-      id: 'node-2',
-      name: 'Node 2 — ESP32 DevKit V1',
-      role: 'Environment & Actuation',
-      pins: 'DHT22 (GPIO 4), Relay Fan (GPIO 5), Buzzer (GPIO 16)',
-      online: true,
-      rssi: -62,
-    ),
-  ];
+  List<DeviceNode> get nodes => [
+        DeviceNode(
+          id: 'node-1',
+          name: 'Node 1 — ESP32-SENS-01',
+          role: 'Sensor Gas, Asap & Suhu',
+          pins: 'MQ-2 (GPIO 34), MQ-135 (GPIO 35), DHT22 (GPIO 4), LED RGB',
+          online: _demoMode ? true : mqtt.node1Online,
+          rssi: 0,
+        ),
+        DeviceNode(
+          id: 'node-2',
+          name: 'Node 2 — ESP32-ACT-01',
+          role: 'Aktuator Kipas & Sirine',
+          pins: 'Relay Kipas (GPIO 14), Buzzer Sirine (GPIO 27)',
+          online: _demoMode ? true : mqtt.node2Online,
+          rssi: 0,
+        ),
+      ];
 
   // ---- Boot ----------------------------------------------------------------
   Future<void> boot() async {
@@ -367,6 +367,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<String> triggerCalibrate() async {
+    if (!isAdmin) {
+      return 'Akses ditolak: kalibrasi sensor butuh peran admin.';
+    }
+    if (_demoMode) {
+      return 'Mode demo: perintah kalibrasi disimulasikan.';
+    }
+    if (mqtt.isConnected) {
+      final ok = mqtt.publishCommand('aeroguard/room/control/calibrate', {
+        'action': 'CALIBRATE',
+        'source': 'flutter_app',
+      });
+      return ok
+          ? 'Perintah kalibrasi ulang terkirim ke Node 1.'
+          : 'Broker tidak merespons';
+    }
+    return 'Broker MQTT belum terhubung.';
+  }
+
   // ---- Auth (backend sendiri: email + kata sandi, JWT) ---------------------
   Future<String> login({required String email, required String password}) async {
     final result = await auth.signIn(email: email, password: password);
@@ -526,5 +545,8 @@ class DeviceNode {
   final bool online;
   final int rssi;
 
-  String get signalLabel => online ? 'Online ($rssi dBm)' : 'Offline';
+  String get signalLabel {
+    if (!online) return 'Offline';
+    return rssi == 0 ? 'Online' : 'Online ($rssi dBm)';
+  }
 }

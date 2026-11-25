@@ -1,25 +1,19 @@
 /*
  * AeroGuard — Device 1 (Sensor Node) + Kalibrasi Otomatis + MQTT
  * =============================================================
- * Turunan dari `AeroGuard_Kalibrasi.ino` yang sudah diuji di perangkat.
- * Logika kalibrasi TIDAK diubah: warm-up 15 detik lalu auto-baseline dari
- * rata-rata 10 sampel udara bersih.
- *
- * Hardware (sama dengan sketsa kalibrasi):
- *   MQ-2    -> GPIO 34   (ADC1)
- *   MQ-135  -> GPIO 35   (ADC1)
- *   DHT22   -> GPIO 4
+ * Board: ESP32 DevKitC V4 (WROOM-32D)
+ * Hardware:
+ *   MQ-2       -> GPIO 34   (ADC1)
+ *   MQ-135     -> GPIO 35   (ADC1)
+ *   DHT22      -> GPIO 4
  *   LED merah  -> GPIO 5
  *   LED kuning -> GPIO 26
  *   LED putih  -> GPIO 25
  *
  * Library Arduino IDE:
  *   - PubSubClient      (Nick O'Leary)
- *   - ArduinoJson 6.x   (Benoit Blanchon)
+ *   - ArduinoJson       (Benoit Blanchon - v6 maupun v7)
  *   - DHT sensor library + Adafruit Unified Sensor
- *
- * PERINGATAN DAYA: heater MQ-2/MQ-135 butuh 5 V 2 A eksternal dengan GND
- * bersama. Jangan ambil dari pin 5 V board.
  */
 
 #include <WiFi.h>
@@ -28,35 +22,22 @@
 #include "DHT.h"
 
 // ===========================================================================
-// 1. DAFTAR JARINGAN WiFi
+// 1. KONFIGURASI — PASTIKAN SSID & PASSWORD SESUAI
 // ===========================================================================
-// Isi beberapa jaringan sekaligus. Saat menyambung, ESP32 memindai 2.4 GHz
-// lalu memilih jaringan yang TERLIHAT dengan sinyal paling kuat.
-// Tambahkan hotspot HP, hotspot laptop, dan WiFi kampus di sini.
-struct WifiCred {
-  const char* ssid;
-  const char* pass;
-};
+const char* WIFI_SSID     = "realme 7 Pro";
+const char* WIFI_PASSWORD = "ShiZu141";
 
-WifiCred WIFI_LIST[] = {
-  {"chizui",         "GANTI_PASSWORD_WIFI"},
-  {"ShiZu Thinkpad", "GANTI_PASSWORD_WIFI"},
-};
-const int WIFI_COUNT = sizeof(WIFI_LIST) / sizeof(WIFI_LIST[0]);
-
-// IP publik VPS. Cloudflare Tunnel hanya melayani HTTP/WebSocket, jadi port
-// TCP 1883 harus ditembak langsung ke IP (bukan mqtt.chizuui.com).
-const char* MQTT_HOST = "20.92.116.74";
-const uint16_t MQTT_PORT = 1883;
+// IP publik VPS (TCP 1883 langsung ke IP, bukan lewat Cloudflare Tunnel)
+const char*    MQTT_HOST  = "20.92.116.74";
+const uint16_t MQTT_PORT  = 1883;
 
 const char* NODE_ID = "ESP32-SENS-01";
 
-// Set `false` bila Node 2 (aktuator) juga online: Node 2 yang berhak
-// mempublikasikan `climate` karena membawa fan_state/siren_state.
+// Set `false` bila Node 2 (aktuator) juga online dan mempublikasikan `climate`
 const bool PUBLISH_CLIMATE = true;
 
 // ===========================================================================
-// 2. PIN (sama dengan sketsa kalibrasi)
+// 2. PIN HARDWARE
 // ===========================================================================
 #define MQ2_PIN     34
 #define MQ135_PIN   35
@@ -68,22 +49,22 @@ const bool PUBLISH_CLIMATE = true;
 #define LED_PUTIH   25
 
 // ===========================================================================
-// 3. KALIBRASI (offset dari sketsa yang sudah diuji)
+// 3. KALIBRASI & THRESHOLD
 // ===========================================================================
 const int OFFSET_WASPADA_MQ2   = 350;
 const int OFFSET_BAHAYA_MQ2    = 1000;
 const int OFFSET_WASPADA_MQ135 = 300;
 const int OFFSET_BAHAYA_MQ135  = 750;
 
-const unsigned long WARMUP_MS     = 15000;
+const unsigned long WARMUP_MS     = 60000;
 const unsigned long PUBLISH_MS    = 2000;
 const unsigned long CLIMATE_MS    = 3000;
-const unsigned long WIFI_TIMEOUT  = 20000;   // menyerah setelah 20 s
-const unsigned long WIFI_RETRY_MS = 15000;   // jeda sebelum memindai lagi
-const int FILTER_SAMPLES = 5;
+const unsigned long WIFI_TIMEOUT  = 20000;
+const unsigned long WIFI_RETRY_MS = 10000;
+const int FILTER_SAMPLES          = 5;
 
 // ===========================================================================
-// 4. STATE
+// 4. STATE & FILTER
 // ===========================================================================
 DHT dht(DHTPIN, DHTTYPE);
 WiFiClient wifiClient;
@@ -114,10 +95,11 @@ MovingAverage coFilter;
 unsigned long lastSmoke   = 0;
 unsigned long lastClimate = 0;
 
+// WiFi state machine (non-blocking)
 bool wifiAttempting = false;
+bool wifiScanned    = false;
 unsigned long wifiAttemptStart = 0;
-unsigned long lastWifiTry = 0;
-int activeNetwork = -1;          // indeks WIFI_LIST yang sedang dipakai
+unsigned long lastWifiTry      = 0;
 
 // ===========================================================================
 // 5. LED
@@ -135,7 +117,7 @@ void ledTest() {
 }
 
 // ===========================================================================
-// 6. WiFi — pilih jaringan terkuat yang terlihat, lalu sambung
+// 6. WIFI (NON-BLOCKING + DIAGNOSTIK WROOM-32D)
 // ===========================================================================
 const char* wifiStatusName(wl_status_t s) {
   switch (s) {
@@ -150,71 +132,38 @@ const char* wifiStatusName(wl_status_t s) {
   }
 }
 
-/**
- * Pindai 2.4 GHz dan kembalikan indeks WIFI_LIST terbaik, atau -1 bila tidak
- * ada satu pun yang terlihat. Sekaligus mencetak daftar jaringan terdeteksi
- * supaya masalah SSID langsung kelihatan.
- */
-int pickBestNetwork() {
-  Serial.println("Memindai jaringan 2.4 GHz...");
+void scanAndReport() {
+  Serial.println("Memindai jaringan 2.4 GHz di sekitar...");
+  Serial.printf("  SSID yang dicari: \"%s\"\n", WIFI_SSID);
+
   int n = WiFi.scanNetworks();
-
   if (n <= 0) {
-    Serial.println("  Tidak ada jaringan terdeteksi.");
-    WiFi.scanDelete();
-    return -1;
-  }
-
-  Serial.println("  Jaringan yang terlihat:");
-  int bestCred = -1;
-  int bestRssi = -1000;
-
-  for (int i = 0; i < n; i++) {
-    String ssid = WiFi.SSID(i);
-    int rssi = WiFi.RSSI(i);
-
-    int credIndex = -1;
-    for (int k = 0; k < WIFI_COUNT; k++) {
-      if (ssid == WIFI_LIST[k].ssid) {
-        credIndex = k;
-        break;
-      }
+    Serial.println("  Tidak ada jaringan terdeteksi sama sekali.");
+  } else {
+    bool found = false;
+    for (int i = 0; i < n; i++) {
+      String ssid = WiFi.SSID(i);
+      bool match = (ssid == WIFI_SSID);
+      if (match) found = true;
+      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d %s%s\n",
+                    i + 1, ssid.c_str(), WiFi.channel(i), WiFi.RSSI(i),
+                    WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "open" : "terkunci",
+                    match ? "  <-- COCOK" : "");
     }
-
-    bool known = credIndex >= 0;
-    if (known) {
-      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d  <-- DIKENAL\n",
-                    i + 1, ssid.c_str(), WiFi.channel(i), rssi);
-      if (rssi > bestRssi) {
-        bestRssi = rssi;
-        bestCred = credIndex;
-      }
-    } else if (rssi > -75) {
-      // Hanya tampilkan yang sinyalnya cukup kuat, agar log tidak penuh.
-      Serial.printf("  %2d) %-28s ch=%2d rssi=%4d\n",
-                    i + 1, ssid.c_str(), WiFi.channel(i), rssi);
+    if (!found) {
+      Serial.println("  !! SSID tidak terlihat. Cek ejaan (huruf besar/kecil),");
+      Serial.println("     pastikan hotspot 2.4 GHz, dan bukan jaringan tersembunyi.");
     }
   }
-
   WiFi.scanDelete();
-
-  if (bestCred < 0) {
-    Serial.println("  !! Tidak ada jaringan dari WIFI_LIST yang terlihat.");
-    Serial.println("     Cek: hotspot 2.4 GHz aktif? nama SSID benar?");
-    Serial.println("     Jaringan 5 GHz TIDAK akan muncul di daftar ini.");
-  }
-  return bestCred;
 }
 
-/** Panggil sering di loop. Tidak pernah memblokir lama. */
 void serviceWifi() {
   if (WiFi.status() == WL_CONNECTED) {
     if (wifiAttempting) {
       wifiAttempting = false;
-      Serial.printf("WiFi TERHUBUNG ke \"%s\". IP: %s  RSSI: %d dBm\n",
-                    WIFI_LIST[activeNetwork].ssid,
-                    WiFi.localIP().toString().c_str(),
-                    WiFi.RSSI());
+      Serial.printf("WiFi TERHUBUNG. IP: %s  RSSI: %d dBm\n",
+                    WiFi.localIP().toString().c_str(), WiFi.RSSI());
     }
     return;
   }
@@ -227,33 +176,62 @@ void serviceWifi() {
                   WIFI_TIMEOUT / 1000, wifiStatusName(WiFi.status()));
     WiFi.disconnect(true, false);
     delay(50);
+
+    if (!wifiScanned) {
+      wifiScanned = true;
+      scanAndReport();
+    }
     return;
   }
 
   if (lastWifiTry != 0 && millis() - lastWifiTry < WIFI_RETRY_MS) return;
+
   lastWifiTry = millis();
-
-  int cred = pickBestNetwork();
-  if (cred < 0) return;   // coba lagi setelah WIFI_RETRY_MS
-
-  activeNetwork = cred;
   wifiAttempting = true;
   wifiAttemptStart = millis();
+  wifiScanned = false;
 
-  Serial.printf("Menghubungkan WiFi \"%s\"...\n", WIFI_LIST[cred].ssid);
+  Serial.printf("Menghubungkan WiFi \"%s\"...\n", WIFI_SSID);
+  WiFi.disconnect(true);
+  delay(100);
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);        // penting: hindari MQTT timeout saat idle
+  WiFi.setSleep(false);
+  WiFi.setTxPower(WIFI_POWER_15dBm);       // Kurangi lonjakan arus TX RF pada DevKitC V4
+  WiFi.setMinSecurity(WIFI_AUTH_WPA_PSK);  // Kompatibel WPA/WPA2 router & MiFi
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_LIST[cred].ssid, WIFI_LIST[cred].pass);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 }
 
 // ===========================================================================
 // 7. MQTT
 // ===========================================================================
+void recalibrateBaseline() {
+  long totalMQ2 = 0;
+  long totalMQ135 = 0;
+  for (int i = 0; i < 10; i++) {
+    totalMQ2 += analogRead(MQ2_PIN);
+    totalMQ135 += analogRead(MQ135_PIN);
+    delay(50);
+  }
+  baselineMQ2 = totalMQ2 / 10;
+  baselineMQ135 = totalMQ135 / 10;
+  Serial.printf("[CALIBRATE] Baseline baru -> MQ-2: %d, MQ-135: %d\n",
+                baselineMQ2, baselineMQ135);
+}
+
+void onMqttMessage(char* topic, byte* payload, unsigned int length) {
+  (void)payload;
+  (void)length;
+  if (strcmp(topic, "aeroguard/room/control/calibrate") == 0) {
+    Serial.println("[MQTT] Perintah kalibrasi ulang diterima.");
+    recalibrateBaseline();
+  }
+}
+
 void connectMqtt() {
   if (mqtt.connected()) return;
-  if (WiFi.status() != WL_CONNECTED) return;   // tidak ada jaringan
+  if (WiFi.status() != WL_CONNECTED) return;
 
   static unsigned long lastTry = 0;
   if (lastTry != 0 && millis() - lastTry < 5000) return;
@@ -264,6 +242,7 @@ void connectMqtt() {
 
   if (mqtt.connect(clientId.c_str())) {
     Serial.println("MQTT terhubung.");
+    mqtt.subscribe("aeroguard/room/control/calibrate");
   } else {
     Serial.printf("MQTT gagal (state=%d)\n", mqtt.state());
   }
@@ -284,24 +263,66 @@ const char* classify(int smoke, int co) {
   return "AMAN";
 }
 
+void updateBaseline(int smoke, int co) {
+  if (smoke < baselineMQ2) {
+    int next = (baselineMQ2 * 9 + smoke) / 10;
+    baselineMQ2 = (next < baselineMQ2) ? next : (baselineMQ2 - 1);
+  }
+  if (co < baselineMQ135) {
+    int next = (baselineMQ135 * 9 + co) / 10;
+    baselineMQ135 = (next < baselineMQ135) ? next : (baselineMQ135 - 1);
+  }
+}
+
+int scaleToUi(int raw, int baseline, int offsetWarn, int offsetDanger,
+              int uiBase, int uiWarn, int uiDanger, int uiMax) {
+  int delta = raw - baseline;
+  if (delta <= 0) {
+    int val = uiBase + (delta * uiBase) / offsetWarn;
+    return (val < 5) ? 5 : val;
+  }
+  if (delta <= offsetWarn) {
+    return uiBase + (delta * (uiWarn - uiBase)) / offsetWarn;
+  }
+  if (delta <= offsetDanger) {
+    return uiWarn + ((delta - offsetWarn) * (uiDanger - uiWarn)) /
+                        (offsetDanger - offsetWarn);
+  }
+  int extra = ((delta - offsetDanger) * (uiDanger - uiWarn)) /
+              (offsetDanger - offsetWarn);
+  int val = uiDanger + extra;
+  return (val > uiMax) ? uiMax : val;
+}
+
 // ===========================================================================
 // 9. PUBLISH
 // ===========================================================================
 void publishSmoke(int smoke, int co, const char* status) {
-  StaticJsonDocument<384> doc;
-  doc["node_id"]     = NODE_ID;
-  doc["smoke_adc"]   = smoke;
-  doc["co_adc"]      = co;
-  doc["status"]      = status;
-  doc["preheated"]   = preheated;
-  doc["uptime_sec"]  = millis() / 1000;
-  doc["timestamp"]   = (unsigned long)time(nullptr);
+  int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
+                              OFFSET_BAHAYA_MQ2, 15, 200, 300, 1000);
+  int coScaled = scaleToUi(co, baselineMQ135, OFFSET_WASPADA_MQ135,
+                           OFFSET_BAHAYA_MQ135, 15, 100, 200, 500);
+
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+  JsonDocument doc;
+#else
+  StaticJsonDocument<512> doc;
+#endif
+  doc["node_id"]        = NODE_ID;
+  doc["smoke_adc"]      = smokeScaled;
+  doc["co_adc"]         = coScaled;
+  doc["smoke_raw_adc"]  = smoke;
+  doc["co_raw_adc"]     = co;
+  doc["status"]         = status;
+  doc["preheated"]      = preheated;
+  doc["uptime_sec"]     = millis() / 1000;
+  doc["timestamp"]      = (unsigned long)time(nullptr);
   doc["baseline_mq2"]   = baselineMQ2;
   doc["baseline_mq135"] = baselineMQ135;
 
-  char payload[384];
-  size_t len = serializeJson(doc, payload, sizeof(payload));
-  if (mqtt.publish("aeroguard/room/smoke", payload, len)) {
+  char payload[512];
+  serializeJson(doc, payload, sizeof(payload));
+  if (mqtt.publish("aeroguard/room/smoke", payload)) {
     Serial.printf("TX smoke  : %s\n", payload);
   } else {
     Serial.println("TX smoke gagal (MQTT terputus?)");
@@ -309,15 +330,19 @@ void publishSmoke(int smoke, int co, const char* status) {
 }
 
 void publishClimate(float suhu, float kelembaban) {
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+  JsonDocument doc;
+#else
   StaticJsonDocument<192> doc;
+#endif
   doc["node_id"]     = NODE_ID;
   doc["temperature"] = suhu;
   doc["humidity"]    = kelembaban;
   doc["timestamp"]   = (unsigned long)time(nullptr);
 
   char payload[192];
-  size_t len = serializeJson(doc, payload, sizeof(payload));
-  if (mqtt.publish("aeroguard/room/climate", payload, len)) {
+  serializeJson(doc, payload, sizeof(payload));
+  if (mqtt.publish("aeroguard/room/climate", payload)) {
     Serial.printf("TX climate: %s\n", payload);
   }
 }
@@ -340,17 +365,30 @@ void setup() {
   dht.begin();
   ledTest();
 
-  // WiFi mulai menyambung di latar; warm-up 15 s memberi waktu cukup.
+  // Log kode alasan spesifik jika WiFi gagal/putus saat mencoba konek
+  WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (wifiAttempting) {
+      Serial.printf("  [WiFi Detail] Putus, reason=%d\n", info.wifi_sta_disconnected.reason);
+    }
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+
+  // Mulai koneksi WiFi & sinkronisasi NTP
   serviceWifi();
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
   // --- Pemanasan: LED putih berkedip pelan ---
-  Serial.println("Memanaskan sensor (warm-up 15 detik)...");
+  Serial.println("Memanaskan sensor (warm-up 60 detik)...");
   unsigned long start = millis();
+  unsigned long lastBlink = 0;
   bool blink = false;
   while (millis() - start < WARMUP_MS) {
-    blink = !blink;
-    digitalWrite(LED_PUTIH, blink ? HIGH : LOW);
-    delay(500);
+    serviceWifi();
+    if (millis() - lastBlink >= 500) {
+      lastBlink = millis();
+      blink = !blink;
+      digitalWrite(LED_PUTIH, blink ? HIGH : LOW);
+    }
+    delay(10);
   }
   digitalWrite(LED_PUTIH, LOW);
 
@@ -377,12 +415,11 @@ void setup() {
   Serial.printf("  WiFi saat ini   : %s\n", wifiStatusName(WiFi.status()));
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  mqtt.setCallback(onMqttMessage);
   mqtt.setBufferSize(512);
   mqtt.setKeepAlive(30);
 
-  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-
-  preheated = true;   // backend mengabaikan paket saat preheated=false
+  preheated = true;
   lastSmoke = lastClimate = 0;
 }
 
@@ -414,10 +451,21 @@ void loop() {
   if (millis() - lastSmoke >= PUBLISH_MS) {
     lastSmoke = millis();
 
+    if (strcmp(status, "AMAN") == 0) {
+      updateBaseline(smoke, co);
+    }
+
+    int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
+                                OFFSET_BAHAYA_MQ2, 15, 200, 300, 1000);
+    int coScaled = scaleToUi(co, baselineMQ135, OFFSET_WASPADA_MQ135,
+                             OFFSET_BAHAYA_MQ135, 15, 100, 200, 500);
+
     float suhu = dht.readTemperature();
     float kelembaban = dht.readHumidity();
 
-    Serial.printf("[%lus] MQ-2 %d  MQ-135 %d  -> %s", millis() / 1000, smoke, co, status);
+    Serial.printf("[%lus] MQ-2 %d PPM (raw %d, base %d)  MQ-135 %d AQI (raw %d, base %d)  -> %s",
+                  millis() / 1000, smokeScaled, smoke, baselineMQ2,
+                  coScaled, co, baselineMQ135, status);
     if (!isnan(suhu) && !isnan(kelembaban)) {
       Serial.printf("  | %.1f C %.1f %%", suhu, kelembaban);
     } else {

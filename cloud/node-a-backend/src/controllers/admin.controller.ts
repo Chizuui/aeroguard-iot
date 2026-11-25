@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Request, Response } from 'express';
 
 import { pool } from '../db';
-import { validatePassword } from '../auth/token';
+import { validateEmail, validatePassword } from '../auth/token';
 
 type UserRow = {
   id: number;
@@ -138,5 +138,109 @@ export async function changeOwnPassword(req: Request, res: Response) {
   } catch (err) {
     console.error('[auth] changeOwnPassword gagal:', err);
     res.status(500).json({ message: 'Gagal mengubah kata sandi.' });
+  }
+}
+
+/** POST /api/v1/admin/users — buat akun baru oleh admin. */
+export async function createUser(req: Request, res: Response) {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  const password = String(req.body?.password ?? '');
+  const name = String(req.body?.name ?? '').trim().slice(0, 100);
+  const role = String(req.body?.role ?? 'viewer').toLowerCase();
+
+  const emailError = validateEmail(email);
+  if (emailError) return res.status(400).json({ message: emailError });
+  const passwordError = validatePassword(password);
+  if (passwordError) return res.status(400).json({ message: passwordError });
+  if (!['admin', 'viewer'].includes(role)) {
+    return res.status(400).json({ message: 'role harus "admin" atau "viewer"' });
+  }
+
+  try {
+    const [existing] = await pool.query<any[]>(
+      'SELECT 1 FROM users WHERE LOWER(email) = ? LIMIT 1',
+      [email],
+    );
+    if (existing.length > 0) {
+      return res.status(409).json({ message: 'Email ini sudah terdaftar.' });
+    }
+
+    const displayName = name || email.split('@')[0];
+    const hash = await bcrypt.hash(password, 10);
+    const [resInsert] = await pool.query<any>(
+      `INSERT INTO users (email, password_hash, display_name, role)
+       VALUES (?, ?, ?, ?)`,
+      [email, hash, displayName, role],
+    );
+    const id = resInsert.insertId as number;
+    console.log(`[admin] user baru ${email} (${role}) dibuat oleh ${req.user?.email}`);
+    return res.status(201).json({
+      uid: String(id),
+      id,
+      email,
+      name: displayName,
+      role,
+    });
+  } catch (err) {
+    console.error('[admin] createUser gagal:', err);
+    return res.status(500).json({ message: 'Gagal membuat akun baru.' });
+  }
+}
+
+/** PATCH /api/v1/admin/users/:uid/status — aktifkan atau nonaktifkan akun. */
+export async function setUserStatus(req: Request, res: Response) {
+  const targetId = Number(req.params.uid);
+  const disabled = Boolean(req.body?.disabled);
+
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return res.status(400).json({ message: 'ID pengguna tidak valid.' });
+  }
+  if (String(req.user?.id) === String(targetId) && disabled) {
+    return res.status(409).json({
+      message: 'Tidak dapat menonaktifkan akun sendiri.',
+    });
+  }
+
+  try {
+    const [updated] = await pool.query<any>(
+      'UPDATE users SET disabled = ? WHERE id = ?',
+      [disabled, targetId],
+    );
+    if (!updated.affectedRows) {
+      return res.status(404).json({ message: 'Pengguna tidak ditemukan.' });
+    }
+    console.log(`[admin] status uid=${targetId} disabled=${disabled} oleh ${req.user?.email}`);
+    return res.json({ uid: String(targetId), disabled });
+  } catch (err) {
+    console.error('[admin] setUserStatus gagal:', err);
+    return res.status(500).json({ message: 'Gagal mengubah status akun.' });
+  }
+}
+
+/** DELETE /api/v1/admin/users/:uid — hapus akun pengguna. */
+export async function deleteUser(req: Request, res: Response) {
+  const targetId = Number(req.params.uid);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return res.status(400).json({ message: 'ID pengguna tidak valid.' });
+  }
+  if (String(req.user?.id) === String(targetId)) {
+    return res.status(409).json({
+      message: 'Tidak dapat menghapus akun sendiri.',
+    });
+  }
+
+  try {
+    const [deleted] = await pool.query<any>(
+      'DELETE FROM users WHERE id = ?',
+      [targetId],
+    );
+    if (!deleted.affectedRows) {
+      return res.status(404).json({ message: 'Pengguna tidak ditemukan.' });
+    }
+    console.log(`[admin] uid=${targetId} dihapus oleh ${req.user?.email}`);
+    return res.json({ deleted: true, uid: String(targetId) });
+  } catch (err) {
+    console.error('[admin] deleteUser gagal:', err);
+    return res.status(500).json({ message: 'Gagal menghapus pengguna.' });
   }
 }

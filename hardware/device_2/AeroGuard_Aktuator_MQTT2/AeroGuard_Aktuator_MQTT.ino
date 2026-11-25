@@ -41,8 +41,7 @@ struct WifiCred {
 
 // Isi beberapa jaringan; ESP32 memilih yang terlihat dengan sinyal terkuat.
 WifiCred WIFI_LIST[] = {
-  {"chizui",         "GANTI_PASSWORD_WIFI"},
-  {"ShiZu Thinkpad", "GANTI_PASSWORD_WIFI"},
+  {"SKK - STUDENT",         ""},
 };
 const int WIFI_COUNT = sizeof(WIFI_LIST) / sizeof(WIFI_LIST[0]);
 

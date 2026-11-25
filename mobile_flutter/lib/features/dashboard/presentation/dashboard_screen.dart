@@ -114,9 +114,8 @@ class DashboardScreen extends StatelessWidget {
             const SectionHeader(title: 'Kontrol Aktuator'),
             _FanCard(state: state),
             const SizedBox(height: 10),
-            _PumpCard(state: state),
-            const SizedBox(height: 10),
             _SirenCard(state: state),
+            const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: safety.danger.withValues(alpha: 0.5)),
@@ -459,6 +458,7 @@ class _FanCardState extends State<_FanCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final on = widget.state.fanOn;
+    final canControl = widget.state.isAdmin;
 
     return Card(
       child: Padding(
@@ -475,7 +475,9 @@ class _FanCardState extends State<_FanCard> {
                   Text('Exhaust Fan (Relay)', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 2),
                   Text(
-                    on ? 'Aktif — manual override' : 'Otomatis aktif saat Bahaya',
+                    canControl
+                        ? (on ? 'Aktif — manual override' : 'Otomatis aktif saat Bahaya')
+                        : 'Hanya Admin yang dapat mengendalikan',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -490,60 +492,7 @@ class _FanCardState extends State<_FanCard> {
                 child: CircularProgressIndicator(strokeWidth: 2.2),
               )
             else
-              Switch(value: on, onChanged: _toggle),
-          ],
-        ),
-      ),
-    );
-  }
-}
-class _PumpCard extends StatelessWidget {
-  const _PumpCard({required this.state});
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final on = state.pumpOn;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            Icon(Icons.water_drop, size: 24, color: on ? const Color(0xFF1B6EF3) : theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Pompa Pemadam (Relay)', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    on ? 'Aktif menyemprotkan air' : 'Siaga otomatis saat Bahaya',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: on ? const Color(0xFF1B6EF3).withValues(alpha: 0.15) : theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: on ? const Color(0xFF1B6EF3) : theme.colorScheme.outlineVariant),
-              ),
-              child: Text(
-                on ? 'ON (MENYEMPROT)' : 'STANDBY',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: on ? const Color(0xFF1B6EF3) : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
+              Switch(value: on, onChanged: canControl ? _toggle : null),
           ],
         ),
       ),
@@ -570,6 +519,7 @@ class _SirenCardState extends State<_SirenCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final busy = widget.state.sirenTesting;
+    final canControl = widget.state.isAdmin;
 
     return Card(
       child: Padding(
@@ -586,7 +536,9 @@ class _SirenCardState extends State<_SirenCard> {
                   Text('Sirine Alarm Buzzer', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 2),
                   Text(
-                    widget.state.sirenOn ? 'Berbunyi sekarang' : 'Siaga otomatis',
+                    canControl
+                        ? (widget.state.sirenOn ? 'Berbunyi sekarang' : 'Siaga otomatis')
+                        : 'Hanya Admin yang dapat menguji',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -595,7 +547,7 @@ class _SirenCardState extends State<_SirenCard> {
               ),
             ),
             OutlinedButton(
-              onPressed: busy ? null : _test,
+              onPressed: (!canControl || busy) ? null : _test,
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 minimumSize: const Size(0, 40),

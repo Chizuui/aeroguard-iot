@@ -1,14 +1,16 @@
 {
-  "latest_version": "v2.5.3",
-  "version_code": 28,
+  "latest_version": "v2.5.4",
+  "version_code": 29,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-11-19",
+  "release_date": "2026-11-25",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 58.5,
   "changelog": [
-    "Sakelar kipas kini langsung merespons saat ditekan, tidak lagi menunggu hingga 3 detik",
-    "Status kipas di aplikasi selalu sesuai kondisi perangkat sebenarnya",
-    "Perbaikan sinkronisasi status aktuator saat perintah dikirim"
+    "Status Online/Offline Node 1 & Node 2 kini real-time dari broker MQTT",
+    "Tombol kalibrasi ulang baseline Node 1 terhubung langsung ke ESP32 via MQTT",
+    "Pembatasan akses (RBAC) admin/viewer pada kendali perangkat & pengaturan broker",
+    "Perbaikan Denah 3D (warna chip dinamis & status node) serta tema Dark Mode pada layar SOS",
+    "Default Mode Live otomatis dengan Client ID unik per HP agar tidak bentrok dengan web"
   ]
 }

@@ -32,6 +32,22 @@ class MqttService {
   TelemetrySnapshot _last = TelemetrySnapshot.empty;
   TelemetrySnapshot get last => _last;
 
+  DateTime? _node1LastSeen;
+  DateTime? _node2LastSeen;
+  bool? _node2LwtOnline;
+
+  bool get node1Online =>
+      _node1LastSeen != null &&
+      DateTime.now().difference(_node1LastSeen!) <= const Duration(seconds: 20);
+
+  bool get node2Online =>
+      (_node2LwtOnline ?? false) ||
+      (_node2LastSeen != null &&
+          DateTime.now().difference(_node2LastSeen!) <= const Duration(seconds: 20));
+
+  DateTime? get node1LastSeen => _node1LastSeen;
+  DateTime? get node2LastSeen => _node2LastSeen;
+
   void _emit(BrokerState next) {
     _state = next;
     if (!_states.isClosed) _states.add(next);
@@ -98,6 +114,9 @@ class MqttService {
   Future<void> disconnect() async {
     await _sub?.cancel();
     _sub = null;
+    _node1LastSeen = null;
+    _node2LastSeen = null;
+    _node2LwtOnline = null;
     final client = _client;
     _client = null;
     if (client != null) {
@@ -132,6 +151,7 @@ class MqttService {
     }
 
     if (topic == AppConfig.topicSmoke || topic == 'aeroguard/node1/sensors') {
+      _node1LastSeen = DateTime.now();
       final smoke = _num(json['smoke_adc'] ?? json['mq2']);
       final air = _num(json['co_adc'] ?? json['mq135']);
       final preheated = json['preheated'];
@@ -167,6 +187,15 @@ class MqttService {
       );
       _snapshots.add(_last);
     } else if (topic == AppConfig.topicClimate) {
+      final nid = '${json['node_id'] ?? ''}';
+      if (nid == 'ESP32-ACT-01' ||
+          json['fan_state'] != null ||
+          json['siren_state'] != null) {
+        _node2LastSeen = DateTime.now();
+      }
+      if (nid == 'ESP32-SENS-01') {
+        _node1LastSeen = DateTime.now();
+      }
       // Device 1 dan Device 2 sama-sama publish climate dengan field berbeda.
       // Jangan menimpa nilai lama dengan 0/false hanya karena field tidak ada.
       final temp = json['temperature'] != null || json['temp'] != null
@@ -202,6 +231,25 @@ class MqttService {
         level: level,
         receivedAt: DateTime.now(),
       );
+      _snapshots.add(_last);
+    } else if (topic == AppConfig.topicStatus) {
+      final onlineVal = json['online'];
+      final online = onlineVal == true || onlineVal == 'true' || onlineVal == 1;
+      final nid = '${json['node_id'] ?? ''}'.toUpperCase();
+      if (nid.contains('SENS')) {
+        if (online) {
+          _node1LastSeen = DateTime.now();
+        } else {
+          _node1LastSeen = null;
+        }
+      } else {
+        _node2LwtOnline = online;
+        if (online) {
+          _node2LastSeen = DateTime.now();
+        } else {
+          _node2LastSeen = null;
+        }
+      }
       _snapshots.add(_last);
     } else if (topic == 'aeroguard/actuator/control') {
       final fanVal = json['fan'];

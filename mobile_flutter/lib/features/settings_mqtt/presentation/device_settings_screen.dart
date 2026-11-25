@@ -140,13 +140,11 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
 
   Future<void> _calibrate() async {
     setState(() => _calibrating = true);
-    await Future<void>.delayed(const Duration(seconds: 2));
+    final message = await AppScope.read(context).triggerCalibrate();
     if (!mounted) return;
     setState(() => _calibrating = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Perintah pre-heating dikirim ke Node 1 (20 detik).'),
-      ),
+      SnackBar(content: Text(message)),
     );
   }
 
@@ -155,6 +153,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
     final state = AppScope.of(context);
     final theme = Theme.of(context);
     final safety = context.safety;
+    final canAdmin = state.isAdmin;
 
     return Scaffold(
       appBar: const AeroGuardAppBar(showBack: false),
@@ -186,10 +185,34 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       ),
                     ],
                   ),
+                  if (!canAdmin) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.lock_outline, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Mode baca saja: hanya Admin yang dapat mengubah konfigurasi broker atau mengendalikan perangkat.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   TextField(
                     controller: _hostCtrl,
-                    enabled: !_demoMode,
+                    enabled: canAdmin && !_demoMode,
                     decoration: const InputDecoration(
                       labelText: 'Broker Host',
                       hintText: 'broker.emqx.io atau 192.168.1.50',
@@ -201,7 +224,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       Expanded(
                         child: TextField(
                           controller: _portCtrl,
-                          enabled: !_demoMode,
+                          enabled: canAdmin && !_demoMode,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             labelText: 'Port',
@@ -213,7 +236,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       Expanded(
                         child: TextField(
                           controller: _clientCtrl,
-                          enabled: !_demoMode,
+                          enabled: canAdmin && !_demoMode,
                           decoration: const InputDecoration(
                             labelText: 'Client ID',
                             hintText: 'opsional',
@@ -225,7 +248,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _restCtrl,
-                    enabled: !_demoMode,
+                    enabled: canAdmin && !_demoMode,
                     keyboardType: TextInputType.url,
                     decoration: const InputDecoration(
                       labelText: 'REST API URL',
@@ -243,7 +266,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       style: theme.textTheme.bodySmall,
                     ),
                     value: _demoMode,
-                    onChanged: (value) => setState(() => _demoMode = value),
+                    onChanged: canAdmin ? (value) => setState(() => _demoMode = value) : null,
                   ),
                   if (_formError != null) ...[
                     Text(
@@ -276,7 +299,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       OutlinedButton(
-                        onPressed: (_testing || _demoMode) ? null : _test,
+                        onPressed: (!canAdmin || _testing || _demoMode) ? null : _test,
                         child: _testing
                             ? const SizedBox(
                                 width: 16,
@@ -288,20 +311,22 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       IconButton.outlined(
                         tooltip: 'Reset ke Domain Cloud (chizuui.com)',
                         icon: const Icon(Icons.restore, size: 18),
-                        onPressed: () {
-                          setState(() {
-                            _hostCtrl.text = AppConfig.defaultMqttHost;
-                            _portCtrl.text = '${AppConfig.defaultMqttPort}';
-                            _restCtrl.text = AppConfig.defaultRestUrl;
-                            _clientCtrl.clear();
-                          });
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Form direset ke konfigurasi Cloudflare.')),
-                          );
-                        },
+                        onPressed: !canAdmin
+                            ? null
+                            : () {
+                                setState(() {
+                                  _hostCtrl.text = AppConfig.defaultMqttHost;
+                                  _portCtrl.text = '${AppConfig.defaultMqttPort}';
+                                  _restCtrl.text = AppConfig.defaultRestUrl;
+                                  _clientCtrl.clear();
+                                });
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Form direset ke konfigurasi Cloudflare.')),
+                                );
+                              },
                       ),
                       FilledButton(
-                        onPressed: _saving ? null : _save,
+                        onPressed: (!canAdmin || _saving) ? null : _save,
                         child: _saving
                             ? const SizedBox(
                                 width: 18,
@@ -323,7 +348,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
           _NodeCard(
             node: state.nodes[0],
             action: FilledButton.tonal(
-              onPressed: _calibrating ? null : _calibrate,
+              onPressed: (!canAdmin || _calibrating) ? null : _calibrate,
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFF2C94C),
                 foregroundColor: const Color(0xFF4A3B00),
@@ -335,7 +360,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Kalibrasi & Pre-Heating Sensor (20s)'),
+                  : const Text('Kalibrasi Ulang Baseline Sensor'),
             ),
           ),
           const SizedBox(height: 12),
@@ -350,11 +375,13 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       side: BorderSide(color: safety.danger.withValues(alpha: 0.5)),
                       minimumSize: const Size.fromHeight(46),
                     ),
-                    onPressed: () async {
-                      final message = await state.triggerSirenTest();
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-                    },
+                    onPressed: !canAdmin
+                        ? null
+                        : () async {
+                            final message = await state.triggerSirenTest();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                          },
                     icon: const Icon(Icons.volume_up_outlined, size: 18),
                     label: const Text('Tes Sirine'),
                   ),
@@ -365,11 +392,13 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(46),
                     ),
-                    onPressed: () async {
-                      final message = await state.setFan(!state.fanOn);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-                    },
+                    onPressed: !canAdmin
+                        ? null
+                        : () async {
+                            final message = await state.setFan(!state.fanOn);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                          },
                     icon: const Icon(Icons.air, size: 18),
                     label: const Text('Putar Exhaust'),
                   ),

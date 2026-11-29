@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect width="900" height="560" fill="#0f172a"/>
+  <text x="450" y="45" text-anchor="middle" font-size="22" font-weight="700" fill="#f97316">I/O — DEVICE 1 (SENSOR NODE, ESP32)</text>
+
+  <!-- INPUT -->
+  <text x="190" y="85" text-anchor="middle" font-size="15" font-weight="700" fill="#38bdf8">INPUT</text>
+  <g fill="#1e293b" stroke="#475569" stroke-width="1.5">
+    <rect x="40" y="105" width="300" height="60" rx="8"/>
+    <rect x="40" y="185" width="300" height="60" rx="8"/>
+    <rect x="40" y="265" width="300" height="60" rx="8"/>
+    <rect x="40" y="345" width="300" height="60" rx="8"/>
+  </g>
+  <g fill="#e2e8f0" text-anchor="middle">
+    <text x="190" y="130" font-size="15" font-weight="700">MQ-2 (gas)</text>
+    <text x="190" y="152" font-size="12">GPIO 34 · ADC analog</text>
+    <text x="190" y="210" font-size="15" font-weight="700">Flame sensor (IR)</text>
+    <text x="190" y="232" font-size="12">GPIO 35 · ADC analog</text>
+    <text x="190" y="290" font-size="15" font-weight="700">DHT22 (suhu &amp; kelembapan)</text>
+    <text x="190" y="312" font-size="12">GPIO 4 · digital</text>
+    <text x="190" y="370" font-size="15" font-weight="700">WiFi + NTP + MQTT in</text>
+    <text x="190" y="392" font-size="12">subscribe control/calibrate</text>
+  </g>
+
+  <!-- proses -->
+  <rect x="380" y="200" width="150" height="120" rx="10" fill="#1e3a5f" stroke="#38bdf8" stroke-width="2"/>
+  <text x="455" y="240" text-anchor="middle" font-size="15" font-weight="700" fill="#f8fafc">ESP32</text>
+  <text x="455" y="262" text-anchor="middle" font-size="12" fill="#bae6fd">filter 15 sampel</text>
+  <text x="455" y="280" text-anchor="middle" font-size="12" fill="#bae6fd">baseline · status</text>
+  <text x="455" y="298" text-anchor="middle" font-size="12" fill="#bae6fd">smoke_ppm</text>
+
+  <g stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arr)">
+    <line x1="340" y1="135" x2="380" y2="230"/>
+    <line x1="340" y1="215" x2="380" y2="240"/>
+    <line x1="340" y1="295" x2="380" y2="270"/>
+    <line x1="340" y1="375" x2="380" y2="300"/>
+  </g>
+
+  <!-- OUTPUT -->
+  <text x="710" y="85" text-anchor="middle" font-size="15" font-weight="700" fill="#22c55e">OUTPUT</text>
+  <g fill="#1e293b" stroke="#475569" stroke-width="1.5">
+    <rect x="560" y="105" width="300" height="60" rx="8"/>
+    <rect x="560" y="185" width="300" height="60" rx="8"/>
+    <rect x="560" y="265" width="300" height="60" rx="8"/>
+    <rect x="560" y="345" width="300" height="60" rx="8"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="710" y="130" font-size="15" font-weight="700" fill="#ef4444">LED merah</text>
+    <text x="710" y="152" font-size="12" fill="#e2e8f0">GPIO 25 · BAHAYA</text>
+    <text x="710" y="210" font-size="15" font-weight="700" fill="#f59e0b">LED kuning</text>
+    <text x="710" y="232" font-size="12" fill="#e2e8f0">GPIO 26 · WASPADA</text>
+    <text x="710" y="290" font-size="15" font-weight="700" fill="#22c55e">LED putih</text>
+    <text x="710" y="312" font-size="12" fill="#e2e8f0">GPIO 27 · AMAN · warm-up</text>
+    <text x="710" y="370" font-size="15" font-weight="700" fill="#38bdf8">MQTT out</text>
+    <text x="710" y="392" font-size="12" fill="#e2e8f0">smoke tiap 2 s · climate tiap 3 s</text>
+  </g>
+  <g stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arr)">
+    <line x1="530" y1="230" x2="560" y2="135"/>
+    <line x1="530" y1="240" x2="560" y2="215"/>
+    <line x1="530" y1="270" x2="560" y2="295"/>
+    <line x1="530" y1="300" x2="560" y2="375"/>
+  </g>
+
+  <text x="450" y="500" text-anchor="middle" font-size="13" fill="#e2e8f0">Topik: aeroguard/room/smoke · aeroguard/room/climate · subscribe aeroguard/room/control/calibrate</text>
+  <text x="450" y="525" text-anchor="middle" font-size="12" fill="#94a3b8">Sumber: hardware/device_1/AeroGuard_Sensor_MQTT.ino (versi terbaru)</text>
+</svg>

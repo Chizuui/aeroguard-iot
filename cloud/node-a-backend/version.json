@@ -1,13 +1,12 @@
 {
-  "latest_version": "v2.5.6",
-  "version_code": 31,
+  "latest_version": "v2.5.7",
+  "version_code": 32,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-11-27",
+  "release_date": "2026-11-30",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 23.6,
   "changelog": [
-    "Tampilan Material 3 Selective Expressive: kontras tonal lebih jelas, angka tabular stabil, animasi gauge halus, serta shape morphing pada Hero & kontrol kipas",
-    "Ukuran APK dipangkas menjadi 23.6 MB (dari 58.5 MB) dengan build khusus arm64"
+    "Koneksi broker MQTT kini memakai akun login Anda: pengguna viewer hanya bisa memantau, kendali kipas, sirine, dan kalibrasi hanya untuk admin"
   ]
 }

@@ -53,7 +53,7 @@ class FloorplanViewScreen extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       StatusPill(label: 'Asap: ${live.smokePpm} PPM', level: smokeLevel),
-                      StatusPill(label: 'Udara: ${live.airAqi} AQI', level: airLevel),
+                      StatusPill(label: 'Api: ${live.airAqi} %', level: airLevel),
                       StatusPill(
                         label: 'Suhu: ${live.temperature.toStringAsFixed(1)}°C',
                         level: tempLevel,
@@ -104,7 +104,7 @@ class FloorplanViewScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   _NodeLegend(
                     color: node1Online ? const Color(0xFF1B6EF3) : safety.danger,
-                    text: 'Node 1: ESP32-SENS-01 (MQ-2, MQ-135, DHT22)',
+                    text: 'Node 1: ESP32-SENS-01 (MQ-2, Flame Sensor IR, DHT22)',
                   ),
                   const SizedBox(height: 8),
                   _NodeLegend(

@@ -203,7 +203,7 @@ class WebFloorplanView extends StatelessWidget {
                       level: smokeLevel,
                     ),
                     StatusPill(
-                      label: 'Udara: ${live.airAqi} AQI',
+                      label: 'Api: ${live.airAqi} %',
                       level: airLevel,
                     ),
                     StatusPill(

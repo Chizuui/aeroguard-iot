@@ -129,7 +129,7 @@ class AppState extends ChangeNotifier {
           id: 'node-1',
           name: 'Node 1 — ESP32-SENS-01',
           role: 'Sensor Gas, Asap & Suhu',
-          pins: 'MQ-2 (GPIO 34), MQ-135 (GPIO 35), DHT22 (GPIO 4), LED RGB',
+          pins: 'MQ-2 (GPIO 34), Flame Sensor (GPIO 35), DHT22 (GPIO 4), LED RGB',
           online: _demoMode ? true : mqtt.node1Online,
           rssi: 0,
         ),
@@ -229,7 +229,7 @@ class AppState extends ChangeNotifier {
       tick++;
       final wave = sin(tick / 9) * 0.5 + 0.5; // 0..1
       final smoke = (70 + wave * 260 + rng.nextDouble() * 12).round();
-      final air = (30 + wave * 90 + rng.nextDouble() * 6).round();
+      final air = wave > 0.85 ? (65 + rng.nextInt(25)) : rng.nextInt(12);
       final temp = 27.5 + wave * 6 + rng.nextDouble();
       final humidity = 60 - wave * 8 + rng.nextDouble();
 

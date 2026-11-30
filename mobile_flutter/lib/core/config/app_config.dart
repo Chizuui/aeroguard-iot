@@ -2,7 +2,7 @@
 /// "Perangkat" tab (persisted with shared_preferences).
 class AppConfig {
   static const String appName = 'AeroGuard';
-  static const String appVersion = 'v2.5.4';
+  static const String appVersion = 'v2.5.6';
   static const String tagline = 'Sistem Pemantauan & Proteksi Kebakaran IoT';
   static const String roomLabel = 'Ruang Utama • Lantai 1';
 
@@ -33,9 +33,9 @@ class AppConfig {
   static const double smokeDanger = 300;
   static const double smokeGaugeMax = 1000;
 
-  static const double airWarning = 100;
-  static const double airDanger = 200;
-  static const double airGaugeMax = 500;
+  static const double airWarning = 30;
+  static const double airDanger = 60;
+  static const double airGaugeMax = 100;
 
   static const double tempWarning = 35;
   static const double tempDanger = 50;

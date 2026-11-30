@@ -84,16 +84,20 @@ extension SafetyColorsX on BuildContext {
 
 class AeroGuardTheme {
   static const _seed = Color(0xFF1B6EF3);
-  static final BorderRadius cardRadius = BorderRadius.circular(28);
+  static final BorderRadius heroRadius = BorderRadius.circular(32);
+  static final BorderRadius cardRadius = BorderRadius.circular(26);
+  static const Duration expressiveDuration = Duration(milliseconds: 360);
+  static const Curve expressiveCurve = Curves.easeOutCubic;
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: _seed,
       brightness: Brightness.light,
     ).copyWith(
-      surface: const Color(0xFFF8F9FA),
+      surface: const Color(0xFFF3F6FB),
       surfaceContainerLowest: Colors.white,
-      outlineVariant: const Color(0xFFE3E5E8),
+      surfaceContainerLow: const Color(0xFFEBF0F8),
+      outlineVariant: const Color(0xFFDCE2EC),
     );
 
     final base = ThemeData(
@@ -169,13 +173,21 @@ class AeroGuardTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 76,
-        indicatorColor: scheme.primaryContainer.withValues(alpha: 0.55),
+        indicatorColor: scheme.primaryContainer.withValues(alpha: 0.7),
+        indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => base.textTheme.labelSmall?.copyWith(
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
             color: states.contains(WidgetState.selected) ? scheme.primary : scheme.onSurfaceVariant,
           ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          shape: const StadiumBorder(),
+          selectedBackgroundColor: scheme.primaryContainer,
+          selectedForegroundColor: scheme.primary,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -187,12 +199,13 @@ class AeroGuardTheme {
   }
 
   static TextTheme _textTheme(TextTheme base) {
-    // Tight, high-contrast heading scale close to the reference screens.
+    // Tight, high-contrast heading scale with tabular figures for live numbers.
+    const tabular = [FontFeature.tabularFigures()];
     return base.copyWith(
-      displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1),
-      headlineMedium: base.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.6),
-      headlineSmall: base.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
-      titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.2),
+      displaySmall: base.displaySmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1, fontFeatures: tabular),
+      headlineMedium: base.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.6, fontFeatures: tabular),
+      headlineSmall: base.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4, fontFeatures: tabular),
+      titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.2, fontFeatures: tabular),
       titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       bodyLarge: base.bodyLarge?.copyWith(height: 1.45),
       bodyMedium: base.bodyMedium?.copyWith(height: 1.45),
@@ -205,9 +218,10 @@ class AeroGuardTheme {
       seedColor: _seed,
       brightness: Brightness.dark,
     ).copyWith(
-      surface: const Color(0xFF0D1117),
-      surfaceContainerLowest: const Color(0xFF161B22),
-      outlineVariant: const Color(0xFF30363D),
+      surface: const Color(0xFF0B0F17),
+      surfaceContainerLowest: const Color(0xFF141A24),
+      surfaceContainerLow: const Color(0xFF1B2332),
+      outlineVariant: const Color(0xFF2B3445),
     );
     final base = ThemeData(
       useMaterial3: true,

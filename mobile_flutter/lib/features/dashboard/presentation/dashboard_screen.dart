@@ -56,16 +56,16 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _SensorCard(
-                    icon: Icons.cloud_outlined,
-                    model: 'MQ-135',
-                    label: 'KUALITAS UDARA',
+                    icon: Icons.local_fire_department,
+                    model: 'FLAME',
+                    label: 'SENSOR API IR',
                     value: live.airAqi.toDouble(),
                     max: AppConfig.airGaugeMax,
-                    unit: 'AQI',
-                    color: const Color(0xFF2E7D32),
+                    unit: '%',
+                    color: const Color(0xFFE65100),
                     warningThreshold: AppConfig.airWarning,
                     dangerThreshold: AppConfig.airDanger,
-                    statusLabel: _airLabel(live.airAqi.toDouble()),
+                    statusLabel: _flameLabel(live.airAqi.toDouble()),
                     statusLevel: TelemetrySnapshot.classify(
                       smoke: 0,
                       air: live.airAqi.toDouble(),
@@ -140,10 +140,10 @@ String _smokeLabel(double smoke) {
   return 'Normal (<300 PPM)';
 }
 
-String _airLabel(double air) {
-  if (air >= AppConfig.airDanger) return 'Tercemar (>200 AQI)';
-  if (air >= AppConfig.airWarning) return 'Perlu Ventilasi';
-  return 'Udara Bersih';
+String _flameLabel(double flamePct) {
+  if (flamePct >= AppConfig.airDanger) return 'API TERDETEKSI!';
+  if (flamePct >= AppConfig.airWarning) return 'Cahaya IR Terdeteksi';
+  return 'Aman (Tidak Ada Api)';
 }
 
 class _SafetyOverviewCard extends StatelessWidget {
@@ -174,18 +174,31 @@ class _SafetyOverviewCard extends StatelessWidget {
       HazardLevel.danger => Icons.local_fire_department,
     };
 
-    return Container(
+    return AnimatedContainer(
+      duration: AeroGuardTheme.expressiveDuration,
+      curve: AeroGuardTheme.expressiveCurve,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: context.hazardContainer(level),
-        borderRadius: AeroGuardTheme.cardRadius,
+        borderRadius: AeroGuardTheme.heroRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 26, color: color),
+              AnimatedContainer(
+                duration: AeroGuardTheme.expressiveDuration,
+                curve: AeroGuardTheme.expressiveCurve,
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(
+                    level == HazardLevel.safe ? 14 : 999,
+                  ),
+                ),
+                child: Icon(icon, size: 24, color: color),
+              ),
               const Spacer(),
               Text(
                 state.settings.demoMode ? 'Mode Demo • 24 Jam' : 'Sistem Aktif',
@@ -461,11 +474,32 @@ class _FanCardState extends State<_FanCard> {
     final canControl = widget.state.isAdmin;
 
     return Card(
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: AnimatedContainer(
+        duration: AeroGuardTheme.expressiveDuration,
+        curve: AeroGuardTheme.expressiveCurve,
+        color: on
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.32)
+            : Colors.transparent,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            Icon(Icons.mode_fan_off_outlined, size: 24, color: theme.colorScheme.primary),
+            AnimatedContainer(
+              duration: AeroGuardTheme.expressiveDuration,
+              curve: AeroGuardTheme.expressiveCurve,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: on
+                    ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                    : theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(on ? 999 : 12),
+              ),
+              child: Icon(
+                on ? Icons.air : Icons.mode_fan_off_outlined,
+                size: 22,
+                color: on ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

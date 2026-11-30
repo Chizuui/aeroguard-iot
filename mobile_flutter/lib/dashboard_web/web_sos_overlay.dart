@@ -31,7 +31,7 @@ class WebSosBanner extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'BAHAYA KEBAKARAN TERDETEKSI • Asap ${live.smokePpm} PPM • CO ${live.airAqi} AQI • Suhu ${live.temperature.toStringAsFixed(1)} °C',
+                'BAHAYA KEBAKARAN TERDETEKSI • Asap ${live.smokePpm} PPM • Api ${live.airAqi} % • Suhu ${live.temperature.toStringAsFixed(1)} °C',
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
@@ -159,7 +159,7 @@ class _WebSosDialogState extends State<_WebSosDialog> {
                     Row(
                       children: [
                         Expanded(child: _SosMetric(label: 'Asap MQ-2', value: '${live.smokePpm} PPM')),
-                        Expanded(child: _SosMetric(label: 'Udara MQ-135', value: '${live.airAqi} AQI')),
+                        Expanded(child: _SosMetric(label: 'Sensor Api IR', value: '${live.airAqi} %')),
                       ],
                     ),
                     const SizedBox(height: 10),

@@ -1,16 +1,13 @@
 {
-  "latest_version": "v2.5.4",
-  "version_code": 29,
+  "latest_version": "v2.5.6",
+  "version_code": 31,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-11-25",
+  "release_date": "2026-11-27",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
-  "file_size_mb": 58.5,
+  "file_size_mb": 23.6,
   "changelog": [
-    "Status Online/Offline Node 1 & Node 2 kini real-time dari broker MQTT",
-    "Tombol kalibrasi ulang baseline Node 1 terhubung langsung ke ESP32 via MQTT",
-    "Pembatasan akses (RBAC) admin/viewer pada kendali perangkat & pengaturan broker",
-    "Perbaikan Denah 3D (warna chip dinamis & status node) serta tema Dark Mode pada layar SOS",
-    "Default Mode Live otomatis dengan Client ID unik per HP agar tidak bentrok dengan web"
+    "Tampilan Material 3 Selective Expressive: kontras tonal lebih jelas, angka tabular stabil, animasi gauge halus, serta shape morphing pada Hero & kontrol kipas",
+    "Ukuran APK dipangkas menjadi 23.6 MB (dari 58.5 MB) dengan build khusus arm64"
   ]
 }

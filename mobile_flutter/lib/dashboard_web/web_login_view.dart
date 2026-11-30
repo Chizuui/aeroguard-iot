@@ -359,7 +359,7 @@ class _BrandOverviewPanel extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          'Pantau sensor asap MQ-2, kualitas udara MQ-135, suhu & kelembapan DHT22 secara real-time, kendalikan aktuator, dan kelola akses pengguna langsung dari browser.',
+          'Pantau sensor asap MQ-2, sensor api Flame IR, suhu & kelembapan DHT22 secara real-time, kendalikan aktuator, dan kelola akses pengguna langsung dari browser.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
             height: 1.5,
@@ -371,7 +371,7 @@ class _BrandOverviewPanel extends StatelessWidget {
           runSpacing: 10,
           children: const [
             _FeatureChip(icon: Icons.air, label: 'MQ-2 Asap & LPG'),
-            _FeatureChip(icon: Icons.cloud_outlined, label: 'MQ-135 AQI'),
+            _FeatureChip(icon: Icons.local_fire_department, label: 'Flame Sensor IR'),
             _FeatureChip(icon: Icons.thermostat, label: 'DHT22 Suhu & RH'),
             _FeatureChip(icon: Icons.notifications_active_outlined, label: 'Alert SOS & Audio'),
           ],

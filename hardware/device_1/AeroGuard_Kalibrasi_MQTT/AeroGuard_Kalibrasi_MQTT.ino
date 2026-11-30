@@ -3,12 +3,12 @@
  * =============================================================
  * Board: ESP32 DevKitC V4 (WROOM-32D)
  * Hardware:
- *   MQ-2       -> GPIO 34   (ADC1)
- *   MQ-135     -> GPIO 35   (ADC1)
- *   DHT22      -> GPIO 4
- *   LED merah  -> GPIO 5
- *   LED kuning -> GPIO 26
- *   LED putih  -> GPIO 25
+ *   MQ-2          -> GPIO 34   (ADC1)
+ *   Flame Sensor  -> GPIO 35   (ADC1, IR active-LOW AO/DO)
+ *   DHT22         -> GPIO 4
+ *   LED merah     -> GPIO 5
+ *   LED kuning    -> GPIO 26
+ *   LED putih     -> GPIO 25
  *
  * Library Arduino IDE:
  *   - PubSubClient      (Nick O'Leary)
@@ -40,7 +40,7 @@ const bool PUBLISH_CLIMATE = true;
 // 2. PIN HARDWARE
 // ===========================================================================
 #define MQ2_PIN     34
-#define MQ135_PIN   35
+#define FLAME_PIN   35
 #define DHTPIN      4
 #define DHTTYPE     DHT22
 
@@ -51,10 +51,10 @@ const bool PUBLISH_CLIMATE = true;
 // ===========================================================================
 // 3. KALIBRASI & THRESHOLD
 // ===========================================================================
-const int OFFSET_WASPADA_MQ2   = 350;
-const int OFFSET_BAHAYA_MQ2    = 1000;
-const int OFFSET_WASPADA_MQ135 = 300;
-const int OFFSET_BAHAYA_MQ135  = 750;
+const int OFFSET_WASPADA_MQ2 = 350;
+const int OFFSET_BAHAYA_MQ2  = 1000;
+const int FLAME_WASPADA_PCT  = 30;
+const int FLAME_BAHAYA_PCT   = 60;
 
 const unsigned long WARMUP_MS     = 60000;
 const unsigned long PUBLISH_MS    = 2000;
@@ -70,9 +70,8 @@ DHT dht(DHTPIN, DHTTYPE);
 WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
 
-int baselineMQ2   = 0;
-int baselineMQ135 = 0;
-bool preheated    = false;
+int baselineMQ2 = 0;
+bool preheated  = false;
 
 struct MovingAverage {
   int buf[FILTER_SAMPLES] = {0};
@@ -90,7 +89,7 @@ struct MovingAverage {
 };
 
 MovingAverage smokeFilter;
-MovingAverage coFilter;
+MovingAverage flameFilter;
 
 unsigned long lastSmoke   = 0;
 unsigned long lastClimate = 0;
@@ -208,16 +207,12 @@ void serviceWifi() {
 // ===========================================================================
 void recalibrateBaseline() {
   long totalMQ2 = 0;
-  long totalMQ135 = 0;
   for (int i = 0; i < 10; i++) {
     totalMQ2 += analogRead(MQ2_PIN);
-    totalMQ135 += analogRead(MQ135_PIN);
     delay(50);
   }
   baselineMQ2 = totalMQ2 / 10;
-  baselineMQ135 = totalMQ135 / 10;
-  Serial.printf("[CALIBRATE] Baseline baru -> MQ-2: %d, MQ-135: %d\n",
-                baselineMQ2, baselineMQ135);
+  Serial.printf("[CALIBRATE] Baseline baru -> MQ-2: %d\n", baselineMQ2);
 }
 
 void onMqttMessage(char* topic, byte* payload, unsigned int length) {
@@ -249,28 +244,26 @@ void connectMqtt() {
 }
 
 // ===========================================================================
-// 8. KLASIFIKASI
+// 8. KLASIFIKASI & SKALA
 // ===========================================================================
-const char* classify(int smoke, int co) {
-  if (smoke > baselineMQ2 + OFFSET_BAHAYA_MQ2 ||
-      co    > baselineMQ135 + OFFSET_BAHAYA_MQ135) {
+int flameToPercent(int raw) {
+  return map(constrain(raw, 0, 4095), 4095, 0, 0, 100);
+}
+
+const char* classify(int smoke, int flamePct) {
+  if (smoke > baselineMQ2 + OFFSET_BAHAYA_MQ2 || flamePct >= FLAME_BAHAYA_PCT) {
     return "BAHAYA";
   }
-  if (smoke > baselineMQ2 + OFFSET_WASPADA_MQ2 ||
-      co    > baselineMQ135 + OFFSET_WASPADA_MQ135) {
+  if (smoke > baselineMQ2 + OFFSET_WASPADA_MQ2 || flamePct >= FLAME_WASPADA_PCT) {
     return "WASPADA";
   }
   return "AMAN";
 }
 
-void updateBaseline(int smoke, int co) {
+void updateBaseline(int smoke) {
   if (smoke < baselineMQ2) {
     int next = (baselineMQ2 * 9 + smoke) / 10;
     baselineMQ2 = (next < baselineMQ2) ? next : (baselineMQ2 - 1);
-  }
-  if (co < baselineMQ135) {
-    int next = (baselineMQ135 * 9 + co) / 10;
-    baselineMQ135 = (next < baselineMQ135) ? next : (baselineMQ135 - 1);
   }
 }
 
@@ -297,11 +290,9 @@ int scaleToUi(int raw, int baseline, int offsetWarn, int offsetDanger,
 // ===========================================================================
 // 9. PUBLISH
 // ===========================================================================
-void publishSmoke(int smoke, int co, const char* status) {
+void publishSmoke(int smoke, int flameRaw, int flamePct, const char* status) {
   int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
                               OFFSET_BAHAYA_MQ2, 15, 200, 300, 1000);
-  int coScaled = scaleToUi(co, baselineMQ135, OFFSET_WASPADA_MQ135,
-                           OFFSET_BAHAYA_MQ135, 15, 100, 200, 500);
 
 #if ARDUINOJSON_VERSION_MAJOR >= 7
   JsonDocument doc;
@@ -310,15 +301,16 @@ void publishSmoke(int smoke, int co, const char* status) {
 #endif
   doc["node_id"]        = NODE_ID;
   doc["smoke_adc"]      = smokeScaled;
-  doc["co_adc"]         = coScaled;
+  doc["co_adc"]         = flamePct; // dipertahankan untuk kompatibilitas DB/backend
+  doc["flame_pct"]      = flamePct;
+  doc["flame_detected"] = (flamePct >= FLAME_BAHAYA_PCT);
+  doc["flame_raw_adc"]  = flameRaw;
   doc["smoke_raw_adc"]  = smoke;
-  doc["co_raw_adc"]     = co;
   doc["status"]         = status;
   doc["preheated"]      = preheated;
   doc["uptime_sec"]     = millis() / 1000;
   doc["timestamp"]      = (unsigned long)time(nullptr);
   doc["baseline_mq2"]   = baselineMQ2;
-  doc["baseline_mq135"] = baselineMQ135;
 
   char payload[512];
   serializeJson(doc, payload, sizeof(payload));
@@ -353,10 +345,10 @@ void publishClimate(float suhu, float kelembaban) {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n=== AeroGuard Device 1 — Sensor + Kalibrasi + MQTT ===");
+  Serial.println("\n=== AeroGuard Device 1 — MQ-2 + Flame Sensor + MQTT ===");
 
   pinMode(MQ2_PIN, INPUT);
-  pinMode(MQ135_PIN, INPUT);
+  pinMode(FLAME_PIN, INPUT);
   pinMode(LED_MERAH, OUTPUT);
   pinMode(LED_KUNING, OUTPUT);
   pinMode(LED_PUTIH, OUTPUT);
@@ -376,8 +368,8 @@ void setup() {
   serviceWifi();
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
-  // --- Pemanasan: LED putih berkedip pelan ---
-  Serial.println("Memanaskan sensor (warm-up 60 detik)...");
+  // --- Pemanasan MQ-2: LED putih berkedip pelan ---
+  Serial.println("Memanaskan sensor MQ-2 (warm-up 60 detik)...");
   unsigned long start = millis();
   unsigned long lastBlink = 0;
   bool blink = false;
@@ -392,26 +384,21 @@ void setup() {
   }
   digitalWrite(LED_PUTIH, LOW);
 
-  // --- Auto-baseline: rata-rata 10 sampel udara bersih ---
+  // --- Auto-baseline MQ-2: rata-rata 10 sampel udara bersih ---
   long totalMQ2 = 0;
-  long totalMQ135 = 0;
   for (int i = 0; i < 10; i++) {
-    totalMQ2   += analogRead(MQ2_PIN);
-    totalMQ135 += analogRead(MQ135_PIN);
+    totalMQ2 += analogRead(MQ2_PIN);
     delay(100);
   }
-  baselineMQ2   = totalMQ2 / 10;
-  baselineMQ135 = totalMQ135 / 10;
+  baselineMQ2 = totalMQ2 / 10;
 
   Serial.println("Kalibrasi selesai.");
   Serial.printf("  Baseline MQ-2   : %d  (waspada > %d, bahaya > %d)\n",
                 baselineMQ2,
                 baselineMQ2 + OFFSET_WASPADA_MQ2,
                 baselineMQ2 + OFFSET_BAHAYA_MQ2);
-  Serial.printf("  Baseline MQ-135 : %d  (waspada > %d, bahaya > %d)\n",
-                baselineMQ135,
-                baselineMQ135 + OFFSET_WASPADA_MQ135,
-                baselineMQ135 + OFFSET_BAHAYA_MQ135);
+  Serial.printf("  Flame Sensor    : GPIO %d (waspada >= %d%%, bahaya >= %d%%)\n",
+                FLAME_PIN, FLAME_WASPADA_PCT, FLAME_BAHAYA_PCT);
   Serial.printf("  WiFi saat ini   : %s\n", wifiStatusName(WiFi.status()));
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
@@ -433,10 +420,10 @@ void loop() {
 
   // --- Baca sensor ---
   int mq2Raw   = analogRead(MQ2_PIN);
-  int mq135Raw = analogRead(MQ135_PIN);
-  int smoke = smokeFilter.push(mq2Raw);
-  int co    = coFilter.push(mq135Raw);
-  const char* status = classify(smoke, co);
+  int flameRaw = flameFilter.push(analogRead(FLAME_PIN));
+  int smoke    = smokeFilter.push(mq2Raw);
+  int flamePct = flameToPercent(flameRaw);
+  const char* status = classify(smoke, flamePct);
 
   // --- LED mengikuti status ---
   if (strcmp(status, "BAHAYA") == 0) {
@@ -452,20 +439,18 @@ void loop() {
     lastSmoke = millis();
 
     if (strcmp(status, "AMAN") == 0) {
-      updateBaseline(smoke, co);
+      updateBaseline(smoke);
     }
 
     int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
                                 OFFSET_BAHAYA_MQ2, 15, 200, 300, 1000);
-    int coScaled = scaleToUi(co, baselineMQ135, OFFSET_WASPADA_MQ135,
-                             OFFSET_BAHAYA_MQ135, 15, 100, 200, 500);
 
     float suhu = dht.readTemperature();
     float kelembaban = dht.readHumidity();
 
-    Serial.printf("[%lus] MQ-2 %d PPM (raw %d, base %d)  MQ-135 %d AQI (raw %d, base %d)  -> %s",
+    Serial.printf("[%lus] MQ-2 %d PPM (raw %d, base %d)  Flame %d%% (raw %d)  -> %s",
                   millis() / 1000, smokeScaled, smoke, baselineMQ2,
-                  coScaled, co, baselineMQ135, status);
+                  flamePct, flameRaw, status);
     if (!isnan(suhu) && !isnan(kelembaban)) {
       Serial.printf("  | %.1f C %.1f %%", suhu, kelembaban);
     } else {
@@ -474,7 +459,7 @@ void loop() {
     Serial.println();
 
     if (mqtt.connected()) {
-      publishSmoke(smoke, co, status);
+      publishSmoke(smoke, flameRaw, flamePct, status);
 
       if (PUBLISH_CLIMATE && !isnan(suhu) && !isnan(kelembaban) &&
           millis() - lastClimate >= CLIMATE_MS) {

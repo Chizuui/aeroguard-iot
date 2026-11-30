@@ -21,10 +21,10 @@ TOPIC_SMOKE = "aeroguard/room/smoke"
 TOPIC_CLIMATE = "aeroguard/room/climate"
 
 
-def classify(smoke: int, co: int, temp: float) -> str:
-    if smoke >= 300 or co >= 200 or temp >= 50:
+def classify(smoke: int, flame: int, temp: float) -> str:
+    if smoke >= 300 or flame >= 60 or temp >= 50:
         return "BAHAYA"
-    if smoke >= 200 or co >= 100 or temp >= 35:
+    if smoke >= 200 or flame >= 30 or temp >= 35:
         return "WASPADA"
     return "AMAN"
 
@@ -64,30 +64,30 @@ def main() -> None:
                 rnd = random.random()
                 if rnd < 0.15:  # 15% peluang bahaya spike
                     smoke = random.randint(310, 520)
-                    co = random.randint(210, 320)
+                    flame = random.randint(60, 100)
                     temp = round(random.uniform(50.0, 58.0), 1)
                 elif rnd < 0.35:  # 20% peluang waspada
                     smoke = random.randint(200, 290)
-                    co = random.randint(100, 195)
+                    flame = random.randint(30, 58)
                     temp = round(random.uniform(35.0, 48.0), 1)
                 else:  # 65% kondisi normal bervariasi
                     smoke = random.randint(50, 190)
-                    co = random.randint(20, 85)
+                    flame = random.randint(0, 20)
                     temp = round(random.uniform(25.0, 33.5), 1)
             elif args.scenario == "danger":
                 smoke = int(320 + wave * 120 + random.random() * 15)
-                co = int(210 + wave * 60)
+                flame = int(60 + wave * 35)
                 temp = round(51.0 + wave * 4, 1)
             elif args.scenario == "warning":
                 smoke = int(205 + wave * 60)
-                co = int(105 + wave * 30)
+                flame = int(30 + wave * 25)
                 temp = round(36.0 + wave * 4, 1)
             else:
                 smoke = int(70 + wave * 110 + random.random() * 10)
-                co = int(30 + wave * 45)
+                flame = int(2 + wave * 15)
                 temp = round(27.5 + wave * 5 + random.random(), 1)
             humidity = round(60 - wave * 8 + random.random(), 1)
-            status = classify(smoke, co, temp)
+            status = classify(smoke, flame, temp)
             now = int(time.time())
 
             client.publish(
@@ -96,7 +96,10 @@ def main() -> None:
                     {
                         "node_id": "ESP32-SENS-01",
                         "smoke_adc": smoke,
-                        "co_adc": co,
+                        "co_adc": flame,  # nama lama, kompatibel APK lama
+                        "flame_pct": flame,
+                        "flame_detected": flame >= 60,
+                        "smoke_ppm": max(0, (smoke - 100) * 5),
                         "status": status,
                         "preheated": True,
                         "uptime_sec": tick * int(args.interval),
@@ -118,7 +121,7 @@ def main() -> None:
                 ),
             )
 
-            print(f"[{tick:04d}] smoke={smoke} co={co} temp={temp} hum={humidity} -> {status}")
+            print(f"[{tick:04d}] smoke={smoke} flame={flame} temp={temp} hum={humidity} -> {status}")
             time.sleep(args.interval)
     except KeyboardInterrupt:
         print("\nDihentikan.")

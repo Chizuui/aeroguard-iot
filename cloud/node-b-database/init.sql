@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS telemetry_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     node_id VARCHAR(50) NOT NULL,
     smoke_adc INT NOT NULL,
-    co_adc INT NOT NULL,
+    flame_pct INT NOT NULL,
     temperature DECIMAL(5,2) NOT NULL,
     humidity DECIMAL(5,2) NOT NULL,
     status VARCHAR(20) NOT NULL,

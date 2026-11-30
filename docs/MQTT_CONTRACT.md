@@ -20,7 +20,10 @@ Firmware, backend, dan aplikasi Flutter harus sama-sama mengikuti isi dokumen in
 {
   "node_id": "ESP32-SENS-01",
   "smoke_adc": 142,
-  "co_adc": 38,
+  "co_adc": 12,
+  "flame_pct": 12,
+  "flame_detected": false,
+  "smoke_ppm": 0,
   "status": "AMAN",
   "preheated": true,
   "uptime_sec": 1240,
@@ -30,9 +33,12 @@ Firmware, backend, dan aplikasi Flutter harus sama-sama mengikuti isi dokumen in
 | Field | Tipe | Catatan |
 | :--- | :--- | :--- |
 | `smoke_adc` | int | hasil moving average, satuan PPM terkalibrasi (lihat catatan) |
-| `co_adc` | int | indeks kualitas udara (AQI) |
+| `co_adc` | int | nama lama, kini berisi nilai yang sama dengan `flame_pct` (dipertahankan agar kompatibel dengan APK lama; kolom DB sudah bernama `flame_pct`) |
+| `flame_pct` | int | intensitas api dari Flame Sensor (GPIO35), 0–100 % |
+| `flame_detected` | bool | `true` bila `flame_pct` ≥ 60 |
+| `smoke_ppm` | int | estimasi ppm MQ-2 dari kurva logaritmik (perkiraan LPG; butuh verifikasi datasheet) |
 | `status` | string | `AMAN` \| `WASPADA` \| `BAHAYA` |
-| `preheated` | bool | `false` selama 20 detik pertama → **backend & app mengabaikan paket ini** |
+| `preheated` | bool | `false` selama 60 detik pertama (warm-up) → **backend & app mengabaikan paket ini** |
 | `uptime_sec` | int | detik sejak boot |
 | `timestamp` | int | epoch detik (NTP; `0` bila NTP belum sinkron) |
 
@@ -72,8 +78,8 @@ Dikirim sebagai *Last Will and Testament* (`online: false`) sehingga dashboard b
 
 | Besaran | Waspada | Bahaya | Mengubah di |
 | :--- | ---: | ---: | :--- |
-| MQ-2 (PPM) | ≥ 200 | ≥ 300 | `hardware/node1/src/main.cpp` (`SMOKE_WARN`, `SMOKE_DANGER`) + `mobile_flutter/lib/core/config/app_config.dart` |
-| MQ-135 (AQI) | ≥ 100 | ≥ 200 | `CO_WARN`, `CO_DANGER` + `AppConfig.airWarning/airDanger` |
+| MQ-2 (indeks `smoke_adc`) | ≥ 200 | ≥ 300 | `hardware/device_1/AeroGuard_Sensor_MQTT.ino` (`OFFSET_WASPADA_MQ2` = baseline+350, `OFFSET_BAHAYA_MQ2` = baseline+1000, dipetakan ke skala 200/300) + `mobile_flutter/lib/core/config/app_config.dart` |
+| Flame Sensor (%) | ≥ 30 | ≥ 60 | `FLAME_WASPADA_PCT`, `FLAME_BAHAYA_PCT` di `hardware/device_1/AeroGuard_Sensor_MQTT.ino` + `AppConfig.airWarning/airDanger` |
 | Suhu (°C) | ≥ 35 | ≥ 50 | `AppConfig.tempWarning/tempDanger`; fail-safe lokal firmware `FAILSAFE_TEMPERATURE_C` |
 | Rate-of-rise | ≥ 2.0 °C/menit | — | `cloud/node-a-backend/src/services/analytics.service.ts` |
 
@@ -99,7 +105,7 @@ Respons error selalu `{ "message": "..." }` (auth) atau `{ "error": "..." }` (in
 ## 5. Skema Database (Node B)
 
 ```sql
-telemetry_logs(id, node_id, smoke_adc, co_adc, temperature, humidity, status, recorded_at)
+telemetry_logs(id, node_id, smoke_adc, flame_pct, temperature, humidity, status, recorded_at)
 incident_events(id, event_type, severity, description, fan_triggered, siren_triggered, created_at)
 ```
 

@@ -727,7 +727,7 @@ menghasilkan **502 Bad Gateway**.
 
 | Tabel | Isi |
 |---|---|
-| `telemetry_logs` | `node_id`, `smoke_adc`, `co_adc`, `temperature`, `humidity`, `status`, `recorded_at` |
+| `telemetry_logs` | `node_id`, `smoke_adc`, `flame_pct`, `temperature`, `humidity`, `status`, `recorded_at` |
 | `incident_events` | `event_type`, `severity`, `description`, `created_at` |
 
 ### 14.2 Akses manual (HeidiSQL / pgAdmin / psql)

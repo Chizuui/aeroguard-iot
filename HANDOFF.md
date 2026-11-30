@@ -3,7 +3,7 @@
 Dokumen ini merangkum seluruh pekerjaan dari awal sampai kondisi terakhir, supaya
 agen/pengembang berikutnya bisa lanjut tanpa membaca ulang riwayat percakapan.
 
-Tanggal dokumen: **2026-11-28**
+Tanggal dokumen: **2026-11-30** (lihat bagian 18 untuk perubahan terbaru)
 Branch aktif: **`refactor/unified-web-android`**
 Repo: `https://github.com/Chizuui/aeroguard-iot` (privat)
 
@@ -24,7 +24,7 @@ satu VM Azure dengan Cloudflare Tunnel untuk domain publik.
 
 ```
  Device 1 (ESP32)                     Device 2 (ESP32)
- MQ-2, MQ-135, DHT22                  Relay kipas (GPIO14), buzzer (GPIO27)
+ MQ-2, Flame Sensor, DHT22            Relay kipas (GPIO14), buzzer (GPIO27)
  LED merah/kuning/putih               [DHT22 opsional, HAS_DHT22=0]
         │ publish smoke (2 s)                 │ publish climate (3 s)
         │ publish climate (3 s)               │ subscribe smoke + control/*
@@ -226,7 +226,7 @@ Tabel di database `aeroguard_db`, schema default (tanpa `public` seperti Postgre
 
 | Tabel | Isi |
 |---|---|
-| `telemetry_logs` | `node_id`, `smoke_adc`, `co_adc`, `temperature`, `humidity`, `status`, `recorded_at` |
+| `telemetry_logs` | `node_id`, `smoke_adc`, `flame_pct`, `temperature`, `humidity`, `status`, `recorded_at` |
 | `incident_events` | `event_type`, `severity`, `description`, `fan_triggered`, `siren_triggered`, `created_at` |
 | `users` | `id`, `email`, `password_hash`, `display_name`, `role`, `photo_url`, `disabled`, `created_at`, `last_login_at` |
 
@@ -248,15 +248,18 @@ Sumber kebenaran: `docs/MQTT_CONTRACT.md`.
 | `aeroguard/room/climate` | Device 1 & 2 → broker | 3 s |
 | `aeroguard/room/control/fan` | app/backend → Device 2 | perintah |
 | `aeroguard/room/control/siren` | app/backend → Device 2 | perintah |
+| `aeroguard/room/control/calibrate` | backend → Device 1 | perintah (ulang baseline) |
 | `aeroguard/room/status` | Device 2 (LWT) | connect/disconnect |
 
 Payload:
 
 ```json
 // smoke
-{"node_id":"ESP32-SENS-01","smoke_adc":233,"co_adc":231,"status":"AMAN",
- "preheated":true,"uptime_sec":333,"timestamp":1795480913,
- "baseline_mq2":725,"baseline_mq135":1038}
+{"node_id":"ESP32-SENS-01","smoke_adc":233,"co_adc":12,"flame_pct":12,
+ "flame_detected":false,"flame_raw_adc":3480,"smoke_raw_adc":725,"smoke_ppm":0,
+ "status":"AMAN","preheated":true,"uptime_sec":333,"timestamp":1795480913,
+ "baseline_mq2":725}
+// co_adc = alias lama dari flame_pct (kompatibilitas APK lama), jangan dihapus dulu
 
 // climate (Device 1 — suhu/kelembaban)
 {"node_id":"ESP32-SENS-01","temperature":24.0,"humidity":58.6,"timestamp":1795480913}
@@ -282,9 +285,9 @@ Ambang status (dihitung di firmware):
 | Besaran | WASPADA | BAHAYA |
 |---|---:|---:|
 | MQ-2 | baseline + 350 | baseline + 1000 |
-| MQ-135 | baseline + 300 | baseline + 750 |
+| Flame Sensor | ≥ 30 % | ≥ 60 % |
 
-Histeresis 40 ADC menahan status agar LED tidak berkedip.
+Histeresis 12 pada pembacaan flame menahan status agar LED tidak berkedip.
 
 ---
 
@@ -292,10 +295,13 @@ Histeresis 40 ADC menahan status agar LED tidak berkedip.
 
 ### Device 1 — `hardware/device_1/AeroGuard_Sensor_MQTT.ino`
 
-- Pin: MQ-2 **34**, MQ-135 **35**, DHT22 **4**, LED merah **5**, kuning **26**, putih **25**.
-- Warm-up **20 detik** (LED putih berkedip), lalu auto-baseline rata-rata 20 sampel.
-- Filter moving average **20 sampel** per sensor (buffer terpisah).
-- Histeresis **40 ADC**.
+- Pin: MQ-2 **34**, Flame Sensor **35** (ADC1, active-LOW), DHT22 **4**,
+  LED merah **25**, kuning **26**, putih **27**. **MQ-135 sudah dibuang.**
+- Warm-up **60 detik** (LED putih berkedip), lalu auto-baseline rata-rata 10 sampel.
+- Filter moving average **15 sampel** (`FILTER_SAMPLES`), histeresis flame **12**.
+- Konversi MQ-2 ADC→ppm (`smoke_ppm`): RL 5 kΩ, Vc 5 V, kurva log M=-0.47, B=1.37
+  (perkiraan LPG, **belum diverifikasi datasheet**).
+- Terima `control/calibrate` untuk menghitung ulang baseline (10 sampel).
 - Publish `smoke` tiap 2 s, `climate` tiap 3 s.
 - WiFi: daftar `WIFI_LIST` (multi-SSID), scan 2.4 GHz, pilih sinyal terkuat, cetak
   daftar SSID terkompilasi saat boot, non-blocking (`serviceWifi()` juga dipanggil
@@ -340,7 +346,7 @@ Satu pubspec, dua entry point:
 - Login/registrasi sendiri (JWT), tanpa Firebase/Google.
 - Sesi disimpan di `shared_preferences` (localStorage di web) → auto-login.
 - **Mode Demo** (default `false`): simulasi lokal, ditandai jelas di UI.
-- Dashboard: peta status, gauge MQ-2/MQ-135, kartu suhu/kelembapan, kontrol kipas,
+- Dashboard: peta status, gauge Asap/LPG + indikator Sensor Api IR, kartu suhu/kelembapan, kontrol kipas,
   pompa (standby), uji sirine, tombol SOS.
 - Riwayat: grafik `fl_chart`, ringkasan, ekspor CSV via `share_plus`.
 - Denah 3D (`model_viewer_plus` + `CustomPainter`).
@@ -419,6 +425,9 @@ python cloud/deploy/simulate_sensors.py --scenario danger --interval 1
 python cloud/deploy/simulate_sensors.py --host 20.92.116.74 --port 1883 --scenario danger
 ```
 
+Payload simulator mengikuti firmware: `smoke_adc`, `flame_pct` (+ alias `co_adc`),
+`flame_detected`, `smoke_ppm`. Ambang: flame ≥30 WASPADA, ≥60 BAHAYA.
+
 Simulator **tidak lagi** mengirim `fan_state`/`siren_state` palsu — status aktuator
 hanya boleh berasal dari Device 2.
 
@@ -471,8 +480,8 @@ tiap 2 detik yang akan mematikan alarm bergantian.
    lokal (175 PPM, 29.8 °C), bukan MQTT (233 ADC, 24.0 °C). Matikan di tab **Perangkat**.
    Penyebab sekunder: backend menyimpan `smoke_adc` hasil rata-rata 5 sampel, jadi angka
    di riwayat/grafik sedikit berbeda dari nilai instan di Serial Monitor.
-2. **Satuan belum seragam.** Firmware mengirim ADC mentah, aplikasi memberi label "PPM".
-   Perlu kurva kalibrasi ADC→PPM bila ingin angka ppm sungguhan.
+2. **Satuan.** `smoke_adc` adalah indeks hasil skala; `smoke_ppm` baru estimasi dari
+   kurva MQ-2 (konstanta M/B/RL perlu dicek ke datasheet atau dosen).
 3. **Ambang dashboard vs firmware.** Garis bahaya di grafik memakai 300 ADC, sedangkan
    firmware BAHAYA di `baseline + 1000` (~1.700). Status tetap benar (dari field `status`),
    tetapi garis grafik menyesatkan.
@@ -566,3 +575,29 @@ sudo docker run --rm -w /app cloud-node-a-backend:latest node \
 | Tabel MySQL | `telemetry_logs`, `incident_events`, `users` |
 | Domain | `api.`, `mqtt.`, `panel.`, `dashboard.`, `emqx.`, `route.` aktif di tunnel |
 | Dashboard web | `https://panel.chizuui.com/` HTTP 200 |
+
+---
+
+## 18. Perubahan 2026-11-30 (sensor MQ-135 → Flame Sensor di semua lapisan)
+
+Device 1 tidak lagi memakai MQ-135; diganti Flame Sensor (GPIO35). Dampak yang sudah ditangani:
+
+| Lapisan | Perubahan |
+|---|---|
+| Database (VM) | `telemetry_logs.co_adc` di-rename ke **`flame_pct`** (`ALTER TABLE ... RENAME COLUMN`). Backup: `~/telemetry_logs_before_rename.sql.gz` di VM. Baris sebelum 2026-11-29 masih berisi nilai MQ-135. |
+| `init.sql` | kolom baru `flame_pct` |
+| Backend | `index.ts`, `analytics.service.ts`, `telemetry.controller.ts` memakai `flame_pct`; ingest membaca `flame_pct ?? co_adc`. Header CSV: `Timestamp,Smoke_ADC,Flame_Pct,...`. Sudah di-build dan jalan di VM. |
+| Aplikasi/web | tidak perlu diubah; `mqtt_service.dart` sudah membaca `flame_pct` lebih dulu (fallback `co_adc`/`mq135`). Nama internal `airAqi`, `airWarning/airDanger` sengaja dibiarkan. |
+| Simulator | payload dan ambang diganti ke flame (lihat bagian 11) |
+| Dokumen | `docs/MQTT_CONTRACT.md` diperbarui; laporan Word diperbaiki terpisah (`LAPORAN AeroGuard_revisi_3.docx`, di luar repo) |
+
+Sisa yang belum dikerjakan:
+- Hapus alias `co_adc` dari firmware/simulator setelah semua APK lama diperbarui.
+- Laporan: cek label di Gambar 3.2 (Device 2 masih tertulis "active-LOW"), konfirmasi nilai
+  resistor PCB (terlihat 2×10k, 2×20k, 3×220), tanggal pelaksanaan, dan placeholder hasil uji.
+- Konfirmasi versi firmware Device 2 yang di-upload (`AeroGuard_Aktuator_MQTT` atau `..._MQTT2`;
+  konstanta relay berbeda).
+- Notifikasi push masih `disabled` di `/api/v1/health`.
+
+Verifikasi: health `ok` (database up, MQTT connected); 5 paket simulator skenario `normal`
+masuk ke `telemetry_logs` dengan `flame_pct` terisi (id 28593–28597, data uji).

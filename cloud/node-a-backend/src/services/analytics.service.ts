@@ -3,7 +3,7 @@ import { pool } from '../db';
 export type SmokeReading = {
   node_id: string;
   smoke_adc: number;
-  co_adc: number;
+  flame_pct: number;
   status: string;
 };
 
@@ -46,9 +46,9 @@ export async function ingestSmoke(reading: SmokeReading, temperature: number, hu
 
   await pool.query(
     `INSERT INTO telemetry_logs
-       (node_id, smoke_adc, co_adc, temperature, humidity, status)
+       (node_id, smoke_adc, flame_pct, temperature, humidity, status)
      VALUES (?, ?, ?, ?, ?, ?)`,
-    [reading.node_id, smoothedSmoke, reading.co_adc, temperature, humidity, reading.status],
+    [reading.node_id, smoothedSmoke, reading.flame_pct, temperature, humidity, reading.status],
   );
 
   if (reading.status === 'BAHAYA') {
@@ -112,7 +112,7 @@ export function rangeToHours(range: string): number {
 
 export async function history(range: string, limit: number) {
   const [rows] = await pool.query<any[]>(
-    `SELECT id, node_id, smoke_adc, co_adc, temperature, humidity, status, recorded_at
+    `SELECT id, node_id, smoke_adc, flame_pct, temperature, humidity, status, recorded_at
        FROM telemetry_logs
       WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
       ORDER BY recorded_at DESC

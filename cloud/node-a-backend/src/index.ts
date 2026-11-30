@@ -151,7 +151,7 @@ mqttClient.on('message', async (topic, message) => {
         {
           node_id: data.node_id,
           smoke_adc: Number(data.smoke_adc),
-          co_adc: Number(data.co_adc),
+          flame_pct: Number(data.flame_pct ?? data.co_adc),
           status: data.status,
         },
         lastClimate.temperature,

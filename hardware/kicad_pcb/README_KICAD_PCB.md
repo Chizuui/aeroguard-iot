@@ -1,64 +1,48 @@
-# AeroGuard IoT — Desain Skematik & PCB Single Layer (KiCad 9.0 + Full 3D Models)
+# PCB AeroGuard (KiCad 9.0)
 
-Dokumentasi resmi perancangan **Skematik (`.kicad_sch`)**, **Project (`.kicad_pro`)**, dan **Layout PCB Single Layer (`.kicad_pcb`)** lengkap dengan **Model 3D Komponen Nyata** serta **Jalur Tembaga (Copper Tracks)** untuk kedua perangkat **AeroGuard IoT**.
+Dua papan single-layer (jalur tembaga di sisi bawah) berformat DevKit: ESP32-DevKitC ditancapkan ke soket header,
+sensor dan aktuator dihubungkan lewat soket 2,54 mm.
 
----
+| Berkas | Isi |
+|---|---|
+| `aeroguard_device1_sensor.kicad_pcb` | PCB Device 1 (sensor): MQ-2, Flame Sensor, DHT22, 3 LED |
+| `aeroguard_device2_actuator.kicad_pcb` | PCB Device 2 (aktuator): modul relay kipas, buzzer |
+| `preview_device1.svg` / `.pdf`, `preview_device2.svg` / `.pdf` | Gambar tata letak (tembaga, silkscreen, tepi papan) |
 
-## 1. Daftar File Proyek di Folder `hardware/kicad_pcb/`
+Hasil DRC (`kicad-cli pcb drc`) untuk kedua papan: **0 pelanggaran, 0 pad tidak terhubung, 0 kesalahan footprint**.
+Model 3D hanya memakai pustaka standar KiCad.
 
-| Kategori | File Device 1 (Sensor & Hazard Node) | File Device 2 (Actuator & Mitigation Node) |
-| :--- | :--- | :--- |
-| **Project KiCad 9.0** | `aeroguard_device1_sensor_single_layer.kicad_pro` | `aeroguard_device2_actuator_single_layer.kicad_pro` |
-| **Skematik (`.kicad_sch`)** | `aeroguard_device1_sensor_single_layer.kicad_sch` | `aeroguard_device2_actuator_single_layer.kicad_sch` |
-| **Layout PCB (`.kicad_pcb`)** | `aeroguard_device1_sensor_single_layer.kicad_pcb` | `aeroguard_device2_actuator_single_layer.kicad_pcb` |
-| **Dokumen Skematik PDF** | `schematic_device1.pdf` | `schematic_device2.pdf` |
-| **Preview Render 3D Atas** | `preview_device1_top.png` | `preview_device2_top.png` |
-| **Preview Render 3D Bawah** | `preview_device1_bottom.png` | `preview_device2_bottom.png` |
-| **Model 3D VRML Custom** | `3dmodels/*.wrl` (MQ-2, MQ-135, DHT22, ESP32 DevKit V1, LED Merah/Kuning/Biru) | `3dmodels/*.wrl` |
+## Device 1 (sensor)
 
----
-
-## 2. Keunggulan Desain Baru (Full 3D + Copper Tracks + Schematic)
-
-1. **Bentuk 3D Komponen Asli (Bukan Sekadar Lubang Bulat):**
-   - **ESP32 DevKit V1 (WROOM-32):** Tampil lengkap dengan papan modul hitam di atas soket 2x15 pin, perisai kaleng RF perak, antena PCB emas, konektor Micro-USB, serta tombol `EN` & `BOOT`.
-   - **Sensor Gas MQ-2 & MQ-135:** Tampil dengan bentuk tabung silinder jaring stainless steel perak dan dudukan plastik hitam.
-   - **Sensor Suhu & Kelembapan DHT22 (AM2302):** Tampil dengan bodi putih khas DHT22 lengkap dengan kisi-kisi ventilasi depan.
-   - **Relay 1-Channel (Kipas & Pompa):** Tampil dengan kotak relay biru Songle SRD-05VDC-SL-C dan terminal blok sekrup hijau.
-   - **Komponen Pasif & Semikonduktor:** Kapasitor Elco biru 100µF 25V, Kapasitor Keramik 100nF 50V, PTC Fuse 1.5A cakram biru, Resistor gelang warna 10K/20K/220Ω, Transistor NPN BC547 TO-92 hitam, Active Buzzer 5V silinder hitam, Soket DC Jack 5.5x2.1mm, dan 3 LED 5mm berwarna **Merah**, **Kuning**, dan **Biru**.
-2. **Jalur Tembaga (Copper Routing) Rapi & Terhubung:**
-   - Seluruh pin komponen sudah memiliki *Netlist* (`+5V`, `+3V3`, `GND`, `MQ2_ADC_GPIO34`, `MQ135_ADC_GPIO35`, `DHT22_DATA_GPIO15`, `RELAY_FAN_GPIO18`, `RELAY_PUMP_GPIO19`, `BUZZER_GPIO4`, dll.).
-   - Jalur daya (`+5V` & `GND`) dirancang ekstra tebal (**1.2 mm – 1.5 mm**) untuk menahan arus pemanas sensor MQ dan koil relay.
-   - Jalur sinyal sensor dan kontrol dirancang rapi (**0.6 mm – 0.8 mm**) dengan sudut belokan Manhattan yang bersih tanpa tumpang tindih teks.
-3. **Dilengkapi File Skematik Resmi KiCad 9.0 (`.kicad_sch`) + PDF:**
-   - Bisa dibuka langsung melalui **KiCad Schematic Editor (Eeschema)** maupun dicetak dari file `schematic_device1.pdf` dan `schematic_device2.pdf`.
-
----
-
-## 3. Cara Membuka Skematik, PCB, dan 3D Viewer di KiCad 9.0
-
-1. Buka aplikasi **KiCad 9.0** di Windows.
-2. Klik **File $\rightarrow$ Open Project...** lalu pilih:
-   - `hardware/kicad_pcb/aeroguard_device1_sensor_single_layer.kicad_pro` *(untuk Device 1)*
-   - `hardware/kicad_pcb/aeroguard_device2_actuator_single_layer.kicad_pro` *(untuk Device 2)*
-3. **Membuka Skematik:** Klik ikon **Schematic Editor** (atau buka file `.kicad_sch`).
-4. **Membuka Layout PCB & Jalur Tembaga:** Klik ikon **PCB Editor** (atau buka file `.kicad_pcb`).
-   - Jika file PCB tadi sudah telanjur terbuka di KiCad, cukup klik **File $\rightarrow$ Revert** (atau tutup lalu buka ulang) agar perubahan 3D dan jalur terbaru langsung termuat.
-5. **Membuka 3D Viewer:** Di dalam PCB Editor, tekan **`Alt + 3`** (atau menu **View $\rightarrow$ 3D Viewer**). Putar board menggunakan klik-tahan *scroll wheel* mouse untuk melihat komponen 3D di sisi atas dan jalur tembaga di sisi bawah.
-
-## Catatan kesesuaian dengan firmware (baca sebelum fabrikasi/rakit ulang)
-
-Nama net pada berkas KiCad di folder ini berasal dari rancangan awal dan **tidak seluruhnya sama**
-dengan pemetaan pin firmware yang aktif (`hardware/device_1`, `hardware/device_2`):
-
-| Fungsi | Nama net di KiCad | Pin firmware aktif |
+| Fungsi | Pin ESP32 | Rangkaian |
 |---|---|---|
-| Sensor asap MQ-2 | `MQ2_ADC_GPIO34` | GPIO34 |
-| Sensor ke-2 Device 1 | `MQ135_ADC_GPIO35` (sensor MQ-135 lama) | GPIO35 = **Flame Sensor** (MQ-135 sudah tidak dipakai) |
-| DHT22 | `DHT22_DATA_GPIO15` | GPIO4 |
-| LED merah / kuning / putih | `LED_R/Y/B_GPIO25/26/27` | GPIO25 / 26 / 27 |
-| Relay kipas (Device 2) | lihat berkas Device 2 | GPIO14 |
-| Buzzer (Device 2) | lihat berkas Device 2 | GPIO27 |
+| MQ-2 (AOUT) | GPIO34 (ADC1) | pembagi tegangan R1 10k (seri) + R2 20k (ke GND) |
+| Flame Sensor (AO) | GPIO35 (ADC1) | pembagi tegangan R3 10k (seri) + R4 20k (ke GND) |
+| DHT22 (data) | GPIO4 | langsung ke soket DHT22 (modul 3-pin) |
+| LED merah | GPIO25 | R5 220 Ω |
+| LED kuning | GPIO26 | R6 220 Ω |
+| LED ketiga (`LED_G`) | GPIO27 | R7 220 Ω |
 
-Pemetaan pin yang berlaku adalah yang tertulis di firmware. Samakan berkas KiCad dengan papan fisik
-yang dirakit sebelum dipakai sebagai acuan.
+Pembagi tegangan menurunkan 5 V dari sensor menjadi sekitar 3,3 V (20k / (10k + 20k)) untuk melindungi pin ADC ESP32.
+Konektor: `J2` MQ-2 (4 pin), `J3` Flame Sensor (4 pin), `J5` DHT22 (3 pin), `J4` LED (4 pin), catu +5 V dan GND dari pin ESP32.
+
+## Device 2 (aktuator)
+
+| Fungsi | Pin ESP32 |
+|---|---|
+| Pemicu modul relay kipas (`J2`) | GPIO14 |
+| Buzzer sirine (`BZ1`) | GPIO27 |
+
+`J1` memberi catu +5 V dan GND dari papan. Modul relay 1-channel dihubungkan ke soket `J2` (GND, sinyal, +5 V);
+kipas disambung ke terminal beban pada modul relay.
+
+## Kesesuaian dengan firmware
+
+Pemetaan pin di atas sama dengan firmware aktif (`hardware/device_1`, `hardware/device_2`).
+Catatan:
+
+- Desain ini **tidak memuat resistor pull-up** untuk DHT22. Modul DHT22 3-pin sudah memiliki pull-up bawaan; bila
+  memakai sensor DHT22 4-pin mentah, tambahkan pull-up 10k antara data dan +3,3 V.
+- LED ketiga bernama `LED_G` di PCB, sedangkan firmware dan laporan menyebutnya LED putih (GPIO27). Pakai LED
+  sesuai warna yang diinginkan.
+- Berkas skematik (`.kicad_sch`) dan proyek (`.kicad_pro`) tidak disertakan; buka `.kicad_pcb` langsung di PCB Editor.

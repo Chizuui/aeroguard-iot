@@ -149,7 +149,7 @@ aeroguard-iot/
 │   │   ├── AeroGuard_Sensor_MQTT.ino       ← aktif
 │   │   └── AeroGuard_Kalibrasi_MQTT/       varian kalibrasi
 │   ├── device_2/AeroGuard_Aktuator_MQTT/   firmware Device 2 (aktuator) ← aktif
-│   ├── kicad_pcb/                   desain PCB Device 1 dan 2 (KiCad), skematik PDF
+│   ├── kicad_pcb/                   PCB Device 1 dan 2 (KiCad 9, DRC bersih) + pratinjau SVG/PDF
 │   └── casing_cad/                  spesifikasi casing
 ├── mobile_flutter/                  satu pubspec, dua entry point
 │   ├── lib/main.dart                aplikasi (Android + Web)
@@ -489,8 +489,8 @@ tiap 2 detik yang akan mematikan alarm bergantian.
    di compose bila akan diekspos publik.
 7. **`cloud/firebase-service-account.json`** sudah tidak dipakai backend, boleh dihapus
    dari VM (jangan pernah di-commit).
-8. **Berkas KiCad** (`hardware/kicad_pcb`) masih memakai nama net lama (`MQ135_ADC_GPIO35`,
-   `DHT22_DATA_GPIO15`) yang tidak sama dengan pin firmware aktif; lihat catatan di `README_KICAD_PCB.md`.
+8. **PCB baru (2026-11-30)** sudah sesuai pin firmware, tetapi tidak memuat DC jack, sekering, kapasitor, dioda flyback,
+   atau pull-up DHT22; catu 5 V diambil dari pin ESP32. Berkas `.kicad_sch`/`.kicad_pro` tidak ada. Lihat `README_KICAD_PCB.md`.
 
 ---
 

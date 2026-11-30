@@ -43,7 +43,7 @@ terakhir `BAHAYA`, Device 2 mengunci kipas dan sirine menyala (**fail-safe lokal
 |---|---|
 | `cloud/` | `docker-compose.yml`, backend `node-a-backend`, database `node-b-database`, backup `node-c-mqtt-backup`, skrip `deploy/` |
 | `hardware/device_1`, `device_2` | Firmware ESP32 (Arduino) untuk sensor dan aktuator |
-| `hardware/kicad_pcb`, `casing_cad` | Desain PCB (KiCad) dan spesifikasi casing |
+| `hardware/kicad_pcb`, `casing_cad` | PCB Device 1 dan 2 (KiCad 9) dengan pratinjau, dan spesifikasi casing |
 | `mobile_flutter/` | Aplikasi Flutter (`lib/main.dart`) dan dashboard web (`lib/dashboard_web/main.dart`) |
 | `3d_model/` | Sumber model denah 3D |
 | `docs/` | Kontrak MQTT, checklist demo, diagram draw.io/SVG, modul belajar backend |
@@ -138,4 +138,4 @@ python cloud/deploy/simulate_sensors.py --scenario normal   # juga: warning, dan
 - `docs/DEMO_CHECKLIST.md`: urutan demo.
 - `docs/diagrams/`: diagram blok, flowchart, dan diagram I/O (draw.io dan SVG).
 - `docs/modul_backend/`: modul belajar backend (PDF dan DOCX).
-- `hardware/kicad_pcb/README_KICAD_PCB.md`: desain PCB dan catatan kesesuaian pin.
+- `hardware/kicad_pcb/README_KICAD_PCB.md`: pemetaan pin PCB, rangkaian pembagi tegangan, dan hasil DRC.

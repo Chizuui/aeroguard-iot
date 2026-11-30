@@ -12,7 +12,7 @@ services:
       - DB_HOST=node-b-database
       - DB_PORT=3306
       - DB_USER=${DB_USER:-aeroguard_user}
-      - DB_PASS=${DB_PASS:-SecretAeroPass123}
+      - DB_PASS=${DB_PASS:?DB_PASS wajib diisi di .env}
       - DB_NAME=${DB_NAME:-aeroguard_db}
       - MQTT_HOST=node-c-mqtt
       - MQTT_PORT=1883
@@ -39,12 +39,14 @@ services:
   # Node 2: Database Storage Cluster
   node-b-database:
     image: mysql:8.0
+    # Klien mysqldump di backup-service (Alpine/MariaDB) tidak mengenal caching_sha2_password.
+    command: --default-authentication-plugin=mysql_native_password
     container_name: aeroguard_node_b_db
     restart: always
     environment:
-      - MYSQL_ROOT_PASSWORD=${DB_PASS:-SecretAeroPass123}
+      - MYSQL_ROOT_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
       - MYSQL_USER=${DB_USER:-aeroguard_user}
-      - MYSQL_PASSWORD=${DB_PASS:-SecretAeroPass123}
+      - MYSQL_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
       - MYSQL_DATABASE=${DB_NAME:-aeroguard_db}
     volumes:
       - mysqldata:/var/lib/mysql
@@ -63,7 +65,7 @@ services:
       - PMA_HOST=node-b-database
       - PMA_PORT=3306
       - PMA_USER=${DB_USER:-aeroguard_user}
-      - PMA_PASSWORD=${DB_PASS:-SecretAeroPass123}
+      - PMA_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
     ports:
       - "8081:80"
     depends_on:
@@ -118,7 +120,7 @@ services:
     environment:
       - DB_HOST=node-b-database
       - DB_USER=${DB_USER:-aeroguard_user}
-      - PGPASSWORD=${DB_PASS:-SecretAeroPass123}
+      - DB_PASS=${DB_PASS:?DB_PASS wajib diisi di .env}
       - DB_NAME=${DB_NAME:-aeroguard_db}
     volumes:
       - backup_volume:/backups

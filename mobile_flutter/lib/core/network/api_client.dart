@@ -33,6 +33,9 @@ class ApiClient {
       ..receiveTimeout = const Duration(seconds: 10);
   }
 
+  /// Token login saat ini; juga dipakai sebagai password MQTT (broker memverifikasi JWT yang sama).
+  String? get token => _token;
+
   void clearToken() => _token = null;
 
   void setToken(String token) => _token = token;

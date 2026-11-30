@@ -44,3 +44,6 @@ mobile_flutter/2026-10-22-201638-cuserschizuidownloadsaeroguardgenesismaste.txt
 **/.kotlin/
 mobile_flutter/android/build/
 mcp-servers/
+
+# Password MQTT firmware
+hardware/**/mqtt_secrets.h

@@ -30,6 +30,7 @@ const char* WIFI_PASSWORD = "chizui03";
 // IP publik VPS (TCP 1883 langsung ke IP, bukan lewat Cloudflare Tunnel)
 const char*    MQTT_HOST  = "20.92.116.74";
 const uint16_t MQTT_PORT  = 1883;
+#include "mqtt_secrets.h"   // MQTT_USER / MQTT_PASS (salin dari mqtt_secrets.example.h, jangan di-commit)
 
 const char* NODE_ID = "ESP32-SENS-01";
 
@@ -251,7 +252,7 @@ void connectMqtt() {
   String clientId = String("aeroguard-sens-") + String((uint32_t)ESP.getEfuseMac(), HEX);
   Serial.printf("Menghubungkan MQTT %s:%u ...\n", MQTT_HOST, MQTT_PORT);
 
-  if (mqtt.connect(clientId.c_str())) {
+  if (mqtt.connect(clientId.c_str(), MQTT_USER, MQTT_PASS)) {
     Serial.println("MQTT terhubung.");
     mqtt.subscribe("aeroguard/room/control/calibrate");
   } else {

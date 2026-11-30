@@ -7,13 +7,36 @@ import crypto from 'crypto';
  * sign/verify dengan satu secret dan klaim `sub`/`role`/`exp`. Implementasi
  * di bawah ~60 baris dan menghindari ketergantungan baru.
  */
+export type MqttAcl = {
+  permission: 'allow';
+  action: 'publish' | 'subscribe';
+  topic: string;
+};
+
 export type TokenPayload = {
   sub: string;   // id pengguna
   email: string;
   role: 'admin' | 'viewer';
   iat: number;
   exp: number;
+  /** Izin MQTT untuk broker EMQX (token yang sama dipakai sebagai password MQTT). */
+  acl?: MqttAcl[];
 };
+
+/**
+ * Hak akses MQTT per peran. EMQX membaca klaim `acl` ini langsung dari token:
+ * semua pengguna boleh membaca topik ruangan, hanya admin yang boleh mengirim
+ * perintah ke perangkat (control/#).
+ */
+export function mqttAclFor(role: 'admin' | 'viewer'): MqttAcl[] {
+  const acl: MqttAcl[] = [
+    { permission: 'allow', action: 'subscribe', topic: 'aeroguard/room/#' },
+  ];
+  if (role === 'admin') {
+    acl.push({ permission: 'allow', action: 'publish', topic: 'aeroguard/room/control/#' });
+  }
+  return acl;
+}
 
 const DEFAULT_TTL_SECONDS = 12 * 60 * 60; // 12 jam
 
@@ -41,6 +64,7 @@ export function signToken(
     role: user.role,
     iat: now,
     exp: now + ttlSeconds,
+    acl: mqttAclFor(user.role),
   };
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' }), 'utf8')
     .toString('base64url');

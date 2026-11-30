@@ -48,6 +48,7 @@ const int WIFI_COUNT = sizeof(WIFI_LIST) / sizeof(WIFI_LIST[0]);
 // IP publik VPS (bukan mqtt.chizuui.com — tunnel hanya melayani HTTP/WS).
 const char* MQTT_HOST = "20.92.116.74";
 const uint16_t MQTT_PORT = 1883;
+#include "mqtt_secrets.h"   // MQTT_USER / MQTT_PASS (salin dari mqtt_secrets.example.h, jangan di-commit)
 
 const char* NODE_ID = "ESP32-ACT-01";
 
@@ -423,7 +424,7 @@ void connectMqtt() {
   Serial.printf("Menghubungkan MQTT %s:%u ...\n", MQTT_HOST, MQTT_PORT);
 
   // Last-Will: broker menandai node offline bila koneksi putus mendadak.
-  if (mqtt.connect(clientId.c_str(), nullptr, nullptr,
+  if (mqtt.connect(clientId.c_str(), MQTT_USER, MQTT_PASS,
                    "aeroguard/room/status", 0, false, will.c_str())) {
     mqtt.subscribe("aeroguard/room/smoke");
     mqtt.subscribe("aeroguard/room/control/fan");

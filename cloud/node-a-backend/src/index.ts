@@ -125,7 +125,13 @@ app.post('/api/v1/devices/calibrate', requireAuth, requireRole('admin'), (_req, 
 // ---- MQTT ingest -----------------------------------------------------------
 const mqttClient = mqtt.connect(
   `mqtt://${process.env.MQTT_HOST || 'localhost'}:${process.env.MQTT_PORT || 1883}`,
-  { reconnectPeriod: 5000, clientId: `aeroguard-backend-${process.pid}` },
+  {
+    reconnectPeriod: 5000,
+    clientId: `aeroguard-backend-${process.pid}`,
+    // Akun MQTT khusus backend (broker menolak koneksi tanpa login bila auth aktif).
+    username: process.env.MQTT_USER || undefined,
+    password: process.env.MQTT_PASS || undefined,
+  },
 );
 
 let lastClimate = { temperature: 28.0, humidity: 60.0 };

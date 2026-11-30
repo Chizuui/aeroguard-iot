@@ -59,6 +59,8 @@ class MqttService {
     required String host,
     required int port,
     required String clientId,
+    String? username,
+    String? password,
     Duration timeout = const Duration(seconds: 8),
   }) async {
     await disconnect();
@@ -88,7 +90,9 @@ class MqttService {
       };
 
       _client = client;
-      await client.connect().timeout(timeout);
+      // Broker memakai token login (JWT) sebagai password; username = email.
+      final hasLogin = (username ?? '').isNotEmpty && (password ?? '').isNotEmpty;
+      await (hasLogin ? client.connect(username, password) : client.connect()).timeout(timeout);
 
       if (client.connectionStatus?.state != MqttConnectionState.connected) {
         _emit(BrokerState.failed);

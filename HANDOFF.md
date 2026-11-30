@@ -485,8 +485,7 @@ tiap 2 detik yang akan mematikan alarm bergantian.
 3. **Ambang dashboard vs firmware.** Garis bahaya di grafik memakai 300 ADC, sedangkan
    firmware BAHAYA di `baseline + 1000` (~1.700). Status tetap benar (dari field `status`),
    tetapi garis grafik menyesatkan.
-4. **Autentikasi MQTT** masih anonim (`EMQX_ALLOW_ANONYMOUS=true`). Broker terbuka di
-   port 1883; idealnya diberi user/password (firmware + app + simulator harus diubah).
+4. **Autentikasi MQTT**: kode siap, broker produksi belum diaktifkan (lihat bagian 19 dan runbook peralihan).
 5. **Cloudflare Access** belum dipasang untuk `dashboard.chizuui.com` dan
    `emqx.chizuui.com` — keduanya hanya dilindungi password.
 6. **phpMyAdmin tanpa halaman login** (auto-login). Hapus `PMA_USER`/`PMA_PASSWORD`
@@ -601,3 +600,37 @@ Sisa yang belum dikerjakan:
 
 Verifikasi: health `ok` (database up, MQTT connected); 5 paket simulator skenario `normal`
 masuk ke `telemetry_logs` dengan `flame_pct` terisi (id 28593–28597, data uji).
+
+---
+
+## 19. Autentikasi MQTT (dibuat 2026-11-30, STATUS: kode siap, broker produksi BELUM diaktifkan)
+
+Latar belakang: broker anonim membuat RBAC bisa dilewati, karena aplikasi/web mengirim perintah
+kipas/sirine/kalibrasi langsung lewat MQTT (REST hanya cadangan). Detail izin: `docs/MQTT_CONTRACT.md` bagian 6.
+
+Sudah selesai dan sudah di-deploy:
+- Backend: token JWT membawa klaim `acl` per peran; backend terhubung ke MQTT sebagai user `backend`.
+- `cloud/.env` di VM: `MQTT_BACKEND_PASS`, `MQTT_SENSOR_PASS`, `MQTT_ACTUATOR_PASS` sudah terisi.
+- Dashboard web baru (`/var/www/html/main.dart.js`) sudah mengirim token sebagai password MQTT.
+- Skrip `cloud/deploy/setup_mqtt_auth.py` diuji di broker EMQX sementara: anonim ditolak, akun tetap
+  sesuai ACL, viewer tidak bisa publish `control/#`, admin bisa, penyamaran `backend` ditolak.
+
+Yang membuat peralihan "tiba-tiba mematikan semua klien lama" sehingga TIDAK dijalankan otomatis:
+ESP32 yang sudah ter-flash, APK lama, dan web lama (tab terbuka) akan ditolak setelah skrip dijalankan.
+
+### Runbook peralihan (go-live)
+1. Flash Device 1 dan Device 2 dengan firmware baru. Di tiap folder sketsa, salin
+   `mqtt_secrets.example.h` -> `mqtt_secrets.h`, isi password dari `cloud/.env` di VM
+   (`MQTT_SENSOR_PASS` untuk Device 1, `MQTT_ACTUATOR_PASS` untuk Device 2).
+2. Build dan bagikan APK baru (lihat bagian 10), naikkan `version.json`.
+3. Di VM (folder `~/aeroguard-iot/cloud`): `python3 deploy/setup_mqtt_auth.py`
+4. Cek: `curl -s localhost:3000/api/v1/health` (mqtt connected), Serial Monitor kedua ESP32
+   ("MQTT terhubung"), data baru masuk `telemetry_logs`, login aplikasi/web lalu kipas bisa dikontrol (admin).
+5. Pengguna lama harus **login ulang** (token lama tidak punya klaim `acl`).
+
+### Rollback
+Di EMQX dashboard (Access Control -> Authentication), hapus/nonaktifkan kedua authenticator
+(built_in_database dan jwt), atau jalankan `docker compose up -d --force-recreate node-c-mqtt`
+setelah menghapus volume `emqx_data` (menghapus semua konfigurasi EMQX).
+
+Catatan: `WIFI_PASSWORD` di sketsa firmware masih tertulis langsung di Git.

@@ -112,3 +112,30 @@ incident_events(id, event_type, severity, description, fan_triggered, siren_trig
 `event_type`: `SMOKE_DANGER` | `SMOKE_WARNING` | `RATE_OF_RISE`.
 `severity`: `CRITICAL` | `WARNING`.
 Insiden yang sama di-*debounce* 30 detik agar lonjakan tidak membanjiri tabel.
+
+## 6. Autentikasi & otorisasi MQTT
+
+Broker menolak koneksi anonim. Atur/aktifkan dengan `cloud/deploy/setup_mqtt_auth.py`
+(idempoten; password dari `cloud/.env`).
+
+| Siapa | Username | Password | Boleh publish | Boleh subscribe |
+| :--- | :--- | :--- | :--- | :--- |
+| ESP32 Device 1 | `esp32-sensor` | `MQTT_SENSOR_PASS` | `room/smoke`, `room/climate` | `room/control/calibrate` |
+| ESP32 Device 2 | `esp32-actuator` | `MQTT_ACTUATOR_PASS` | `room/climate`, `room/status` | `room/smoke`, `room/control/fan`, `room/control/siren` |
+| Backend | `backend` | `MQTT_BACKEND_PASS` | `room/#` | `room/#` |
+| Aplikasi / web (viewer) | email | token login (JWT) | — | `room/#` |
+| Aplikasi / web (admin) | email | token login (JWT) | `room/control/#` | `room/#` |
+
+(`room/` = `aeroguard/room/`.)
+
+- **Aplikasi/web tidak menyimpan password tetap.** Password MQTT = token JWT hasil login
+  (`POST /api/v1/auth/login`), username = email. EMQX memverifikasi tanda tangan HS256 dengan
+  `JWT_SECRET` yang sama dengan backend, membaca klaim `acl` (dibuat backend per peran di
+  `token.ts`), dan memutus koneksi saat token kedaluwarsa (12 jam).
+- **Anti-penyamaran:** EMQX mewajibkan klaim `email` = username MQTT, sehingga pengguna tidak bisa
+  memakai username `backend`/`esp32-*` dengan token miliknya.
+- Aturan `deny all` di akhir menolak semua topik/aksi yang tidak disebut.
+- Token lama (dibuat sebelum fitur ini) tidak punya klaim `acl`; pengguna harus **login ulang**.
+- Firmware membaca `MQTT_USER`/`MQTT_PASS` dari `mqtt_secrets.h` (salin dari
+  `mqtt_secrets.example.h`, ada di `.gitignore`). Simulator: `--user`/`--password` atau env
+  `MQTT_USER`/`MQTT_PASS`.

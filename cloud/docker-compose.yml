@@ -16,6 +16,8 @@ services:
       - DB_NAME=${DB_NAME:?DB_NAME wajib diisi di .env}
       - MQTT_HOST=node-c-mqtt
       - MQTT_PORT=1883
+      - MQTT_USER=backend
+      - MQTT_PASS=${MQTT_BACKEND_PASS:?MQTT_BACKEND_PASS wajib diisi di .env}
       # Autentikasi sendiri: secret penandatangan access token JWT.
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET wajib diisi di .env}
       # Email yang otomatis menjadi admin saat mendaftar.
@@ -87,8 +89,8 @@ services:
     environment:
       - EMQX_DASHBOARD__DEFAULT_USERNAME=${EMQX_DASH_USER:?EMQX_DASH_USER wajib diisi di .env}
       - EMQX_DASHBOARD__DEFAULT_PASSWORD=${EMQX_DASH_PASS:?EMQX_DASH_PASS wajib diisi di .env}
-      # true = listener tanpa autentikasi (firmware ESP32 saat ini belum memakai user/password).
-      - EMQX_ALLOW_ANONYMOUS=${EMQX_ALLOW_ANONYMOUS:?EMQX_ALLOW_ANONYMOUS wajib diisi di .env}
+      # Autentikasi/otorisasi MQTT diatur lewat API EMQX oleh deploy/setup_mqtt_auth.py
+      # (tersimpan di volume emqx_data), bukan lewat variabel lingkungan.
     volumes:
       - emqx_data:/opt/emqx/data
       - emqx_log:/opt/emqx/log

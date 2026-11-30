@@ -271,6 +271,8 @@ class AppState extends ChangeNotifier {
       host: _settings.mqttHost,
       port: _settings.mqttPort,
       clientId: _settings.clientId,
+      username: _userEmail,
+      password: api.token,
     );
     _mqttState = ok ? BrokerState.connected : BrokerState.failed;
     notifyListeners();
@@ -284,7 +286,13 @@ class AppState extends ChangeNotifier {
   }) async {
     _mqttState = BrokerState.connecting;
     notifyListeners();
-    final ok = await mqtt.connect(host: host, port: port, clientId: clientId);
+    final ok = await mqtt.connect(
+      host: host,
+      port: port,
+      clientId: clientId,
+      username: _userEmail,
+      password: api.token,
+    );
     _mqttState = ok ? BrokerState.connected : BrokerState.failed;
     notifyListeners();
   }

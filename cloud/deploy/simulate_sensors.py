@@ -10,6 +10,7 @@ Payload shape and topics match hardware/node{1,2}/src/main.cpp exactly.
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import math
 import random
@@ -33,6 +34,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="AeroGuard sensor simulator")
     parser.add_argument("--host", default="mqtt.chizuui.com")
     parser.add_argument("--port", type=int, default=443)
+    parser.add_argument("--user", default=os.environ.get("MQTT_USER"), help="username MQTT (akun esp32-sensor); atau env MQTT_USER")
+    parser.add_argument("--password", default=os.environ.get("MQTT_PASS"), help="password MQTT; atau env MQTT_PASS")
     parser.add_argument("--interval", type=float, default=2.0, help="seconds between packets")
     parser.add_argument("--scenario", choices=["random", "normal", "danger", "warning"], default="random")
     parser.add_argument("--transport", choices=["tcp", "websockets"], default=None, help="Auto-detect based on port if omitted")
@@ -49,6 +52,8 @@ def main() -> None:
             import ssl
             client.tls_set_context(ssl.create_default_context())
 
+    if args.user:
+        client.username_pw_set(args.user, args.password)
     client.connect(args.host, args.port, keepalive=30)
     client.loop_start()
     print(f"Terhubung ke {args.host}:{args.port} [{transport}] — skenario {args.scenario}. Ctrl+C untuk berhenti.")

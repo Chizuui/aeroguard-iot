@@ -11,23 +11,21 @@ services:
       - PORT=3000
       - DB_HOST=node-b-database
       - DB_PORT=3306
-      - DB_USER=${DB_USER:-aeroguard_user}
+      - DB_USER=${DB_USER:?DB_USER wajib diisi di .env}
       - DB_PASS=${DB_PASS:?DB_PASS wajib diisi di .env}
-      - DB_NAME=${DB_NAME:-aeroguard_db}
+      - DB_NAME=${DB_NAME:?DB_NAME wajib diisi di .env}
       - MQTT_HOST=node-c-mqtt
       - MQTT_PORT=1883
       # Autentikasi sendiri: secret penandatangan access token JWT.
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET wajib diisi di .env}
       # Email yang otomatis menjadi admin saat mendaftar.
-      - ADMIN_EMAILS=${ADMIN_EMAILS:-admin@gmail.com,teknisi@aeroguard.id}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:?ADMIN_EMAILS wajib diisi di .env}
       # Opsional: kunci push notification (legacy FCM HTTP).
       - FCM_SERVER_KEY=${FCM_SERVER_KEY:-}
-      - FCM_TOPIC=${FCM_TOPIC:-aeroguard_alerts}
+      - FCM_TOPIC=${FCM_TOPIC:-}
     ports:
       - "3000:3000"
     volumes:
-      # Service account Firebase (opsional, hanya untuk FCM push).
-      # Buat file: cloud/firebase-service-account.json
       - /var/www/html/apk:/var/www/html/apk:ro
       - ./node-a-backend/version.json:/app/version.json:ro
     depends_on:
@@ -45,9 +43,9 @@ services:
     restart: always
     environment:
       - MYSQL_ROOT_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
-      - MYSQL_USER=${DB_USER:-aeroguard_user}
+      - MYSQL_USER=${DB_USER:?DB_USER wajib diisi di .env}
       - MYSQL_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
-      - MYSQL_DATABASE=${DB_NAME:-aeroguard_db}
+      - MYSQL_DATABASE=${DB_NAME:?DB_NAME wajib diisi di .env}
     volumes:
       - mysqldata:/var/lib/mysql
       - ./node-b-database/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
@@ -64,7 +62,7 @@ services:
     environment:
       - PMA_HOST=node-b-database
       - PMA_PORT=3306
-      - PMA_USER=${DB_USER:-aeroguard_user}
+      - PMA_USER=${DB_USER:?DB_USER wajib diisi di .env}
       - PMA_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
     ports:
       - "8081:80"
@@ -79,7 +77,7 @@ services:
   # dengan Mosquitto (WS path /mqtt pada 8083) supaya firmware ESP32, aplikasi
   # Flutter, web dashboard, dan backend tidak perlu diubah.
   #
-  # Dashboard EMQX : http://<host>:18083  (admin / aeroguard123)
+  # Dashboard EMQX : http://<host>:18083  (user dan password dari .env: EMQX_DASH_USER / EMQX_DASH_PASS)
   # Kembali ke Mosquitto: hentikan service ini, lalu
   #   docker compose up -d mosquitto-legacy
   node-c-mqtt:
@@ -87,10 +85,10 @@ services:
     container_name: aeroguard_node_c_mqtt
     restart: always
     environment:
-      - EMQX_DASHBOARD__DEFAULT_USERNAME=admin
-      - EMQX_DASHBOARD__DEFAULT_PASSWORD=aeroguard123
-      # Listener tanpa autentikasi, sama seperti mosquitto.conf sebelumnya.
-      - EMQX_ALLOW_ANONYMOUS=true
+      - EMQX_DASHBOARD__DEFAULT_USERNAME=${EMQX_DASH_USER:?EMQX_DASH_USER wajib diisi di .env}
+      - EMQX_DASHBOARD__DEFAULT_PASSWORD=${EMQX_DASH_PASS:?EMQX_DASH_PASS wajib diisi di .env}
+      # true = listener tanpa autentikasi (firmware ESP32 saat ini belum memakai user/password).
+      - EMQX_ALLOW_ANONYMOUS=${EMQX_ALLOW_ANONYMOUS:?EMQX_ALLOW_ANONYMOUS wajib diisi di .env}
     volumes:
       - emqx_data:/opt/emqx/data
       - emqx_log:/opt/emqx/log
@@ -119,9 +117,9 @@ services:
     restart: always
     environment:
       - DB_HOST=node-b-database
-      - DB_USER=${DB_USER:-aeroguard_user}
+      - DB_USER=${DB_USER:?DB_USER wajib diisi di .env}
       - DB_PASS=${DB_PASS:?DB_PASS wajib diisi di .env}
-      - DB_NAME=${DB_NAME:-aeroguard_db}
+      - DB_NAME=${DB_NAME:?DB_NAME wajib diisi di .env}
     volumes:
       - backup_volume:/backups
     depends_on:

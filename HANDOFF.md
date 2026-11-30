@@ -129,42 +129,39 @@ di NSG Azure.
 ```
 aeroguard-iot/
 ├── cloud/
-│   ├── docker-compose.yml           stack produksi (MySQL, EMQX, phpMyAdmin, ...)
-│   ├── .env.example                 template kredensial
+│   ├── docker-compose.yml           stack produksi (MySQL, EMQX, phpMyAdmin, backup, ...)
+│   ├── .env.example                 template konfigurasi (semua nilai sensitif dari .env)
 │   ├── node-a-backend/              Express + TypeScript
 │   │   ├── version.json             versi & changelog OTA (di-mount, tanpa rebuild)
 │   │   └── src/
 │   │       ├── index.ts             routing + MQTT ingest
 │   │       ├── db.ts                pool mysql2
 │   │       ├── swagger.ts           dokumentasi OpenAPI
-│   │       ├── auth/token.ts        JWT HS256 + validasi email/password
+│   │       ├── auth/token.ts        JWT HS256, klaim acl MQTT, validasi email/password
 │   │       ├── controllers/         auth, telemetry, admin, app
 │   │       └── services/            analytics, fcm
 │   ├── node-b-database/             init.sql + 001_users.sql (MySQL)
-│   ├── node-c-mqtt-backup/          backup_cron.sh (mysqldump), restore.sh
+│   ├── node-c-mqtt-backup/          backup_cron.sh (mysqldump), restore.sh, mosquitto (cadangan)
 │   ├── portainer/                   compose terpisah
-│   ├── deploy/                      simulate_sensors.py, create_admin.sql
-│   └── tunnel/                      referensi cloudflared & ngrok (tidak dipakai)
+│   └── deploy/                      simulate_sensors.py, setup_mqtt_auth.py, verify_stack.sh
 ├── hardware/
-│   ├── device_1/                    **firmware yang dipakai sekarang**
-│   │   ├── AeroGuard_Sensor_MQTT.ino       sensor + kalibrasi + MQTT  ← aktif
-│   │   ├── AeroGuard_Sensor.ino            versi lokal (tanpa MQTT)
-│   │   ├── AeroGuard_Kalibrasi.ino         sketsa kalibrasi awal
-│   │   └── AeroGuard_Kalibrasi_MQTT.ino    varian sebelumnya
-│   ├── device_2/
-│   │   └── AeroGuard_Aktuator_MQTT.ino     aktuator + MQTT  ← aktif
-│   ├── node1_esp32_sensor/          firmware lama (PlatformIO)
-│   ├── node2_esp32_actuator/        firmware lama (PlatformIO)
-│   ├── wokwi_full_system/           simulasi Wokwi
-│   ├── pcb/, kicad_pcb/, casing_cad/
+│   ├── device_1/                    firmware Device 1 (sensor)
+│   │   ├── AeroGuard_Sensor_MQTT.ino       ← aktif
+│   │   └── AeroGuard_Kalibrasi_MQTT/       varian kalibrasi
+│   ├── device_2/AeroGuard_Aktuator_MQTT/   firmware Device 2 (aktuator) ← aktif
+│   ├── kicad_pcb/                   desain PCB Device 1 dan 2 (KiCad), skematik PDF
+│   └── casing_cad/                  spesifikasi casing
 ├── mobile_flutter/                  satu pubspec, dua entry point
 │   ├── lib/main.dart                aplikasi (Android + Web)
-│   ├── lib/dashboard_web/           dashboard web (~4.500 baris)
-│   └── web_dashboard/               template index.html + halaman token lama
-├── docs/                            SETUP_VM, MQTT_CONTRACT, AUTH_FIREBASE, diagram
-├── AGENTS.md                        catatan handoff sebelumnya (sebagian usang)
+│   ├── lib/dashboard_web/           dashboard web
+│   └── web_dashboard/               template index.html untuk build web
+├── 3d_model/                        sumber model denah 3D (.blend, .glb)
+├── docs/                            MQTT_CONTRACT, DEMO_CHECKLIST, diagram (draw.io/SVG), modul backend
 └── HANDOFF.md                       dokumen ini
 ```
+
+> Branch `submission/clean-source` adalah versi yang sudah dirapikan. Folder lama (Wokwi, firmware PlatformIO,
+> `cloud/distributed`, diagram usang, skrip Firebase) masih ada di riwayat branch `refactor/unified-web-android`.
 
 ---
 
@@ -329,8 +326,8 @@ Histeresis 12 pada pembacaan flame menahan status agar LED tidak berkedip.
 - Self-test boot: kipas menyala 700 ms lalu bip pendek.
 
 ### Firmware lama
-`hardware/node1_esp32_sensor/` dan `node2_esp32_actuator/` (PlatformIO) masih ada
-sebagai referensi, tetapi **bukan** yang dipakai sekarang.
+Firmware PlatformIO (`node1_esp32_sensor`, `node2_esp32_actuator`) dan sketsa Wokwi sudah dihapus dari
+branch rapi karena memakai pemetaan pin dan sensor lama; lihat riwayat Git bila diperlukan.
 
 ---
 
@@ -492,10 +489,8 @@ tiap 2 detik yang akan mematikan alarm bergantian.
    di compose bila akan diekspos publik.
 7. **`cloud/firebase-service-account.json`** sudah tidak dipakai backend, boleh dihapus
    dari VM (jangan pernah di-commit).
-8. **`AGENTS.md` sebagian usang** (masih menyebut PostgreSQL/Firebase). `HANDOFF.md` ini
-   yang terbaru.
-9. **`cloud/distributed/`** adalah arsip varian multi-VM, tidak dipakai.
-10. **Folder `Wokwi/`** berisi salinan sketsa lama; perlu disinkronkan atau dihapus.
+8. **Berkas KiCad** (`hardware/kicad_pcb`) masih memakai nama net lama (`MQ135_ADC_GPIO35`,
+   `DHT22_DATA_GPIO15`) yang tidak sama dengan pin firmware aktif; lihat catatan di `README_KICAD_PCB.md`.
 
 ---
 
@@ -532,13 +527,14 @@ sudo docker compose stop node-c-mqtt
 sudo docker compose up -d mosquitto-legacy
 ```
 
-### Membuat admin pertama (tanpa API)
+### Membuat admin pertama
 
-Lihat `cloud/deploy/create_admin.sql`. Hash bcrypt dibuat dengan:
+Cara paling mudah: tambahkan emailnya ke `ADMIN_EMAILS` di `cloud/.env`, jalankan ulang backend, lalu
+daftar lewat aplikasi atau `POST /api/v1/auth/register`; akun itu otomatis menjadi admin.
+Mengubah akun yang sudah ada:
 
 ```bash
-sudo docker run --rm -w /app cloud-node-a-backend:latest node \
-  -e "console.log(require('bcryptjs').hashSync('KataSandi123', 10))"
+sudo docker exec -it aeroguard_node_b_db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" aeroguard_db   -e "UPDATE users SET role=\"admin\" WHERE email=\"admin@contoh.id\";"'
 ```
 
 ---
@@ -594,8 +590,7 @@ Sisa yang belum dikerjakan:
 - Hapus alias `co_adc` dari firmware/simulator setelah semua APK lama diperbarui.
 - Laporan: cek label di Gambar 3.2 (Device 2 masih tertulis "active-LOW"), konfirmasi nilai
   resistor PCB (terlihat 2×10k, 2×20k, 3×220), tanggal pelaksanaan, dan placeholder hasil uji.
-- Konfirmasi versi firmware Device 2 yang di-upload (`AeroGuard_Aktuator_MQTT` atau `..._MQTT2`;
-  konstanta relay berbeda).
+- Konfirmasi konstanta relay Device 2 (`RELAY_ACTIVE_LOW`, `FAN_OUTPUT_INVERTED`) sesuai modul relay yang terpasang.
 - Notifikasi push masih `disabled` di `/api/v1/health`.
 
 Verifikasi: health `ok` (database up, MQTT connected); 5 paket simulator skenario `normal`

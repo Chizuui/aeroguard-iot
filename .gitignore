@@ -47,3 +47,11 @@ mcp-servers/
 
 # Password MQTT firmware
 hardware/**/mqtt_secrets.h
+
+# Sampah sementara
+__pycache__/
+*.pyc
+.$*.bkp
+.$*.dtmp
+*.blend1
+omp-session-*.html

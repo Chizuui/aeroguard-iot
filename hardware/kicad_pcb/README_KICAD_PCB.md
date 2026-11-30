@@ -45,3 +45,20 @@ Dokumentasi resmi perancangan **Skematik (`.kicad_sch`)**, **Project (`.kicad_pr
 4. **Membuka Layout PCB & Jalur Tembaga:** Klik ikon **PCB Editor** (atau buka file `.kicad_pcb`).
    - Jika file PCB tadi sudah telanjur terbuka di KiCad, cukup klik **File $\rightarrow$ Revert** (atau tutup lalu buka ulang) agar perubahan 3D dan jalur terbaru langsung termuat.
 5. **Membuka 3D Viewer:** Di dalam PCB Editor, tekan **`Alt + 3`** (atau menu **View $\rightarrow$ 3D Viewer**). Putar board menggunakan klik-tahan *scroll wheel* mouse untuk melihat komponen 3D di sisi atas dan jalur tembaga di sisi bawah.
+
+## Catatan kesesuaian dengan firmware (baca sebelum fabrikasi/rakit ulang)
+
+Nama net pada berkas KiCad di folder ini berasal dari rancangan awal dan **tidak seluruhnya sama**
+dengan pemetaan pin firmware yang aktif (`hardware/device_1`, `hardware/device_2`):
+
+| Fungsi | Nama net di KiCad | Pin firmware aktif |
+|---|---|---|
+| Sensor asap MQ-2 | `MQ2_ADC_GPIO34` | GPIO34 |
+| Sensor ke-2 Device 1 | `MQ135_ADC_GPIO35` (sensor MQ-135 lama) | GPIO35 = **Flame Sensor** (MQ-135 sudah tidak dipakai) |
+| DHT22 | `DHT22_DATA_GPIO15` | GPIO4 |
+| LED merah / kuning / putih | `LED_R/Y/B_GPIO25/26/27` | GPIO25 / 26 / 27 |
+| Relay kipas (Device 2) | lihat berkas Device 2 | GPIO14 |
+| Buzzer (Device 2) | lihat berkas Device 2 | GPIO27 |
+
+Pemetaan pin yang berlaku adalah yang tertulis di firmware. Samakan berkas KiCad dengan papan fisik
+yang dirakit sebelum dipakai sebagai acuan.

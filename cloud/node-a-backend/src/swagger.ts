@@ -34,7 +34,7 @@ export const swaggerDocument = {
       get: {
         tags: ["System Health"],
         summary: "Periksa status kesehatan seluruh node cluster",
-        description: "Mengembalikan status database PostgreSQL (Node B), koneksi MQTT Broker (Node C), push notification, dan uptime server.",
+        description: "Mengembalikan status database MySQL (Node B), koneksi MQTT Broker (Node C), push notification, dan uptime server.",
         responses: {
           200: {
             description: "Server dan dependensi beroperasi normal",
@@ -279,7 +279,7 @@ export const swaggerDocument = {
       get: {
         tags: ["User Management (Admin Only)"],
         summary: "Daftar akun pengguna beserta role (admin/viewer)",
-        description: "Membaca tabel `users` di PostgreSQL.",
+        description: "Membaca tabel `users` di MySQL.",
         security: [{ BearerAuth: [] }],
         responses: {
           200: { description: "Daftar pengguna dan role-nya" },

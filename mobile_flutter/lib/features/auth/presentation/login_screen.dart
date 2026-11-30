@@ -381,7 +381,7 @@ class _BrandHeader extends StatelessWidget {
     final safety = context.safety;
 
     final (label, color, container) = switch (serverReachable) {
-      true => ('Node Server & Firebase Siaga', safety.safe, safety.safeContainer),
+      true => ('Node Server Siaga', safety.safe, safety.safeContainer),
       false => ('Node Server tidak terjangkau', safety.warning, safety.warningContainer),
       null => ('Memeriksa node server…', theme.colorScheme.onSurfaceVariant,
           theme.colorScheme.surfaceContainerHighest),

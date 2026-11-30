@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Semi-radial arc gauge used for MQ-2 (smoke) and MQ-135 (air quality).
+/// Semi-radial arc gauge used for MQ-2 (smoke) and the Flame Sensor (fire intensity).
 ///
 /// The arc sweeps 180° left→right; the value is drawn under it so the widget
 /// keeps a compact footprint inside a sensor card.

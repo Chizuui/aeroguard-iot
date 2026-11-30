@@ -24,6 +24,8 @@ class MainNavigationScaffold extends StatefulWidget {
 class _MainNavigationScaffoldState extends State<MainNavigationScaffold>
     with WidgetsBindingObserver {
   int _index = 0;
+  // Tab dibangun saat pertama dikunjungi (denah 3D memuat WebView yang berat); status tetap tersimpan.
+  final Set<int> _visited = {0};
   HazardLevel _lastSeen = HazardLevel.safe;
   bool _sosVisible = false;
   BuildContext? _sosSheetContext;
@@ -106,10 +108,19 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold>
     });
 
     return Scaffold(
-      body: IndexedStack(index: _index, children: _screens),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          for (var i = 0; i < _screens.length; i++)
+            _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) => setState(() {
+          _index = i;
+          _visited.add(i);
+        }),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.shield_outlined),

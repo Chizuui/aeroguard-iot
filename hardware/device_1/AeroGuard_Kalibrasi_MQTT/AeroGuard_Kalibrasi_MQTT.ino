@@ -6,9 +6,9 @@
  *   MQ-2          -> GPIO 34   (ADC1)
  *   Flame Sensor  -> GPIO 35   (ADC1, IR active-LOW AO/DO)
  *   DHT22         -> GPIO 4
- *   LED merah     -> GPIO 5
+ *   LED merah     -> GPIO 25
  *   LED kuning    -> GPIO 26
- *   LED putih     -> GPIO 25
+ *   LED putih     -> GPIO 27
  *
  * Library Arduino IDE:
  *   - PubSubClient      (Nick O'Leary)
@@ -44,9 +44,9 @@ const bool PUBLISH_CLIMATE = true;
 #define DHTPIN      4
 #define DHTTYPE     DHT22
 
-#define LED_MERAH   5
+#define LED_MERAH   25
 #define LED_KUNING  26
-#define LED_PUTIH   25
+#define LED_PUTIH   27
 
 // ===========================================================================
 // 3. KALIBRASI & THRESHOLD

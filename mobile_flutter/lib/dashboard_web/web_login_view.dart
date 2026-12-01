@@ -251,14 +251,6 @@ class _WebLoginViewState extends State<WebLoginView> {
                 icon: const Icon(Icons.person_add_alt_1, size: 18),
                 label: const Text('Daftar Akun Baru'),
               ),
-              const SizedBox(height: 10),
-              TextButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () => AppScope.read(context).signInLocally(),
-                icon: const Icon(Icons.science_outlined, size: 18),
-                label: const Text('Masuk Mode Demo Lokal'),
-              ),
             ],
           ),
         ),
@@ -291,7 +283,7 @@ class _BrandOverviewPanel extends StatelessWidget {
       null => theme.colorScheme.onSurfaceVariant,
     };
     final statusLabel = switch (serverReachable) {
-      true => 'Server API Online (${AppConfig.defaultRestUrl})',
+      true => 'Server API Online',
       false => 'Server API Tidak Terjangkau',
       null => 'Memeriksa koneksi server…',
     };

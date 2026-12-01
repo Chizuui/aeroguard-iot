@@ -38,7 +38,8 @@ class DesktopDashboardView extends StatelessWidget {
     return Scaffold(
       appBar: AeroGuardAppBar(
         actions: [
-          _ModeQuickChip(state: state),
+          // Mode demo hanya untuk admin sungguhan.
+          if (state.userRole == 'admin') _ModeQuickChip(state: state),
           const SizedBox(width: 4),
           IconButton(
             tooltip: browserNotifEnabled ? 'Notifikasi Browser Aktif' : 'Aktifkan Notifikasi Browser',

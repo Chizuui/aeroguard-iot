@@ -97,12 +97,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'Akun baru otomatis berperan viewer sampai diubah oleh admin.',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 18),
                         TextFormField(
                           controller: _nameCtrl,
                           enabled: !_busy,
@@ -167,7 +161,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           onFieldSubmitted: (_) => _submit(),
                           decoration: const InputDecoration(
                             labelText: 'Ulangi Kata Sandi',
-                            prefixIcon: Icon(Icons.lock_reset_outlined),
+                            prefixIcon: Icon(Icons.lock_outline),
                           ),
                           validator: (v) =>
                               v == _passwordCtrl.text ? null : 'Kata sandi tidak sama',

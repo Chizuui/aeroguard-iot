@@ -1,15 +1,15 @@
 {
-  "latest_version": "v2.5.8",
-  "version_code": 33,
+  "latest_version": "v2.5.9",
+  "version_code": 34,
   "min_supported_version": "v2.0.0",
   "force_update": false,
   "release_date": "2026-12-01",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 23.6,
   "changelog": [
-    "Halaman daftar akun kini terpisah dari login",
+    "Mode demo kini khusus admin dan tidak lagi ada di halaman login",
+    "Halaman daftar akun dirapikan, alamat server tidak lagi ditampilkan di login web",
     "Login lebih awet: sesi berlaku 7 hari dan otomatis kembali ke login bila habis",
-    "Sidik jari nonaktif setelah keluar akun",
-    "Tampilan mode gelap konsisten di semua layar"
+    "Sidik jari nonaktif setelah keluar akun, tampilan mode gelap konsisten"
   ]
 }

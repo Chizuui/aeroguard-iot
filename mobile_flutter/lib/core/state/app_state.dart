@@ -502,14 +502,6 @@ class AppState extends ChangeNotifier {
     return _userName;
   }
 
-  void signInLocally({String email = 'teknisi@aeroguard.id', String name = 'Teknisi AeroGuard'}) {
-    _authenticated = true;
-    _userEmail = email;
-    _userName = name;
-    _userRole = 'admin';
-    notifyListeners();
-  }
-
   /// Dipanggil layar mobile agar kembali ke login ketika sesi habis
   /// (di web cukup `home` yang berganti karena `isAuthenticated` false).
   VoidCallback? onSessionExpired;

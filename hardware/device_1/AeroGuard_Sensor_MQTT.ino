@@ -107,6 +107,9 @@ struct MovingAverage {
   }
 };
 
+// Harus di sini (sebelum fungsi pertama): Arduino IDE membuat prototipe otomatis di atas file.
+struct Held { int level = 0; unsigned long lowSince = 0; };
+
 MovingAverage smokeFilter;
 MovingAverage flameFilter;
 
@@ -308,7 +311,6 @@ const float TEMP_GLITCH_JUMP  = 10.0f;   // lompatan tak wajar antar sampel -> d
 const int   TEMP_CONFIRM      = 3;       // bacaan berturut-turut sebelum level suhu naik
 const int   SMOKE_HYST        = 50;      // ADC; ambang turun lebih rendah dari ambang naik
 
-struct Held { int level = 0; unsigned long lowSince = 0; };
 Held heldSmoke, heldFlame, heldTemp;
 
 float tempHist[TEMP_WINDOW];

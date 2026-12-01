@@ -63,13 +63,16 @@ const int FLAME_NOISE_MARGIN = 25;     // Abaikan fluktuasi noise <= 8 poin ADC
 const int FLAME_FULL_DROP    = 3500;  // Penurunan ADC untuk mencapai 100%
 const int FLAME_HYSTERESIS   = 12;    // TAMBAH BARU: jeda turun status
 
-// MQ-2 ADC -> ppm. Kurva log-log datasheet: log10(ppm) = M * log10(Rs/R0) + B
-// Nilai M dan B di bawah diambil dari kurva LPG umum; VERIFIKASI ke datasheet/dosen.
+// MQ-2 ADC -> ppm. Kurva LPG datasheet digambar log10(Rs/R0) terhadap log10(ppm):
+//   log10(Rs/R0) = M * log10(ppm) + B     (titik acuan 200 ppm -> Rs/R0 = 1,62)
+// sehingga dibalik:  log10(ppm) = (log10(Rs/R0) - B) / M
+// R0 = Rs udara bersih / 9,8 (di udara bersih Rs/R0 MQ-2 ~ 9,8 menurut datasheet).
 const float MQ2_RL_KOHM = 5.0f;   // resistor beban di modul MQ-2 (cek silk modul)
 const float MQ2_VC      = 5.0f;   // tegangan rangkaian sensor
 const float ADC_VREF    = 3.3f;   // ADC ESP32 maks ~3.3 V
 const float MQ2_M       = -0.47f;
-const float MQ2_B       = 1.37f;
+const float MQ2_B       = 1.291f;  // = 0,21 - M * log10(200)
+const float MQ2_CLEAN_RATIO = 9.8f; // Rs/R0 di udara bersih (datasheet)
 
 const unsigned long WARMUP_MS     = 60000;
 const unsigned long PUBLISH_MS    = 2000;
@@ -285,8 +288,9 @@ float mq2Resistance(int raw) {
 
 int mq2AdcToPpm(int raw, int baseline) {
   if (raw <= baseline || baseline <= 0) return 0;  // di bawah/sama baseline dianggap 0 ppm
-  float ratio = mq2Resistance(raw) / mq2Resistance(baseline);
-  float ppm = powf(10.0f, MQ2_M * log10f(ratio) + MQ2_B);
+  float r0 = mq2Resistance(baseline) / MQ2_CLEAN_RATIO;
+  float ratio = mq2Resistance(raw) / r0;
+  float ppm = powf(10.0f, (log10f(ratio) - MQ2_B) / MQ2_M);
   return (int)constrain(ppm, 0.0f, 10000.0f);
 }
 

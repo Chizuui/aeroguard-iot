@@ -340,8 +340,10 @@ void applyHazard(const char* status) {
     if (!manualFanOverride && fanState) setFan(false);
     setSirenMode(SIREN_PULSE);
     if (entering) publishClimate();
-  } else if (strcmp(status, "AMAN") == 0 && !manualFanOverride && !failsafeLatched) {
-    if (fanState) setFan(false);
+  } else if (strcmp(status, "AMAN") == 0 && !failsafeLatched) {
+    // Override manual hanya berlaku untuk KIPAS; sirine tetap harus mati saat AMAN
+    // (dulu ikut tertahan, sehingga WASPADA -> AMAN tidak mematikan buzzer).
+    if (!manualFanOverride && fanState) setFan(false);
     setSirenMode(SIREN_OFF);
     if (entering) publishClimate();
   }

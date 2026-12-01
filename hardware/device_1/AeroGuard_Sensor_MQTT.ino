@@ -52,8 +52,11 @@ const bool PUBLISH_CLIMATE = true;
 // ===========================================================================
 // 3. KALIBRASI & THRESHOLD
 // ===========================================================================
-const int OFFSET_WASPADA_MQ2 = 350;
-const int OFFSET_BAHAYA_MQ2  = 1000;
+// Offset di atas baseline udara bersih (satuan ADC 12-bit). Lebih kecil = lebih sensitif,
+// deteksi dari jarak lebih jauh. Skenario uji: gas korek (tanpa api). Turunkan lagi bila
+// kurang jauh, naikkan bila sering alarm palsu. Sebelumnya 350 / 1000.
+const int OFFSET_WASPADA_MQ2 = 150;
+const int OFFSET_BAHAYA_MQ2  = 600;
 const int FLAME_WASPADA_PCT  = 30;
 const int FLAME_BAHAYA_PCT   = 60;
 const int FLAME_NOISE_MARGIN = 25;     // Abaikan fluktuasi noise <= 8 poin ADC

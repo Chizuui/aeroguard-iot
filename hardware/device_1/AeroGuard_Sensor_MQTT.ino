@@ -294,13 +294,79 @@ int mq2AdcToPpm(int raw, int baseline) {
   return (int)constrain(ppm, 0.0f, 10000.0f);
 }
 
+// --- Fusi 3 sensor -------------------------------------------------------
+// Tiap sensor (MQ-2, Flame, DHT22) menilai levelnya sendiri: 0 aman, 1 curiga, 2 kuat.
+// Level naik langsung, turun satu tingkat hanya bila nilai lebih rendah bertahan HOLD_MS.
+// Gabungan: ada level 2, ATAU >= 2 sensor level 1 (saling menguatkan) -> BAHAYA;
+// satu sensor level 1 -> WASPADA; selain itu AMAN. Status tertinggi menang.
+const unsigned long HOLD_MS   = 15000;
+const unsigned long TEMP_MS   = 2000;    // DHT22 minimal 2 detik antar bacaan
+const int   TEMP_WINDOW       = 30;      // 30 sampel x 2 detik = 60 detik
+const float TEMP_RISE_WASPADA = 5.0f;    // naik >= 5 C dibanding titik terendah 60 detik terakhir
+const float TEMP_ABS_BAHAYA   = 55.0f;
+const float TEMP_GLITCH_JUMP  = 10.0f;   // lompatan tak wajar antar sampel -> diabaikan
+const int   TEMP_CONFIRM      = 3;       // bacaan berturut-turut sebelum level suhu naik
+const int   SMOKE_HYST        = 50;      // ADC; ambang turun lebih rendah dari ambang naik
+
+struct Held { int level = 0; unsigned long lowSince = 0; };
+Held heldSmoke, heldFlame, heldTemp;
+
+float tempHist[TEMP_WINDOW];
+int tempCount = 0, tempIdx = 0, tempHits = 0, tempGlitch = 0, tempRaw = 0;
+float lastSuhu = NAN, lastHum = NAN;
+unsigned long lastTempRead = 0;
+char triggerStr[24] = "";
+
+int applyHold(Held& h, int raw) {
+  if (raw >= h.level) { h.level = raw; h.lowSince = 0; return h.level; }
+  if (h.lowSince == 0) h.lowSince = millis();
+  if (millis() - h.lowSince >= HOLD_MS) { h.level--; h.lowSince = 0; }
+  return h.level;
+}
+
+int levelOf(int v, int warn, int danger, int held, int hyst) {
+  if (v >= (held >= 2 ? danger - hyst : danger)) return 2;
+  if (v >= (held >= 1 ? warn - hyst : warn))     return 1;
+  return 0;
+}
+
+// Dipanggil tiap TEMP_MS. Bacaan NaN / lompatan tak wajar tidak mengubah level.
+void updateTemp(float suhu) {
+  if (isnan(suhu)) return;
+  if (tempCount > 0) {
+    float prev = tempHist[(tempIdx + TEMP_WINDOW - 1) % TEMP_WINDOW];
+    if (fabsf(suhu - prev) > TEMP_GLITCH_JUMP && ++tempGlitch < 3) return;
+  }
+  tempGlitch = 0;
+  tempHist[tempIdx] = suhu;
+  tempIdx = (tempIdx + 1) % TEMP_WINDOW;
+  if (tempCount < TEMP_WINDOW) tempCount++;
+
+  float low = suhu;
+  for (int i = 0; i < tempCount; i++) low = min(low, tempHist[i]);
+
+  int lvl = 0;
+  if (suhu >= TEMP_ABS_BAHAYA)                lvl = 2;
+  else if (suhu - low >= TEMP_RISE_WASPADA)   lvl = 1;
+  tempHits = (lvl > 0) ? tempHits + 1 : 0;
+  tempRaw  = (tempHits >= TEMP_CONFIRM) ? lvl : 0;
+}
+
 const char* classify(int smoke, int flamePct) {
-  if (smoke > baselineMQ2 + OFFSET_BAHAYA_MQ2 || flamePct >= FLAME_BAHAYA_PCT) {
-    return "BAHAYA";
-  }
-  if (smoke > baselineMQ2 + OFFSET_WASPADA_MQ2 || flamePct >= FLAME_WASPADA_PCT) {
-    return "WASPADA";
-  }
+  int ls = applyHold(heldSmoke, levelOf(smoke - baselineMQ2, OFFSET_WASPADA_MQ2,
+                                        OFFSET_BAHAYA_MQ2, heldSmoke.level, SMOKE_HYST));
+  int lf = applyHold(heldFlame, levelOf(flamePct, FLAME_WASPADA_PCT,
+                                        FLAME_BAHAYA_PCT, heldFlame.level, FLAME_HYSTERESIS));
+  int lt = applyHold(heldTemp, tempRaw);
+
+  triggerStr[0] = '\0';
+  if (ls > 0) strlcat(triggerStr, "MQ2", sizeof(triggerStr));
+  if (lf > 0) strlcat(triggerStr, triggerStr[0] ? "+FLAME" : "FLAME", sizeof(triggerStr));
+  if (lt > 0) strlcat(triggerStr, triggerStr[0] ? "+SUHU" : "SUHU", sizeof(triggerStr));
+
+  int active = (ls > 0) + (lf > 0) + (lt > 0);
+  if (ls == 2 || lf == 2 || lt == 2 || active >= 2) return "BAHAYA";
+  if (active == 1) return "WASPADA";
   return "AMAN";
 }
 
@@ -352,6 +418,7 @@ void publishSmoke(int smoke, int flameRaw, int flamePct, const char* status) {
   doc["smoke_raw_adc"]  = smoke;
   doc["smoke_ppm"]      = mq2AdcToPpm(smoke, baselineMQ2);
   doc["status"]         = status;
+  doc["trigger"]        = triggerStr;   // sensor penyebab, mis. "MQ2+SUHU"
   doc["preheated"]      = preheated;
   doc["uptime_sec"]     = millis() / 1000;
   doc["timestamp"]      = (unsigned long)time(nullptr);
@@ -471,6 +538,14 @@ void loop() {
   int flameRaw = flameFilter.push(analogRead(FLAME_PIN));
   int smoke    = smokeFilter.push(mq2Raw);
   int flamePct = flameToPercent(flameRaw);
+
+  // --- DHT22 (sensor panas): dibaca tiap TEMP_MS, ikut menentukan status ---
+  if (millis() - lastTempRead >= TEMP_MS) {
+    lastTempRead = millis();
+    lastSuhu = dht.readTemperature();
+    lastHum  = dht.readHumidity();
+    updateTemp(lastSuhu);
+  }
   const char* status = classify(smoke, flamePct);
 
   // --- LED mengikuti status ---
@@ -493,8 +568,8 @@ void loop() {
     int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
                                 OFFSET_BAHAYA_MQ2, 15, 200, 300, 1000);
 
-    float suhu = dht.readTemperature();
-    float kelembaban = dht.readHumidity();
+    float suhu = lastSuhu;
+    float kelembaban = lastHum;
 
     Serial.printf("[%lus] MQ-2 %d PPM (raw %d, base %d)  Flame %d%% (raw %d, base %d)  -> %s",
                   millis() / 1000, smokeScaled, smoke, baselineMQ2,

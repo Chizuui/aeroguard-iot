@@ -1,15 +1,14 @@
 {
-  "latest_version": "v2.5.9",
-  "version_code": 34,
+  "latest_version": "v2.6.0",
+  "version_code": 35,
   "min_supported_version": "v2.0.0",
   "force_update": false,
   "release_date": "2026-12-01",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
-  "file_size_mb": 23.6,
+  "file_size_mb": 24.5,
   "changelog": [
-    "Mode demo kini khusus admin dan tidak lagi ada di halaman login",
-    "Halaman daftar akun dirapikan, alamat server tidak lagi ditampilkan di login web",
-    "Login lebih awet: sesi berlaku 7 hari dan otomatis kembali ke login bila habis",
-    "Sidik jari nonaktif setelah keluar akun, tampilan mode gelap konsisten"
+    "Alarm kebakaran berupa notifikasi prioritas: berbunyi walau ponsel senyap dan bisa tembus Jangan Ganggu",
+    "Peringatan juga dikirim lewat push sehingga tetap masuk saat aplikasi ditutup",
+    "Tombol Telepon Damkar (113) dan panduan evakuasi langsung di layar peringatan"
   ]
 }

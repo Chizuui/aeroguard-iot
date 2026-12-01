@@ -89,26 +89,40 @@ class AeroGuardTheme {
   static const Duration expressiveDuration = Duration(milliseconds: 360);
   static const Curve expressiveCurve = Curves.easeOutCubic;
 
-  static ThemeData get light {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: Brightness.light,
-    ).copyWith(
-      surface: const Color(0xFFF3F6FB),
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: const Color(0xFFEBF0F8),
-      outlineVariant: const Color(0xFFDCE2EC),
-    );
+  static ThemeData get light => _build(
+        ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.light).copyWith(
+          surface: const Color(0xFFF3F6FB),
+          surfaceContainerLowest: Colors.white,
+          surfaceContainerLow: const Color(0xFFEBF0F8),
+          outlineVariant: const Color(0xFFDCE2EC),
+        ),
+        SafetyColors.light,
+      );
 
+  static ThemeData get dark => _build(
+        ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.dark).copyWith(
+          surface: const Color(0xFF0B0F17),
+          surfaceContainerLowest: const Color(0xFF141A24),
+          surfaceContainerLow: const Color(0xFF1B2332),
+          outlineVariant: const Color(0xFF2B3445),
+        ),
+        SafetyColors.dark,
+      );
+
+  /// Satu pembangun untuk kedua mode: tombol, input, nav bar, dsb. identik,
+  /// hanya palet warnanya yang berbeda (sebelumnya mode gelap kehilangan
+  /// gaya tombol/input sehingga tampilannya tidak konsisten).
+  static ThemeData _build(ColorScheme scheme, SafetyColors safety) {
     final base = ThemeData(
       useMaterial3: true,
+      brightness: scheme.brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
     );
 
     return base.copyWith(
       textTheme: _textTheme(base.textTheme),
-      extensions: const [SafetyColors.light],
+      extensions: [safety],
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
@@ -169,11 +183,13 @@ class AeroGuardTheme {
         labelStyle: base.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: scheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 76,
-        indicatorColor: scheme.primaryContainer.withValues(alpha: 0.7),
+        indicatorColor: scheme.primaryContainer.withValues(
+          alpha: scheme.brightness == Brightness.dark ? 0.45 : 0.7,
+        ),
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
@@ -211,57 +227,6 @@ class AeroGuardTheme {
       bodyMedium: base.bodyMedium?.copyWith(height: 1.45),
       labelLarge: base.labelLarge?.copyWith(letterSpacing: 0.1),
       labelSmall: base.labelSmall?.copyWith(letterSpacing: 0.2),
-    );
-  }
-  static ThemeData get dark {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: Brightness.dark,
-    ).copyWith(
-      surface: const Color(0xFF0B0F17),
-      surfaceContainerLowest: const Color(0xFF141A24),
-      surfaceContainerLow: const Color(0xFF1B2332),
-      outlineVariant: const Color(0xFF2B3445),
-    );
-    final base = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
-    );
-    return base.copyWith(
-      textTheme: _textTheme(base.textTheme),
-      extensions: const [SafetyColors.dark],
-      appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleTextStyle: base.textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: scheme.onSurface,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: scheme.surfaceContainerLowest,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: cardRadius),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: scheme.surfaceContainerLowest,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height: 76,
-        indicatorColor: scheme.primaryContainer.withValues(alpha: 0.45),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1, space: 1),
     );
   }
 }

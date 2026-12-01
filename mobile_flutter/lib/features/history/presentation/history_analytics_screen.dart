@@ -574,8 +574,8 @@ class _SummaryRow extends StatelessWidget {
           child: _SummaryTile(
             label: 'SUHU AVG',
             value: '${summary.avgTemperature.toStringAsFixed(1)}°C',
-            background: const Color(0xFFE2E6FD),
-            foreground: const Color(0xFF3742B2),
+            background: Theme.of(context).colorScheme.primaryContainer,
+            foreground: Theme.of(context).colorScheme.onPrimaryContainer,
           ),
         ),
       ],

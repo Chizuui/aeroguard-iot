@@ -4,6 +4,7 @@ import '../core/auth/auth_service.dart';
 import '../core/config/app_config.dart';
 import '../core/state/app_scope.dart';
 import '../core/theme/aeroguard_theme.dart';
+import '../features/auth/presentation/register_screen.dart';
 
 /// Halaman Login & Registrasi khusus Web Dashboard.
 /// Memakai jalur autentikasi yang 100% sama dengan mobile (`AppState.login` / `AppState.register`)
@@ -17,11 +18,9 @@ class WebLoginView extends StatefulWidget {
 
 class _WebLoginViewState extends State<WebLoginView> {
   final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController(text: 'teknisi@aeroguard.id');
+  final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
-  bool _isRegister = false;
   bool _obscure = true;
   bool _busy = false;
   String? _error;
@@ -30,12 +29,18 @@ class _WebLoginViewState extends State<WebLoginView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkServer());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = AppScope.read(context);
+      if (state.sessionNotice != null) {
+        setState(() => _error = state.sessionNotice);
+        state.sessionNotice = null;
+      }
+      _checkServer();
+    });
   }
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
@@ -57,18 +62,10 @@ class _WebLoginViewState extends State<WebLoginView> {
 
     final state = AppScope.read(context);
     try {
-      if (_isRegister) {
-        await state.register(
-          email: _emailCtrl.text.trim(),
-          password: _passwordCtrl.text,
-          name: _nameCtrl.text.trim().isEmpty ? null : _nameCtrl.text.trim(),
-        );
-      } else {
-        await state.login(
-          email: _emailCtrl.text.trim(),
-          password: _passwordCtrl.text,
-        );
-      }
+      await state.login(
+        email: _emailCtrl.text.trim(),
+        password: _passwordCtrl.text,
+      );
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -166,43 +163,16 @@ class _WebLoginViewState extends State<WebLoginView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Masuk'), icon: Icon(Icons.login, size: 18)),
-                  ButtonSegment(value: true, label: Text('Daftar'), icon: Icon(Icons.person_add_alt_1, size: 18)),
-                ],
-                selected: {_isRegister},
-                onSelectionChanged: _busy
-                    ? null
-                    : (s) => setState(() {
-                          _isRegister = s.first;
-                          _error = null;
-                        }),
-              ),
-              const SizedBox(height: 22),
               Text(
-                _isRegister ? 'Buat Akun Baru' : 'Masuk ke Dashboard Web',
+                'Masuk ke Dashboard Web',
                 style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                _isRegister
-                    ? 'Akun baru otomatis mendapat peran viewer sampai diubah oleh admin.'
-                    : 'Gunakan akun AeroGuard yang sama dengan aplikasi mobile.',
+                'Gunakan akun AeroGuard yang sama dengan aplikasi mobile.',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
-              if (_isRegister) ...[
-                TextFormField(
-                  controller: _nameCtrl,
-                  enabled: !_busy,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Lengkap',
-                    prefixIcon: Icon(Icons.badge_outlined),
-                  ),
-                ),
-                const SizedBox(height: 14),
-              ],
               TextFormField(
                 controller: _emailCtrl,
                 enabled: !_busy,
@@ -232,8 +202,7 @@ class _WebLoginViewState extends State<WebLoginView> {
                   ),
                 ),
                 validator: (v) {
-                  if ((v ?? '').length < 6) return 'Kata sandi minimal 6 karakter';
-                  return null;
+                  return (v ?? '').isEmpty ? 'Kata sandi wajib diisi' : null;
                 },
               ),
               if (_error != null) ...[
@@ -270,10 +239,20 @@ class _WebLoginViewState extends State<WebLoginView> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2.2),
                       )
-                    : Text(_isRegister ? 'Daftar & Masuk' : 'Masuk'),
+                    : const Text('Masuk'),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                        ),
+                icon: const Icon(Icons.person_add_alt_1, size: 18),
+                label: const Text('Daftar Akun Baru'),
+              ),
+              const SizedBox(height: 10),
+              TextButton.icon(
                 onPressed: _busy
                     ? null
                     : () => AppScope.read(context).signInLocally(),

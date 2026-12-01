@@ -15,7 +15,17 @@ class ApiClient {
     connectTimeout: const Duration(seconds: 6),
     receiveTimeout: const Duration(seconds: 10),
     headers: {'User-Agent': 'Flutter/AeroGuard'},
-  ));
+  )) {
+    // 401 pada permintaan bertoken = sesi habis. Satu tempat untuk semua endpoint,
+    // supaya aplikasi kembali ke login alih-alih diam dengan token basi.
+    _dio.interceptors.add(InterceptorsWrapper(onError: (e, handler) {
+      if (e.response?.statusCode == 401 && _token != null) onUnauthorized?.call();
+      handler.next(e);
+    }));
+  }
+
+  /// Dipanggil saat server menolak token (kedaluwarsa / akun dinonaktifkan).
+  Future<void> Function()? onUnauthorized;
 
   final Dio _dio;
   String _baseUrl = AppConfig.defaultRestUrl;

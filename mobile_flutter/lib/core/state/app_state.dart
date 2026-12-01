@@ -25,7 +25,9 @@ class AppState extends ChangeNotifier {
   })  : api = api ?? ApiClient(),
         mqtt = mqtt ?? MqttService(),
         storage = storage ?? LocalStorage(),
-        auth = auth ?? AuthService();
+        auth = auth ?? AuthService() {
+    this.api.onUnauthorized = _expireSession;
+  }
 
 
   final ApiClient api;
@@ -448,6 +450,8 @@ class AppState extends ChangeNotifier {
       _userRole = profile.role;
     } catch (e) {
       debugPrint('Cek sesi ke server gagal (luring?): $e');
+      // 401 -> interceptor sudah mengakhiri sesi; jangan pura-pura masuk.
+      if (_storedToken == null) return false;
     }
 
     notifyListeners();
@@ -506,7 +510,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> logout() async {
+  /// Dipanggil layar mobile agar kembali ke login ketika sesi habis
+  /// (di web cukup `home` yang berganti karena `isAuthenticated` false).
+  VoidCallback? onSessionExpired;
+
+  /// Pesan untuk layar login setelah sesi dihentikan server (token kedaluwarsa).
+  String? sessionNotice;
+
+  /// Server menjawab 401: token kedaluwarsa / akun dinonaktifkan.
+  Future<void> _expireSession() async {
+    if (!_authenticated) return;
+    sessionNotice = 'Sesi berakhir. Silakan masuk kembali.';
+    await logout(keepBiometric: true);
+    onSessionExpired?.call();
+  }
+
+  Future<void> logout({bool keepBiometric = false}) async {
+    // Keluar manual = sidik jari tidak boleh membuka sesi lagi (tokennya sudah dihapus).
+    if (!keepBiometric) await storage.setBiometricEnabled(false);
     _storedToken = null;
     _storedEmail = null;
     _storedName = null;

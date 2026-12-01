@@ -8,6 +8,8 @@ import 'core/theme/aeroguard_theme.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/main_navigation_scaffold.dart';
 
+final _navigatorKey = GlobalKey<NavigatorState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -18,6 +20,12 @@ void main() async {
   }
 
   final state = AppState();
+
+  // Sesi habis di layar mana pun -> kembali ke login (pesan dibaca LoginScreen).
+  state.onSessionExpired = () => _navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
 
   // Tampilkan UI seketika; inisialisasi sesi & notifikasi berjalan di latar.
   runApp(AeroGuardApp(state: state));
@@ -38,6 +46,7 @@ class AeroGuardApp extends StatelessWidget {
         animation: state,
         builder: (context, _) {
           return MaterialApp(
+            navigatorKey: _navigatorKey,
             theme: AeroGuardTheme.light,
             darkTheme: AeroGuardTheme.dark,
             themeMode: state.themeMode,

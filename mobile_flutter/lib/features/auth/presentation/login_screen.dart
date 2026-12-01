@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/state/app_scope.dart';
 import '../../../core/theme/aeroguard_theme.dart';
 import '../../main_navigation_scaffold.dart';
+import 'register_screen.dart';
 
 /// Identitas dikelola backend AeroGuard sendiri (JWT):
 ///  - email + kata sandi (masuk / daftar)
@@ -21,7 +22,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailCtrl = TextEditingController(text: 'teknisi@aeroguard.id');
+  final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
   bool _obscure = true;
@@ -34,6 +35,11 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = AppScope.read(context);
+      if (state.sessionNotice != null) {
+        setState(() => _error = state.sessionNotice);
+        state.sessionNotice = null;
+      }
       _checkServer();
       _checkAutoBiometric();
     });
@@ -42,7 +48,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _checkAutoBiometric() async {
     if (kIsWeb) return;
     final state = AppScope.read(context);
-    final enabled = await state.storage.isBiometricEnabled();
+    // Sidik jari hanya membuka sesi tersimpan: tanpa token (sudah keluar / sesi
+    // habis) tombolnya tidak boleh muncul.
+    final enabled = await state.storage.isBiometricEnabled() &&
+        await state.storage.loadSession() != null;
     if (!mounted) return;
     setState(() => _biometricEnabled = enabled);
     if (enabled) {
@@ -153,15 +162,6 @@ class _LoginScreenState extends State<LoginScreen> {
         ));
   }
 
-  Future<void> _register() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    final state = AppScope.read(context);
-    await _run(() => state.register(
-          email: _emailCtrl.text.trim(),
-          password: _passwordCtrl.text,
-        ));
-  }
-
   /// Pemulihan kata sandi dilakukan admin (tidak ada email otomatis).
   Future<void> _forgotPassword() async {
     await showDialog<void>(
@@ -259,7 +259,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 enabled: !_busy,
                 decoration: const InputDecoration(
                   labelText: 'Email Pengguna',
-                  hintText: 'nama@aeroguard.id',
                   prefixIcon: Icon(Icons.mail_outline),
                 ),
                 validator: (value) {
@@ -279,7 +278,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
                   labelText: 'Kata Sandi',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -302,10 +301,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 validator: (value) {
-                  final v = value ?? '';
-                  if (v.isEmpty) return 'Kata sandi wajib diisi';
-                  if (v.length < 6) return 'Minimal 6 karakter';
-                  return null;
+                  // Aturan kekuatan sandi hanya berlaku saat daftar (RegisterScreen).
+                  return (value ?? '').isEmpty ? 'Kata sandi wajib diisi' : null;
                 },
               ),
               Align(
@@ -357,7 +354,11 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: _busy ? null : _register,
+                onPressed: _busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                        ),
                 child: const Text('Daftar Akun Baru'),
               ),
             ],
@@ -393,11 +394,11 @@ class _BrandHeader extends StatelessWidget {
           width: 76,
           height: 76,
           decoration: BoxDecoration(
-            color: const Color(0xFFFDEDD3),
+            color: safety.warningContainer,
             borderRadius: BorderRadius.circular(26),
           ),
-          child: const Center(
-            child: Icon(Icons.local_fire_department_outlined, size: 42, color: Color(0xFFE8710A)),
+          child: Center(
+            child: Icon(Icons.local_fire_department_outlined, size: 42, color: safety.warning),
           ),
         ),
         const SizedBox(height: 14),

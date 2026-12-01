@@ -38,7 +38,10 @@ export function mqttAclFor(role: 'admin' | 'viewer'): MqttAcl[] {
   return acl;
 }
 
-const DEFAULT_TTL_SECONDS = 12 * 60 * 60; // 12 jam
+// Masa berlaku token (jam), bisa diatur lewat JWT_TTL_HOURS. Bawaan 7 hari:
+// 12 jam membuat pengguna terlempar ke login hampir tiap hari karena aplikasi
+// belum punya refresh token. Token yang sama dipakai sebagai password MQTT.
+const DEFAULT_TTL_SECONDS = (Number(process.env.JWT_TTL_HOURS) || 24 * 7) * 60 * 60;
 
 function secret(): string {
   const s = process.env.JWT_SECRET;

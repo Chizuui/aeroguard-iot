@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/state/app_scope.dart';
+import 'core/services/push_service.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/aeroguard_theme.dart';
 import 'features/auth/presentation/login_screen.dart';
@@ -18,6 +19,8 @@ void main() async {
   if (!kIsWeb) {
     await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
+
+  await PushService.init(); // FCM: handler latar harus terdaftar sebelum runApp
 
   final state = AppState();
 

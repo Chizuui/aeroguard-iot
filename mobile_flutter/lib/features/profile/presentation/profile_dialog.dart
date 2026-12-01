@@ -25,6 +25,7 @@ class ProfileDialog extends StatefulWidget {
 class _ProfileDialogState extends State<ProfileDialog> {
   late final TextEditingController _nameCtrl;
   bool _biometricEnabled = false;
+  bool _dndGranted = false;
   bool _saving = false;
   String? _selectedAvatarUrl;
   // Preset avatar colors/icons or URLs
@@ -48,9 +49,22 @@ class _ProfileDialogState extends State<ProfileDialog> {
   Future<void> _loadPreferences() async {
     final state = AppScope.read(context);
     final enabled = await state.storage.isBiometricEnabled();
+    final dnd = await state.notifier.dndAccessGranted;
     if (mounted) {
-      setState(() => _biometricEnabled = enabled);
+      setState(() {
+        _biometricEnabled = enabled;
+        _dndGranted = dnd;
+      });
     }
+  }
+
+  /// Membuka pengaturan sistem; status diperiksa ulang saat pengguna kembali.
+  Future<void> _onDndTap() async {
+    final state = AppScope.read(context);
+    await state.notifier.requestDndAccess();
+    await Future<void>.delayed(const Duration(seconds: 1));
+    final granted = await state.notifier.dndAccessGranted;
+    if (mounted) setState(() => _dndGranted = granted);
   }
   Future<void> _onBiometricToggle(bool enable) async {
     final state = AppScope.read(context);
@@ -373,6 +387,48 @@ class _ProfileDialogState extends State<ProfileDialog> {
                 secondary: const Icon(Icons.fingerprint),
               ),
             ),
+            if (!kIsWeb) ...[
+              const SizedBox(height: 12),
+              Card(
+                elevation: 0,
+                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      leading: const Icon(Icons.notifications_active_outlined),
+                      title: Text(
+                        'Alarm tembus Jangan Ganggu',
+                        style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        _dndGranted
+                            ? 'Aktif: alarm bahaya tetap berbunyi walau ponsel senyap atau DND.'
+                            : 'Beri akses Jangan Ganggu agar alarm bahaya tidak ikut senyap.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      trailing: _dndGranted
+                          ? Icon(Icons.check_circle, color: context.safety.safe)
+                          : const Icon(Icons.chevron_right),
+                      onTap: _dndGranted ? null : _onDndTap,
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => AppScope.read(context).notifier.showDanger(
+                              'Uji alarm AeroGuard. Abaikan, ini hanya percobaan.',
+                            ),
+                        icon: const Icon(Icons.campaign_outlined, size: 18),
+                        label: const Text('Coba alarm notifikasi'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: _saving ? null : _saveProfile,

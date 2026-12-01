@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/models/telemetry.dart';
 import '../../../core/state/app_scope.dart';
@@ -51,6 +51,8 @@ class AlertSosScreen extends StatelessWidget {
                   _EmergencyIdentity(level: state.level),
                   const SizedBox(height: 22),
                   _SummaryCard(live: live),
+                  const SizedBox(height: 14),
+                  const _EvacuationGuide(),
                   if (state.isSnoozed) ...[
                     const SizedBox(height: 14),
                     Container(
@@ -91,16 +93,9 @@ class AlertSosScreen extends StatelessWidget {
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(54),
                   ),
-                  onPressed: () => _showEvacuationGuide(context),
-                  icon: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.call, size: 18),
-                      SizedBox(width: 2),
-                      Icon(Icons.health_and_safety_outlined, size: 18),
-                    ],
-                  ),
-                  label: const Text('PANDUAN EVAKUASI & DAMKAR (113)'),
+                  onPressed: () => _callDamkar(context),
+                  icon: const Icon(Icons.call, size: 20),
+                  label: const Text('TELEPON DAMKAR SEKARANG (113)'),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton(
@@ -140,38 +135,56 @@ class AlertSosScreen extends StatelessWidget {
     return Scaffold(body: SafeArea(child: content));
   }
 
-  void _showEvacuationGuide(BuildContext context) {
-    final safety = context.safety;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Panduan Evakuasi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            _GuideStep(number: '1', text: 'Tinggalkan ruangan melalui jalur terdekat, jangan gunakan lift.'),
-            _GuideStep(number: '2', text: 'Tutup hidung/mulut dengan kain lembap, merunduk di bawah asap.'),
-            _GuideStep(number: '3', text: 'Kumpul di titik aman lalu hubungi 113 untuk konfirmasi.'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              // Explicit user action only — the app never dials automatically.
-              Clipboard.setData(const ClipboardData(text: _damkarNumber));
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Nomor 113 disalin. Hubungi dari aplikasi telepon Anda.')),
-              );
-            },
-            style: TextButton.styleFrom(foregroundColor: safety.danger),
-            child: const Text('Salin nomor 113'),
+  /// Membuka aplikasi telepon dengan nomor damkar sudah terisi; panggilan
+  /// dimulai pengguna sendiri (tanpa izin CALL_PHONE, tidak menelepon otomatis).
+  Future<void> _callDamkar(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await launchUrl(Uri(scheme: 'tel', path: _damkarNumber));
+    if (!ok) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tidak bisa membuka aplikasi telepon. Hubungi $_damkarNumber secara manual.')),
+      );
+    }
+  }
+}
+
+/// Instruksi evakuasi singkat, ditampilkan langsung di bawah status peringatan.
+class _EvacuationGuide extends StatelessWidget {
+  const _EvacuationGuide();
+
+  static const _steps = [
+    'Tetap tenang, segera menjauh dari sumber api dan asap.',
+    'Jangan gunakan lift, turun lewat tangga darurat.',
+    'Merunduk di bawah asap, tutup hidung dan mulut dengan kain basah.',
+    'Sentuh gagang pintu dengan punggung tangan; jika panas, jangan dibuka.',
+    'Matikan listrik dan gas bila aman. Jangan kembali mengambil barang.',
+    'Kumpul di titik aman, pastikan semua orang keluar, lalu hubungi 113.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.health_and_safety_outlined, size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Text(
+                'Panduan Evakuasi',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Mengerti'),
-          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < _steps.length; i++) _GuideStep(number: '${i + 1}', text: _steps[i]),
         ],
       ),
     );

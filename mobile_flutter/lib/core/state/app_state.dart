@@ -9,7 +9,9 @@ import '../config/app_config.dart';
 import '../models/telemetry.dart';
 import '../network/api_client.dart';
 import '../network/mqtt_service.dart';
+import '../services/alert_notifier.dart';
 import '../services/local_storage.dart';
+import '../services/push_service.dart';
 
 /// Single source of truth for the whole app.
 ///
@@ -22,10 +24,12 @@ class AppState extends ChangeNotifier {
     MqttService? mqtt,
     LocalStorage? storage,
     AuthService? auth,
+    AlertNotifier? notifier,
   })  : api = api ?? ApiClient(),
         mqtt = mqtt ?? MqttService(),
         storage = storage ?? LocalStorage(),
-        auth = auth ?? AuthService() {
+        auth = auth ?? AuthService(),
+        notifier = notifier ?? AlertNotifier() {
     this.api.onUnauthorized = _expireSession;
   }
 
@@ -34,6 +38,7 @@ class AppState extends ChangeNotifier {
   final MqttService mqtt;
   final LocalStorage storage;
   final AuthService auth;
+  final AlertNotifier notifier;
   LocalStorage get _storage => storage;
 
   // ---- Session -------------------------------------------------------------
@@ -151,6 +156,7 @@ class AppState extends ChangeNotifier {
     _darkMode = await _storage.isDarkMode();
     api.configure(baseUrl: _settings.restUrl);
     auth.configure(baseUrl: _settings.restUrl);
+    await notifier.init();
 
     // Pulihkan sesi JWT yang tersimpan (bila ada).
     try {
@@ -213,10 +219,18 @@ class AppState extends ChangeNotifier {
       if (previous != HazardLevel.danger) {
         debugPrint('[alert] BAHAYA: asap ${snapshot.smokePpm} PPM, '
             'suhu ${snapshot.temperature.toStringAsFixed(1)} C');
+        // Demo berganti level terus-menerus; jangan membunyikan alarm sungguhan.
+        if (!_demoMode) {
+          unawaited(notifier.showDanger(
+            'Asap ${snapshot.smokePpm} PPM • api ${snapshot.airAqi}% • '
+            '${snapshot.temperature.toStringAsFixed(1)}°C. Buka aplikasi dan hubungi damkar (113).',
+          ));
+        }
       }
       _snoozeUntil = null;
     } else {
       _snoozeUntil = null;
+      if (previous == HazardLevel.danger) unawaited(notifier.clear());
     }
   }
 
@@ -454,6 +468,8 @@ class AppState extends ChangeNotifier {
       if (_storedToken == null) return false;
     }
 
+    unawaited(notifier.requestPermissions());
+    unawaited(PushService.subscribe());
     notifyListeners();
     return true;
   }
@@ -498,6 +514,8 @@ class AppState extends ChangeNotifier {
     _storedName = _userName;
     _storedRole = session.role;
     await _persistSession();
+    unawaited(notifier.requestPermissions());
+    unawaited(PushService.subscribe());
     notifyListeners();
     return _userName;
   }
@@ -532,6 +550,7 @@ class AppState extends ChangeNotifier {
     _userProvider = '';
     _userPhotoUrl = null;
     api.clearToken();
+    unawaited(PushService.unsubscribe());
     await auth.signOut();
     notifyListeners();
   }

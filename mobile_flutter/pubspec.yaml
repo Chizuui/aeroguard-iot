@@ -45,6 +45,10 @@ dependencies:
   local_auth: ^3.0.2         # login fingerprint (Android)
   package_info_plus: ^10.2.2  # baca versi aplikasi terpasang
   open_filex: ^4.7.0         # buka installer APK hasil unduhan
+  flutter_local_notifications: 21.0.0
+  url_launcher: ^6.3.3
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

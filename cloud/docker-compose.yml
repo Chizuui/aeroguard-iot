@@ -23,14 +23,16 @@ services:
       - JWT_TTL_HOURS=${JWT_TTL_HOURS:-168}
       # Email yang otomatis menjadi admin saat mendaftar.
       - ADMIN_EMAILS=${ADMIN_EMAILS:?ADMIN_EMAILS wajib diisi di .env}
-      # Opsional: kunci push notification (legacy FCM HTTP).
-      - FCM_SERVER_KEY=${FCM_SERVER_KEY:-}
-      - FCM_TOPIC=${FCM_TOPIC:-}
+      # Push notification (FCM HTTP v1): file akun layanan Firebase di-mount di bawah.
+      # Bila file tidak ada, push nonaktif (health menampilkan push: disabled).
+      - FCM_SERVICE_ACCOUNT=/app/firebase-service-account.json
+      - FCM_TOPIC=${FCM_TOPIC:-aeroguard_alerts}
     ports:
       - "3000:3000"
     volumes:
       - /var/www/html/apk:/var/www/html/apk:ro
       - ./node-a-backend/version.json:/app/version.json:ro
+      - ./firebase-service-account.json:/app/firebase-service-account.json:ro
     depends_on:
       - node-b-database
       - node-c-mqtt

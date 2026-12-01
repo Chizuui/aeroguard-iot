@@ -1,12 +1,15 @@
 {
-  "latest_version": "v2.5.7",
-  "version_code": 32,
+  "latest_version": "v2.5.8",
+  "version_code": 33,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-11-30",
+  "release_date": "2026-12-01",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 23.6,
   "changelog": [
-    "Koneksi broker MQTT kini memakai akun login Anda: pengguna viewer hanya bisa memantau, kendali kipas, sirine, dan kalibrasi hanya untuk admin"
+    "Halaman daftar akun kini terpisah dari login",
+    "Login lebih awet: sesi berlaku 7 hari dan otomatis kembali ke login bila habis",
+    "Sidik jari nonaktif setelah keluar akun",
+    "Tampilan mode gelap konsisten di semua layar"
   ]
 }

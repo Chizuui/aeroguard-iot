@@ -390,7 +390,9 @@ void handleSiren(const JsonDocument& doc) {
 }
 
 void onMessage(char* topic, byte* payload, unsigned int length) {
-  StaticJsonDocument<256> doc;
+  // Payload smoke dari Device 1 kini ~13 field (+ salinan string); 256 byte kurang
+  // -> NoMemory -> status AMAN diabaikan dan buzzer tidak pernah dimatikan.
+  StaticJsonDocument<768> doc;
   DeserializationError err = deserializeJson(doc, payload, length);
   if (err) {
     Serial.printf("JSON tidak valid di %s: %s\n", topic, err.c_str());
@@ -466,7 +468,7 @@ void setup() {
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMessage);
-  mqtt.setBufferSize(384);
+  mqtt.setBufferSize(768);
   mqtt.setKeepAlive(30);
 
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");

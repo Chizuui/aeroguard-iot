@@ -47,9 +47,9 @@ class AlertSosScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _PriorityBanner(level: state.level),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
                   _EmergencyIdentity(level: state.level),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 14),
                   _SummaryCard(live: live),
                   const SizedBox(height: 14),
                   const _EvacuationGuide(),
@@ -82,8 +82,10 @@ class AlertSosScreen extends StatelessWidget {
               ),
             ),
           ),
+          // Garis pemisah: tombol darurat menetap, isi di atasnya bisa digulir.
+          const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -276,16 +278,16 @@ class _EmergencyIdentity extends StatelessWidget {
         Semantics(
           label: 'Ikon peringatan kebakaran',
           child: Container(
-            width: 100,
-            height: 100,
+            width: 76,
+            height: 76,
             decoration: BoxDecoration(
               color: danger ? safety.dangerContainer : safety.warningContainer,
               shape: BoxShape.circle,
             ),
             child: Center(
               child: Container(
-                width: 72,
-                height: 72,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   color: danger ? safety.danger : safety.warning,
                   shape: BoxShape.circle,
@@ -293,17 +295,17 @@ class _EmergencyIdentity extends StatelessWidget {
                 child: const Icon(
                   Icons.local_fire_department,
                   color: Colors.white,
-                  size: 40,
+                  size: 30,
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         Text(
           danger ? 'PERINGATAN KEBAKARAN\nTERDETEKSI!' : 'PERINGATAN ${level.label.toUpperCase()}',
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineMedium?.copyWith(
+          style: theme.textTheme.headlineSmall?.copyWith(
             color: context.hazardColor(level),
             fontWeight: FontWeight.w800,
             height: 1.15,

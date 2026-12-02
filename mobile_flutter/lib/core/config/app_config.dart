@@ -4,7 +4,7 @@ class AppConfig {
   static const String appName = 'AeroGuard';
   static const String appVersion = 'v2.6.3';
   static const String tagline = 'Sistem Pemantauan & Proteksi Kebakaran IoT';
-  static const String roomLabel = 'Ruang Utama • Lantai 1';
+  static const String roomLabel = 'Ruang Utama';
 
   /// Default broker host & REST URL: server VPS AeroGuard.
   /// Bisa diubah kapan saja di tab "Perangkat" (tersimpan di shared_preferences).

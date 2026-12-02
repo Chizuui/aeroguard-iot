@@ -129,8 +129,12 @@ class IncidentLog {
     required this.detail,
     required this.time,
     required this.severity,
+    this.fanTriggered = false,
+    this.sirenTriggered = false,
   });
 
+  final bool fanTriggered;
+  final bool sirenTriggered;
   final String title;
   final String detail;
   final DateTime time;
@@ -143,6 +147,9 @@ class IncidentLog {
       detail: (json['description'] ?? '').toString(),
       time: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal() ?? DateTime.now(),
       severity: HazardLevel.fromStatus(severity == 'CRITICAL' ? 'BAHAYA' : severity),
+      // MySQL mengirim TINYINT sebagai 0/1.
+      fanTriggered: json['fan_triggered'] == 1 || json['fan_triggered'] == true,
+      sirenTriggered: json['siren_triggered'] == 1 || json['siren_triggered'] == true,
     );
   }
 }

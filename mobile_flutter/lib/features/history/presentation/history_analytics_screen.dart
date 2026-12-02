@@ -650,7 +650,10 @@ class _IncidentTile extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _showDetail(context),
+        child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -689,6 +692,45 @@ class _IncidentTile extends StatelessWidget {
                 ],
               ),
             ),
+            const Icon(Icons.chevron_right, size: 20),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
+
+  /// Rincian satu insiden. Hanya menampilkan yang benar-benar dicatat server
+  /// (tabel incident_events); nilai sensor per insiden tidak disimpan.
+  void _showDetail(BuildContext context) {
+    final t = incident.time;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final rows = <(IconData, String, String)>[
+      (Icons.schedule, 'Waktu', '${prettyDateTime(t)}:${two(t.second)}'),
+      (Icons.flag_outlined, 'Tingkat', incident.severity.label),
+      (Icons.notes, 'Keterangan', incident.detail.isEmpty ? 'Tercatat otomatis' : incident.detail),
+      (Icons.mode_fan_off_outlined, 'Exhaust fan', incident.fanTriggered ? 'Dipicu' : 'Tidak dipicu'),
+      (Icons.campaign_outlined, 'Sirine', incident.sirenTriggered ? 'Dipicu' : 'Tidak dipicu'),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _humanTitle(incident.title),
+              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                    color: ctx.hazardColor(incident.severity),
+                  ),
+            ),
+            const SizedBox(height: 8),
+            for (final (icon, label, value) in rows)
+              ListTile(leading: Icon(icon), title: Text(label), subtitle: Text(value)),
           ],
         ),
       ),

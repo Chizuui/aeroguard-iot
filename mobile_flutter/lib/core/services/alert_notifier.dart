@@ -29,13 +29,19 @@ class AlertNotifier {
 
   Future<void> init() async {
     if (!_supported || _ready) return;
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      ),
-    );
-    await _createChannels();
-    _ready = true;
+    // Dipanggil dari AppState.boot(): kegagalan plugin notifikasi tidak boleh
+    // menggagalkan pemulihan sesi dan sambungan MQTT sesudahnya.
+    try {
+      await _plugin.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        ),
+      );
+      await _createChannels();
+      _ready = true;
+    } catch (e) {
+      debugPrint('Notifikasi alarm tidak tersedia: $e');
+    }
   }
 
   Future<void> _createChannels() async {
@@ -62,6 +68,7 @@ class AlertNotifier {
   Future<void> requestPermissions() async {
     if (!_supported) return;
     await init();
+    if (!_ready) return;
     final android = _android;
     await android?.requestNotificationsPermission();
     await android?.requestFullScreenIntentPermission();
@@ -80,6 +87,7 @@ class AlertNotifier {
   Future<void> showDanger(String body) async {
     if (!_supported) return;
     await init();
+    if (!_ready) return;
     final channel = await dndAccessGranted ? _channelDnd : _channelStd;
     await _plugin.show(
       id: _notificationId,

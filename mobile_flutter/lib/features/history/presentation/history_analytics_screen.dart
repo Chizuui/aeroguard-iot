@@ -9,6 +9,7 @@ import '../../../core/models/telemetry.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/state/app_scope.dart';
 import '../../../core/theme/aeroguard_theme.dart';
+import '../../../shared/widgets/incident_detail.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
 import '../../../shared/widgets/status_widgets.dart';
 
@@ -652,7 +653,7 @@ class _IncidentTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _showDetail(context),
+        onTap: () => showIncidentDetail(context, incident),
         child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
@@ -679,7 +680,7 @@ class _IncidentTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _humanTitle(incident.title),
+                    incidentTitle(incident.title),
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 3),
@@ -698,55 +699,5 @@ class _IncidentTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// Rincian satu insiden. Hanya menampilkan yang benar-benar dicatat server
-  /// (tabel incident_events); nilai sensor per insiden tidak disimpan.
-  void _showDetail(BuildContext context) {
-    final t = incident.time;
-    String two(int n) => n.toString().padLeft(2, '0');
-    final rows = <(IconData, String, String)>[
-      (Icons.schedule, 'Waktu', '${prettyDateTime(t)}:${two(t.second)}'),
-      (Icons.flag_outlined, 'Tingkat', incident.severity.label),
-      (Icons.notes, 'Keterangan', incident.detail.isEmpty ? 'Tercatat otomatis' : incident.detail),
-      (Icons.mode_fan_off_outlined, 'Exhaust fan', incident.fanTriggered ? 'Dipicu' : 'Tidak dipicu'),
-      (Icons.campaign_outlined, 'Sirine', incident.sirenTriggered ? 'Dipicu' : 'Tidak dipicu'),
-    ];
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (ctx) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _humanTitle(incident.title),
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    color: ctx.hazardColor(incident.severity),
-                  ),
-            ),
-            const SizedBox(height: 8),
-            for (final (icon, label, value) in rows)
-              ListTile(leading: Icon(icon), title: Text(label), subtitle: Text(value)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _humanTitle(String raw) {
-    switch (raw) {
-      case 'SMOKE_DANGER':
-        return 'Asap Pekat Terdeteksi';
-      case 'SMOKE_WARNING':
-        return 'Fluktuasi Asap Terdeteksi';
-      case 'RATE_OF_RISE':
-        return 'Lonjakan Suhu Cepat';
-      default:
-        return raw.replaceAll('_', ' ');
-    }
   }
 }

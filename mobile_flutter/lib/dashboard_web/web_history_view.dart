@@ -5,6 +5,7 @@ import '../core/models/telemetry.dart';
 import '../core/network/api_client.dart';
 import '../core/state/app_scope.dart';
 import '../core/theme/aeroguard_theme.dart';
+import '../shared/widgets/incident_detail.dart';
 import '../shared/widgets/aeroguard_app_bar.dart';
 import '../shared/widgets/status_widgets.dart';
 import 'web_alert_helper.dart';
@@ -532,7 +533,9 @@ class _IncidentsCard extends StatelessWidget {
                   separatorBuilder: (_, _) => const Divider(height: 16),
                   itemBuilder: (context, i) {
                     final inc = incidents[i];
-                    return Row(
+                    return InkWell(
+                      onTap: () => showIncidentDetail(context, inc),
+                      child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         StatusPill(label: inc.severity.label, level: inc.severity, compact: true),
@@ -541,7 +544,7 @@ class _IncidentsCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(inc.title, style: theme.textTheme.labelLarge),
+                              Text(incidentTitle(inc.title), style: theme.textTheme.labelLarge),
                               if (inc.detail.isNotEmpty) ...[
                                 const SizedBox(height: 2),
                                 Text(
@@ -562,6 +565,7 @@ class _IncidentsCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
                     );
                   },
                 ),

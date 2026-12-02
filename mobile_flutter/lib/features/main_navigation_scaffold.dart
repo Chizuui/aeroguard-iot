@@ -144,10 +144,13 @@ class _FloatingNavBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 12, top: 4),
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
         child: Center(
           heightFactor: 1,
-          child: Material(
+          // Layar sempit atau teks sistem diperbesar: kecilkan pil, jangan terpotong.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Material(
             color: scheme.surfaceContainerHigh,
             elevation: 3,
             shadowColor: Colors.black54,
@@ -166,6 +169,7 @@ class _FloatingNavBar extends StatelessWidget {
                 ],
               ),
             ),
+          ),
           ),
         ),
       ),

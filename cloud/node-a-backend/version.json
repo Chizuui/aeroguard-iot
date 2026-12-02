@@ -1,14 +1,13 @@
 {
-  "latest_version": "v2.6.0",
-  "version_code": 35,
+  "latest_version": "v2.6.1",
+  "version_code": 36,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-12-01",
+  "release_date": "2026-12-02",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 24.5,
   "changelog": [
-    "Alarm kebakaran berupa notifikasi prioritas: berbunyi walau ponsel senyap dan bisa tembus Jangan Ganggu",
-    "Peringatan juga dikirim lewat push sehingga tetap masuk saat aplikasi ditutup",
-    "Tombol Telepon Damkar (113) dan panduan evakuasi langsung di layar peringatan"
+    "Navigasi bawah baru: pil melayang ala iOS dengan label di samping ikon aktif",
+    "Tab Denah 3D dihapus dari aplikasi"
   ]
 }

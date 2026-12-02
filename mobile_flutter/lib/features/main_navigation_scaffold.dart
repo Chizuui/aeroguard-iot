@@ -6,7 +6,6 @@ import '../core/state/app_scope.dart';
 import '../core/state/app_state.dart';
 import 'alert/presentation/alert_sos_bottom_sheet.dart';
 import 'dashboard/presentation/dashboard_screen.dart';
-import 'floorplan_3d/presentation/floorplan_view_screen.dart';
 import 'history/presentation/history_analytics_screen.dart';
 import 'settings_mqtt/presentation/device_settings_screen.dart';
 /// Shell with the four Material 3 destinations.
@@ -31,7 +30,6 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold>
   BuildContext? _sosSheetContext;
   static const _screens = [
     DashboardScreen(),
-    FloorplanViewScreen(),
     HistoryAnalyticsScreen(),
     DeviceSettingsScreen(),
   ];
@@ -115,34 +113,112 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold>
             _visited.contains(i) ? _screens[i] : const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() {
+      bottomNavigationBar: _FloatingNavBar(
+        index: _index,
+        onSelected: (i) => setState(() {
           _index = i;
           _visited.add(i);
         }),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield),
-            label: 'Dashboard',
+      ),
+    );
+  }
+}
+
+const _navItems = [
+  (icon: Icons.shield_outlined, selected: Icons.shield, label: 'Dashboard'),
+  (icon: Icons.bar_chart_outlined, selected: Icons.bar_chart, label: 'Riwayat'),
+  (icon: Icons.settings_outlined, selected: Icons.settings, label: 'Perangkat'),
+];
+
+/// Pil melayang ala iOS dengan warna Material 3: ikon saja, dan item aktif
+/// memunculkan label di sebelah kanan ikonnya.
+class _FloatingNavBar extends StatelessWidget {
+  const _FloatingNavBar({required this.index, required this.onSelected});
+
+  final int index;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12, top: 4),
+        child: Center(
+          heightFactor: 1,
+          child: Material(
+            color: scheme.surfaceContainerHigh,
+            elevation: 3,
+            shadowColor: Colors.black54,
+            shape: const StadiumBorder(),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < _navItems.length; i++)
+                    _NavPill(
+                      item: _navItems[i],
+                      selected: i == index,
+                      onTap: () => onSelected(i),
+                    ),
+                ],
+              ),
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.view_in_ar_outlined),
-            selectedIcon: Icon(Icons.view_in_ar),
-            label: 'Denah 3D',
+        ),
+      ),
+    );
+  }
+}
+
+class _NavPill extends StatelessWidget {
+  const _NavPill({required this.item, required this.selected, required this.onTap});
+
+  final ({IconData icon, IconData selected, String label}) item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: 44,
+          padding: EdgeInsets.symmetric(horizontal: selected ? 16 : 14),
+          decoration: ShapeDecoration(
+            color: selected ? scheme.secondaryContainer : Colors.transparent,
+            shape: const StadiumBorder(),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Riwayat',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(selected ? item.selected : item.icon, color: color, size: 24),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: selected
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          item.label,
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Perangkat',
-          ),
-        ],
+        ),
       ),
     );
   }

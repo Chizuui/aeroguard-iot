@@ -302,7 +302,7 @@ int mq2AdcToPpm(int raw, int baseline) {
 // Level naik langsung, turun satu tingkat hanya bila nilai lebih rendah bertahan HOLD_MS.
 // Gabungan: ada level 2, ATAU >= 2 sensor level 1 (saling menguatkan) -> BAHAYA;
 // satu sensor level 1 -> WASPADA; selain itu AMAN. Status tertinggi menang.
-const unsigned long HOLD_MS   = 15000;
+const unsigned long HOLD_MS   = 5000;
 const unsigned long TEMP_MS   = 2000;    // DHT22 minimal 2 detik antar bacaan
 const int   TEMP_WINDOW       = 30;      // 30 sampel x 2 detik = 60 detik
 const float TEMP_RISE_WASPADA = 5.0f;    // naik >= 5 C dibanding titik terendah 60 detik terakhir
@@ -559,8 +559,10 @@ void loop() {
     setLed(false, false, true);
   }
 
-  // --- Publish smoke tiap 2 detik ---
-  if (millis() - lastSmoke >= PUBLISH_MS) {
+  // --- Publish smoke tiap 2 detik, atau segera saat status berubah ---
+  static const char* lastStatus = "";
+  if (millis() - lastSmoke >= PUBLISH_MS || strcmp(status, lastStatus) != 0) {
+    lastStatus = status;
     lastSmoke = millis();
 
     if (strcmp(status, "AMAN") == 0) {

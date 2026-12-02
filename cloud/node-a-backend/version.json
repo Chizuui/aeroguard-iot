@@ -1,14 +1,14 @@
 {
-  "latest_version": "v2.6.4",
-  "version_code": 39,
+  "latest_version": "v2.6.5",
+  "version_code": 40,
   "min_supported_version": "v2.0.0",
   "force_update": false,
   "release_date": "2026-12-02",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 24.5,
   "changelog": [
-    "Teks alarm dan notifikasi kini sesuai angka sensor yang sebenarnya",
-    "Log aktivitas di Riwayat bisa diketuk untuk melihat rinciannya",
-    "Layar alarm dirapikan, label ruangan menjadi Ruang Utama"
+    "Log insiden di dashboard web bisa diklik untuk melihat rinciannya",
+    "Navigasi bawah tidak terpotong di layar sempit atau saat font diperbesar",
+    "Aplikasi tetap tersambung walau notifikasi alarm gagal dimuat"
   ]
 }

@@ -158,7 +158,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
     return Scaffold(
       appBar: const AeroGuardAppBar(showBack: false),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
         children: [
           Card(
             child: Padding(

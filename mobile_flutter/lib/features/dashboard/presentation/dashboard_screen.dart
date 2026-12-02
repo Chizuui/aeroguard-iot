@@ -26,7 +26,7 @@ class DashboardScreen extends StatelessWidget {
         onRefresh: () async => state.checkServer(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
           children: [
             StaleDataBanner(stale: !state.settings.demoMode && live.isStale),
             _SafetyOverviewCard(state: state),

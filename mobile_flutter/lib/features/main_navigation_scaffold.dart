@@ -106,6 +106,7 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold>
     });
 
     return Scaffold(
+      extendBody: true, // konten mengalir di belakang pil, tanpa tepi terpotong
       body: IndexedStack(
         index: _index,
         children: [
@@ -183,6 +184,7 @@ class _NavPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+    const dur = Duration(milliseconds: 320);
     return Semantics(
       button: true,
       selected: selected,
@@ -191,10 +193,10 @@ class _NavPill extends StatelessWidget {
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: dur,
           curve: Curves.easeOutCubic,
-          height: 44,
-          padding: EdgeInsets.symmetric(horizontal: selected ? 16 : 14),
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: ShapeDecoration(
             color: selected ? scheme.secondaryContainer : Colors.transparent,
             shape: const StadiumBorder(),
@@ -202,19 +204,23 @@ class _NavPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(selected ? item.selected : item.icon, color: color, size: 24),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 220),
+              // Ikon membal sedikit saat terpilih, lalu berganti ke versi terisi.
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 1, end: selected ? 1.18 : 1),
+                duration: dur,
+                curve: Curves.easeOutBack,
+                builder: (_, s, child) => Transform.scale(scale: s, child: child),
+                child: Icon(selected ? item.selected : item.icon, color: color, size: 22),
+              ),
+              const SizedBox(width: 6),
+              AnimatedDefaultTextStyle(
+                duration: dur,
                 curve: Curves.easeOutCubic,
-                child: selected
-                    ? Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(
-                          item.label,
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+                style: Theme.of(context).textTheme.labelMedium!.copyWith(
+                      color: color,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                child: Text(item.label),
               ),
             ],
           ),

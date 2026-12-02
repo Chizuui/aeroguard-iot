@@ -168,7 +168,7 @@ class _HistoryAnalyticsScreenState extends State<HistoryAnalyticsScreen> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
           children: [
             Row(
               children: [

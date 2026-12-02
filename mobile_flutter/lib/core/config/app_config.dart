@@ -2,7 +2,7 @@
 /// "Perangkat" tab (persisted with shared_preferences).
 class AppConfig {
   static const String appName = 'AeroGuard';
-  static const String appVersion = 'v2.6.3';
+  static const String appVersion = 'v2.6.4';
   static const String tagline = 'Sistem Pemantauan & Proteksi Kebakaran IoT';
   static const String roomLabel = 'Ruang Utama';
 

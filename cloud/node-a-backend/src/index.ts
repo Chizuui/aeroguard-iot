@@ -166,7 +166,7 @@ mqttClient.on('message', async (topic, message) => {
       if (data.status === 'BAHAYA') {
         await sendFireAlert(
           'PERINGATAN KEBAKARAN AeroGuard',
-          `Asap ${data.smoke_adc} PPM terdeteksi di Ruang Utama`,
+          `Status BAHAYA di Ruang Utama • asap ${data.smoke_adc} PPM • api ${Number(data.flame_pct ?? data.co_adc)}%`,
         );
       }
     } else if (topic === 'aeroguard/room/climate') {

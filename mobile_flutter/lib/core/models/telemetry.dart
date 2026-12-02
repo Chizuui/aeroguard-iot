@@ -93,6 +93,25 @@ class TelemetrySnapshot {
     return HazardLevel.safe;
   }
 
+  /// Suhu 0 berarti paket climate belum diterima (topiknya terpisah dari asap).
+  String get temperatureText =>
+      temperature > 0 ? '${temperature.toStringAsFixed(1)}°C' : 'belum ada data';
+
+  /// Ringkasan angka apa adanya, dipakai notifikasi dan banner alarm.
+  String get readingsText => 'Asap $smokePpm PPM • api $airAqi% • suhu $temperatureText';
+
+  /// Hanya menyebut sensor yang benar-benar melewati ambang bahaya. Status
+  /// BAHAYA bisa datang dari node sensor walau angka terakhir sudah turun,
+  /// jadi teksnya tidak boleh mengarang "asap pekat" / "suhu tinggi".
+  String get dangerCause {
+    final causes = [
+      if (airAqi >= AppConfig.airDanger) 'Api terdeteksi ($airAqi%)',
+      if (smokePpm >= AppConfig.smokeDanger) 'Asap pekat ($smokePpm PPM)',
+      if (temperature >= AppConfig.tempDanger) 'Suhu tinggi ($temperatureText)',
+    ];
+    return causes.isEmpty ? 'Node sensor melaporkan status BAHAYA' : causes.join(', ');
+  }
+
   bool get isStale {
     final at = receivedAt;
     if (at == null) return true;

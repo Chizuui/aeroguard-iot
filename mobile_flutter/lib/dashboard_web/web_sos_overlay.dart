@@ -31,7 +31,7 @@ class WebSosBanner extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'BAHAYA KEBAKARAN TERDETEKSI • Asap ${live.smokePpm} PPM • Api ${live.airAqi} % • Suhu ${live.temperature.toStringAsFixed(1)} °C',
+                'BAHAYA KEBAKARAN TERDETEKSI • ${live.readingsText}',
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,

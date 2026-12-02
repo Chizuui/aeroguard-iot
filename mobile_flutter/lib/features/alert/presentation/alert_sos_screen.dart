@@ -319,7 +319,7 @@ class _EmergencyIdentity extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            'Zona: Dapur & Ruang Utama',
+            'Zona: Ruang Utama',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -342,11 +342,12 @@ class _SummaryCard extends StatelessWidget {
     final safety = context.safety;
 
     final facts = [
-      'Asap Pekat (${live.smokePpm} PPM) & Suhu Tinggi (${live.temperature.toStringAsFixed(1)}°C) Terdeteksi',
+      live.dangerCause,
+      'Bacaan terakhir: ${live.readingsText}',
       live.fanOn
-          ? 'Exhaust Fan Diaktifkan Otomatis (100%)'
+          ? 'Exhaust fan aktif'
           : 'Exhaust Fan belum aktif — periksa relay Node 2',
-      live.sirenOn ? 'Sirine Buzzer 105dB Sedang Berbunyi' : 'Sirine siaga, dengarkan instruksi',
+      live.sirenOn ? 'Sirine buzzer sedang berbunyi' : 'Sirine siaga, dengarkan instruksi',
     ];
 
     return Container(

@@ -222,8 +222,8 @@ class AppState extends ChangeNotifier {
         // Demo berganti level terus-menerus; jangan membunyikan alarm sungguhan.
         if (!_demoMode) {
           unawaited(notifier.showDanger(
-            'Asap ${snapshot.smokePpm} PPM • api ${snapshot.airAqi}% • '
-            '${snapshot.temperature.toStringAsFixed(1)}°C. Buka aplikasi dan hubungi damkar (113).',
+            '${snapshot.dangerCause}. ${snapshot.readingsText}. '
+            'Buka aplikasi dan hubungi damkar (113).',
           ));
         }
       }

@@ -8,6 +8,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('teks alarm tidak mengarang penyebab saat angka normal', () {
+    const calm = TelemetrySnapshot(
+        smokePpm: 15, airAqi: 0, temperature: 0, humidity: 0, level: HazardLevel.danger);
+    expect(calm.dangerCause, 'Node sensor melaporkan status BAHAYA');
+    expect(calm.readingsText, 'Asap 15 PPM • api 0% • suhu belum ada data');
+    expect(calm.copyWith(airAqi: 80).dangerCause, 'Api terdeteksi (80%)');
+  });
+
   group('Hazard classification', () {
     test('safe below warning thresholds', () {
       expect(

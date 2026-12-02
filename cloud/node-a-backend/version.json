@@ -1,14 +1,14 @@
 {
-  "latest_version": "v2.6.3",
-  "version_code": 38,
+  "latest_version": "v2.6.4",
+  "version_code": 39,
   "min_supported_version": "v2.0.0",
   "force_update": false,
   "release_date": "2026-12-02",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 24.5,
   "changelog": [
-    "Logo baru AeroGuard, ikon mendukung tema Material You (Android 13+)",
-    "Navigasi bawah benar-benar melayang, semua tab menampilkan label dengan animasi saat dipilih",
-    "Konten tidak lagi terpotong di atas navigasi"
+    "Teks alarm dan notifikasi kini sesuai angka sensor yang sebenarnya",
+    "Log aktivitas di Riwayat bisa diketuk untuk melihat rinciannya",
+    "Layar alarm dirapikan, label ruangan menjadi Ruang Utama"
   ]
 }

@@ -1,3 +1,4 @@
+import '../shared/widgets/aeroguard_logo.dart';
 import 'package:flutter/material.dart';
 
 import '../core/auth/auth_service.dart';
@@ -123,7 +124,7 @@ class _WebLoginViewState extends State<WebLoginView> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.shield, color: theme.colorScheme.primary, size: 28),
+                                const AeroGuardLogo(size: 32),
                                 const SizedBox(width: 10),
                                 Text(
                                   AppConfig.appName,
@@ -293,14 +294,7 @@ class _BrandOverviewPanel extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(Icons.shield, size: 32, color: theme.colorScheme.primary),
-            ),
+            const AeroGuardLogo(size: 56),
             const SizedBox(width: 14),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

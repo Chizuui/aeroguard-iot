@@ -1,11 +1,11 @@
 {
-    "name": "aeroguard_mobile",
-    "short_name": "aeroguard_mobile",
+    "name": "AeroGuard",
+    "short_name": "AeroGuard",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1B6EF3",
+    "theme_color": "#1B6EF3",
+    "description": "AeroGuard - pemantauan dan proteksi kebakaran berbasis IoT",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

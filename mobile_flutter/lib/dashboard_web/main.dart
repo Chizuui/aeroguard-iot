@@ -1,3 +1,4 @@
+import '../shared/widgets/aeroguard_logo.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -369,14 +370,7 @@ class _DesktopSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.shield, size: 22, color: theme.colorScheme.primary),
-                ),
+                const AeroGuardLogo(size: 38),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

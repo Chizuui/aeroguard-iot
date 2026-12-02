@@ -1,3 +1,4 @@
+import '../../../shared/widgets/aeroguard_logo.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/material.dart';
@@ -390,17 +391,7 @@ class _BrandHeader extends StatelessWidget {
 
     return Column(
       children: [
-        Container(
-          width: 76,
-          height: 76,
-          decoration: BoxDecoration(
-            color: safety.warningContainer,
-            borderRadius: BorderRadius.circular(26),
-          ),
-          child: Center(
-            child: Icon(Icons.local_fire_department_outlined, size: 42, color: safety.warning),
-          ),
-        ),
+        const AeroGuardLogo(size: 76),
         const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,

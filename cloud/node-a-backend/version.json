@@ -1,14 +1,12 @@
 {
-  "latest_version": "v2.6.5",
-  "version_code": 40,
+  "latest_version": "v2.6.6",
+  "version_code": 41,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-12-02",
+  "release_date": "2026-12-03",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
-  "file_size_mb": 24.5,
+  "file_size_mb": 24.3,
   "changelog": [
-    "Log insiden di dashboard web bisa diklik untuk melihat rinciannya",
-    "Navigasi bawah tidak terpotong di layar sempit atau saat font diperbesar",
-    "Aplikasi tetap tersambung walau notifikasi alarm gagal dimuat"
+    "Gangguan sensor kini tampil sebagai WASPADA, bukan AMAN"
   ]
 }

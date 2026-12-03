@@ -37,7 +37,7 @@ Firmware, backend, dan aplikasi Flutter harus sama-sama mengikuti isi dokumen in
 | `flame_pct` | int | intensitas api dari Flame Sensor (GPIO35), 0–100 % |
 | `flame_detected` | bool | `true` bila `flame_pct` ≥ 60 |
 | `smoke_ppm` | int | estimasi ppm MQ-2 dari kurva logaritmik (perkiraan LPG; butuh verifikasi datasheet) |
-| `status` | string | `AMAN` \| `WASPADA` \| `BAHAYA` |
+| `status` | string | `AMAN` \| `WASPADA` \| `BAHAYA` \| `SENSOR_ERROR` (sensor lepas/rusak; aplikasi menampilkannya sebagai WASPADA, Device 2 tidak menurunkan alarm BAHAYA yang sedang berjalan) |
 | `preheated` | bool | `false` selama 60 detik pertama (warm-up) → **backend & app mengabaikan paket ini** |
 | `uptime_sec` | int | detik sejak boot |
 | `timestamp` | int | epoch detik (NTP; `0` bila NTP belum sinkron) |

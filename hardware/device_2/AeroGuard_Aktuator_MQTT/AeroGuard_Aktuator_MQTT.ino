@@ -323,6 +323,13 @@ void publishStatus(bool online) {
 // 8. HANDLER PERINTAH
 // ===========================================================================
 void applyHazard(const char* status) {
+  // Sensor Device 1 bermasalah: alarm BAHAYA yang sedang berjalan tidak boleh diturunkan
+  // (sensor bisa hilang justru saat kebakaran); selain itu diperlakukan seperti WASPADA.
+  if (strcmp(status, "SENSOR_ERROR") == 0) {
+    if (strcmp(lastHazard, "BAHAYA") == 0) return;
+    status = "WASPADA";
+  }
+
   bool entering = strcmp(lastHazard, status) != 0;
 
   strncpy(lastHazard, status, sizeof(lastHazard) - 1);

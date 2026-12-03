@@ -19,6 +19,7 @@ enum HazardLevel {
         return HazardLevel.danger;
       case 'WASPADA':
       case 'WARNING':
+      case 'SENSOR_ERROR': // sensor Device 1 lepas/rusak: jangan tampil AMAN
         return HazardLevel.warning;
       default:
         return HazardLevel.safe;

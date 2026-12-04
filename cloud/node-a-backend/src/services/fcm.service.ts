@@ -69,14 +69,13 @@ async function accessToken(acc: Account): Promise<string> {
   return cached.token;
 }
 
-export async function sendFireAlert(title: string, body: string): Promise<boolean> {
+// Satu pintu kirim ke topik; `type` dibaca aplikasi (FIRE_ALERT / WARNING / ALERT_CLEAR).
+async function push(data: Record<string, string>): Promise<boolean> {
   const acc = loadAccount();
   if (!acc) {
-    console.log(`[fcm] nonaktif, tidak dikirim: ${title} - ${body}`);
+    console.log(`[fcm] nonaktif, tidak dikirim: ${data.type}`);
     return false;
   }
-  if (Date.now() - lastSentAt < COOLDOWN_MS) return false;
-
   try {
     const token = await accessToken(acc);
     const res = await fetch(`https://fcm.googleapis.com/v1/projects/${acc.project_id}/messages:send`, {
@@ -87,7 +86,7 @@ export async function sendFireAlert(title: string, body: string): Promise<boolea
           topic: TOPIC,
           // Data saja (tanpa "notification") supaya aplikasi sendiri yang menampilkan
           // alarm berprioritas tinggi, bahkan saat aplikasi tertutup.
-          data: { type: 'FIRE_ALERT', title, body },
+          data,
           // TTL pendek: alarm usang tidak boleh muncul berjam-jam kemudian.
           android: { priority: 'HIGH', ttl: '120s' },
         },
@@ -97,10 +96,20 @@ export async function sendFireAlert(title: string, body: string): Promise<boolea
       console.error('[fcm] push ditolak:', res.status, await res.text());
       return false;
     }
-    lastSentAt = Date.now();
     return true;
   } catch (err) {
     console.error('[fcm] push gagal:', err);
     return false;
   }
 }
+
+export async function sendFireAlert(title: string, body: string): Promise<boolean> {
+  if (!isPushEnabled() || Date.now() - lastSentAt < COOLDOWN_MS) return false;
+  const ok = await push({ type: 'FIRE_ALERT', title, body });
+  if (ok) lastSentAt = Date.now();
+  return ok;
+}
+
+// Dipanggil hanya pada transisi status, jadi tidak perlu cooldown.
+export const sendWarning = (body: string) => push({ type: 'WARNING', title: 'WASPADA AeroGuard', body });
+export const sendClear = () => push({ type: 'ALERT_CLEAR' });

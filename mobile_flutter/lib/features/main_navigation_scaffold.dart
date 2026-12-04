@@ -56,7 +56,10 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold>
     final appState = AppScope.read(context);
     if (state == AppLifecycleState.resumed) {
       // Saat kembali ke aplikasi dari tombol Home, jika live mode dan terputus, hubungkan ulang secara bersih
-      if (!appState.settings.demoMode && !appState.mqtt.isConnected) {
+      // Android membekukan socket di latar: status "connected" bisa basi, jadi
+      // sambung ulang juga bila data terakhir sudah lama.
+      if (!appState.settings.demoMode &&
+          (!appState.mqtt.isConnected || appState.mqtt.last.isStale)) {
         appState.connectMqtt();
       }
     }

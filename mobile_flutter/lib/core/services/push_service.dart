@@ -15,8 +15,15 @@ Future<void> pushBackgroundHandler(RemoteMessage message) async {
 }
 
 Future<void> _showAlarm(RemoteMessage message) async {
-  if (message.data['type'] != 'FIRE_ALERT') return;
-  await AlertNotifier().showDanger(message.data['body'] ?? 'Bahaya kebakaran terdeteksi.');
+  final body = message.data['body'] ?? '';
+  switch (message.data['type']) {
+    case 'FIRE_ALERT':
+      await AlertNotifier().showDanger(body.isEmpty ? 'Bahaya kebakaran terdeteksi.' : body);
+    case 'WARNING':
+      await AlertNotifier().showWarning(body);
+    case 'ALERT_CLEAR':
+      await AlertNotifier().clear();
+  }
 }
 
 /// Push FCM dari backend (topik `aeroguard_alerts`) sebagai jalur cadangan

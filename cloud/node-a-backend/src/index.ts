@@ -33,7 +33,7 @@ import {
   ingestSmoke,
   checkRateOfRise,
 } from './services/analytics.service';
-import { sendFireAlert, isPushEnabled } from './services/fcm.service';
+import { sendFireAlert, sendWarning, sendClear, isPushEnabled } from './services/fcm.service';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerDocument } from './swagger';
 
@@ -147,6 +147,8 @@ mqttClient.on('error', (err) => {
   console.error('MQTT error:', err.message);
 });
 
+let lastStatus = 'AMAN'; // ponytail: dalam memori; setelah restart backend dianggap AMAN
+
 mqttClient.on('message', async (topic, message) => {
   try {
     const data = JSON.parse(message.toString());
@@ -163,6 +165,14 @@ mqttClient.on('message', async (topic, message) => {
         lastClimate.temperature,
         lastClimate.humidity,
       );
+      // Push hanya saat status berganti: WASPADA muncul, kembali AMAN menghapus notifikasi.
+      if (data.status !== lastStatus) {
+        if (data.status === 'AMAN' && lastStatus !== 'AMAN') void sendClear();
+        else if (data.status === 'WASPADA') {
+          void sendWarning(`Status WASPADA di Ruang Utama • asap ${data.smoke_adc} PPM • api ${Number(data.flame_pct ?? data.co_adc)}%`);
+        }
+        lastStatus = data.status;
+      }
       if (data.status === 'BAHAYA') {
         await sendFireAlert(
           'PERINGATAN KEBAKARAN AeroGuard',

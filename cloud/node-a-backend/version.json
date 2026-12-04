@@ -1,12 +1,13 @@
 {
-  "latest_version": "v2.6.6",
-  "version_code": 41,
+  "latest_version": "v2.6.7",
+  "version_code": 42,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-12-03",
+  "release_date": "2026-12-04",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 24.3,
   "changelog": [
-    "Gangguan sensor kini tampil sebagai WASPADA, bukan AMAN"
+    "Notifikasi WASPADA, dan notifikasi hilang otomatis saat status kembali AMAN",
+    "Sambung ulang MQTT lebih andal saat aplikasi dibuka kembali"
   ]
 }

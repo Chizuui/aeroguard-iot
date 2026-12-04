@@ -5,7 +5,13 @@
     python3 simulate_sensors.py --host localhost --scenario normal
     python3 simulate_sensors.py --host localhost --scenario danger
 
-Payload shape and topics match hardware/node{1,2}/src/main.cpp exactly.
+Broker produksi menolak klien anonim. Login sebagai akun sensor:
+
+    export MQTT_USER=esp32-sensor MQTT_PASS=<MQTT_SENSOR_PASS dari cloud/.env>
+    python3 simulate_sensors.py --scenario danger
+
+Bila MQTT_PASS kosong, skrip membaca MQTT_SENSOR_PASS dari --env-file (default cloud/.env).
+Payload dan topik sama dengan firmware Device 1.
 """
 from __future__ import annotations
 
@@ -14,6 +20,8 @@ import os
 import json
 import math
 import random
+import sys
+import threading
 import time
 
 import paho.mqtt.client as mqtt
@@ -30,12 +38,25 @@ def classify(smoke: int, flame: int, temp: float) -> str:
     return "AMAN"
 
 
+def read_env_file(path: str) -> dict:
+    env = {}
+    try:
+        for line in open(path, encoding="utf-8"):
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.strip().split("=", 1)
+                env[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return env
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="AeroGuard sensor simulator")
     parser.add_argument("--host", default="mqtt.chizuui.com")
     parser.add_argument("--port", type=int, default=443)
     parser.add_argument("--user", default=os.environ.get("MQTT_USER"), help="username MQTT (akun esp32-sensor); atau env MQTT_USER")
     parser.add_argument("--password", default=os.environ.get("MQTT_PASS"), help="password MQTT; atau env MQTT_PASS")
+    parser.add_argument("--env-file", default=os.path.join(os.path.dirname(__file__), "..", ".env"), help="sumber MQTT_SENSOR_PASS bila --password kosong")
     parser.add_argument("--interval", type=float, default=2.0, help="seconds between packets")
     parser.add_argument("--scenario", choices=["random", "normal", "danger", "warning"], default="random")
     parser.add_argument("--transport", choices=["tcp", "websockets"], default=None, help="Auto-detect based on port if omitted")
@@ -52,10 +73,29 @@ def main() -> None:
             import ssl
             client.tls_set_context(ssl.create_default_context())
 
+    if not args.user and not args.password:
+        # Broker produksi wajib login; pakai akun sensor bila password tersedia.
+        pw = read_env_file(args.env_file).get("MQTT_SENSOR_PASS")
+        if pw:
+            args.user, args.password = "esp32-sensor", pw
     if args.user:
         client.username_pw_set(args.user, args.password)
+
+    connected = threading.Event()
+    rejected = []
+
+    def on_connect(_c, _u, _f, reason, _p):
+        if reason.is_failure:
+            rejected.append(str(reason))
+        connected.set()
+
+    client.on_connect = on_connect
     client.connect(args.host, args.port, keepalive=30)
     client.loop_start()
+    if not connected.wait(10) or rejected:
+        client.loop_stop()
+        sys.exit(f"Gagal terhubung: {rejected[0] if rejected else 'timeout'}. "
+                 "Broker butuh login: set MQTT_USER=esp32-sensor dan MQTT_PASS (MQTT_SENSOR_PASS di cloud/.env).")
     print(f"Terhubung ke {args.host}:{args.port} [{transport}] — skenario {args.scenario}. Ctrl+C untuk berhenti.")
 
     tick = 0

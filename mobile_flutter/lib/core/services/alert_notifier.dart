@@ -17,7 +17,8 @@ class AlertNotifier {
   // varian dengan/ tanpa bypassDnd memakai id berbeda.
   static const _channelStd = 'aeroguard_alarm';
   static const _channelDnd = 'aeroguard_alarm_dnd';
-  static const _notificationId = 1001;
+  static const _channelWarn = 'aeroguard_warning';
+  static const _notificationId = 1001; // satu id: WASPADA/BAHAYA saling menggantikan
 
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
@@ -47,6 +48,12 @@ class AlertNotifier {
   Future<void> _createChannels() async {
     final android = _android;
     if (android == null) return;
+    await android.createNotificationChannel(const AndroidNotificationChannel(
+      _channelWarn,
+      'Peringatan Waspada',
+      description: 'Status WASPADA dari sensor AeroGuard',
+      importance: Importance.high,
+    ));
     for (final dnd in [false, true]) {
       await android.createNotificationChannel(AndroidNotificationChannel(
         dnd ? _channelDnd : _channelStd,
@@ -112,9 +119,35 @@ class AlertNotifier {
     );
   }
 
-  /// Dipanggil saat kondisi kembali normal.
+  /// Notifikasi biasa (bukan alarm) untuk status WASPADA.
+  Future<void> showWarning(String body) async {
+    if (!_supported) return;
+    await init();
+    if (!_ready) return;
+    await _plugin.cancel(id: _notificationId); // hentikan suara alarm bila sebelumnya BAHAYA
+    await _plugin.show(
+      id: _notificationId,
+      title: 'WASPADA: pantau kondisi ruangan',
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelWarn,
+          'Peringatan Waspada',
+          channelDescription: 'Status WASPADA dari sensor AeroGuard',
+          importance: Importance.high,
+          priority: Priority.high,
+          styleInformation: BigTextStyleInformation(body),
+        ),
+      ),
+    );
+  }
+
+  /// Dipanggil saat kondisi kembali normal. init() dulu karena push latar
+  /// berjalan di isolate baru yang belum menginisialisasi plugin.
   Future<void> clear() async {
-    if (!_supported || !_ready) return;
+    if (!_supported) return;
+    await init();
+    if (!_ready) return;
     await _plugin.cancel(id: _notificationId);
   }
 }

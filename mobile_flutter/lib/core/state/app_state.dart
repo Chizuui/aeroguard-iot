@@ -230,7 +230,12 @@ class AppState extends ChangeNotifier {
       _snoozeUntil = null;
     } else {
       _snoozeUntil = null;
-      if (previous == HazardLevel.danger) unawaited(notifier.clear());
+      // Demo berganti level terus-menerus; jangan menampilkan notifikasi sungguhan.
+      if (next == HazardLevel.warning && previous != HazardLevel.warning && !_demoMode) {
+        unawaited(notifier.showWarning('${snapshot.readingsText}. Pantau kondisi ruangan.'));
+      } else if (next == HazardLevel.safe && previous != HazardLevel.safe) {
+        unawaited(notifier.clear());
+      }
     }
   }
 

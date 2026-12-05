@@ -20,6 +20,11 @@ import {
   deleteUser,
 } from './controllers/admin.controller';
 import {
+  listBackups,
+  createBackup,
+  restoreBackup,
+} from './controllers/backup.controller';
+import {
   getHistory,
   getSummary,
   exportCsv,
@@ -89,6 +94,16 @@ app.post(
   requireAuth,
   requireRole('admin'),
   resetUserPassword,
+);
+
+// ---- Admin: backup & restore database ---------------------------------------
+app.get('/api/v1/admin/backups', requireAuth, requireRole('admin'), listBackups);
+app.post('/api/v1/admin/backups', requireAuth, requireRole('admin'), createBackup);
+app.post(
+  '/api/v1/admin/backups/:name/restore',
+  requireAuth,
+  requireRole('admin'),
+  restoreBackup,
 );
 
 // ---- Device commands (admin only) ------------------------------------------

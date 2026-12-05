@@ -12,10 +12,9 @@ import '../core/state/app_scope.dart';
 import '../core/state/app_state.dart';
 import '../core/theme/aeroguard_theme.dart';
 import 'desktop_dashboard_view.dart';
-import 'web_admin_users_view.dart';
+import 'web_admin_view.dart';
 import 'web_alert_helper.dart';
 import 'web_device_settings_view.dart';
-import 'web_floorplan_view.dart';
 import 'web_history_view.dart';
 import 'web_login_view.dart';
 import 'web_sos_overlay.dart';
@@ -250,10 +249,9 @@ class _WebAppShellState extends State<_WebAppShell> {
         onToggleBrowserNotif: _toggleBrowserNotif,
         onToggleSound: () => setState(() => _soundEnabled = !_soundEnabled),
       ),
-      const WebFloorplanView(),
       const WebHistoryView(),
       const WebDeviceSettingsView(),
-      if (isRealAdmin) const WebAdminUsersView(),
+      if (isRealAdmin) const WebAdminView(),
     ];
 
     final activeIndex = _index.clamp(0, screens.length - 1);
@@ -278,11 +276,6 @@ class _WebAppShellState extends State<_WebAppShell> {
               label: 'Monitoring',
             ),
             const NavigationDestination(
-              icon: Icon(Icons.view_in_ar_outlined),
-              selectedIcon: Icon(Icons.view_in_ar),
-              label: 'Denah 3D',
-            ),
-            const NavigationDestination(
               icon: Icon(Icons.analytics_outlined),
               selectedIcon: Icon(Icons.analytics),
               label: 'Riwayat',
@@ -294,9 +287,9 @@ class _WebAppShellState extends State<_WebAppShell> {
             ),
             if (isRealAdmin)
               const NavigationDestination(
-                icon: Icon(Icons.manage_accounts_outlined),
-                selectedIcon: Icon(Icons.manage_accounts),
-                label: 'User',
+                icon: Icon(Icons.admin_panel_settings_outlined),
+                selectedIcon: Icon(Icons.admin_panel_settings),
+                label: 'Admin',
               ),
           ],
         ),
@@ -349,14 +342,13 @@ class _DesktopSidebar extends StatelessWidget {
     final theme = Theme.of(context);
     final items = <({IconData icon, IconData selectedIcon, String label})>[
       (icon: Icons.shield_outlined, selectedIcon: Icons.shield, label: 'Monitoring'),
-      (icon: Icons.view_in_ar_outlined, selectedIcon: Icons.view_in_ar, label: 'Denah 3D'),
       (icon: Icons.analytics_outlined, selectedIcon: Icons.analytics, label: 'Riwayat'),
       (icon: Icons.settings_outlined, selectedIcon: Icons.settings, label: 'Perangkat'),
       if (isAdmin)
         (
-          icon: Icons.manage_accounts_outlined,
-          selectedIcon: Icons.manage_accounts,
-          label: 'Kelola User',
+          icon: Icons.admin_panel_settings_outlined,
+          selectedIcon: Icons.admin_panel_settings,
+          label: 'Admin',
         ),
     ];
 

@@ -9,7 +9,10 @@ import 'web_admin_api.dart';
 /// Halaman Kelola User khusus role Admin (daftar, tambah, ubah role,
 /// aktif/nonaktif, reset kata sandi, dan hapus user).
 class WebAdminUsersView extends StatefulWidget {
-  const WebAdminUsersView({super.key});
+  const WebAdminUsersView({super.key, this.bottom});
+
+  /// TabBar tab Admin (Pengguna / Backup), ditaruh di bawah app bar.
+  final PreferredSizeWidget? bottom;
 
   @override
   State<WebAdminUsersView> createState() => _WebAdminUsersViewState();
@@ -442,7 +445,8 @@ class _WebAdminUsersViewState extends State<WebAdminUsersView> {
 
     return Scaffold(
       appBar: AeroGuardAppBar(
-        title: 'Kelola User',
+        title: 'Admin',
+        bottom: widget.bottom,
         actions: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),

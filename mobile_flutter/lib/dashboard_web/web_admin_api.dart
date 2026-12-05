@@ -86,3 +86,36 @@ Future<void> deleteAdminUser({
     throw ApiException(_extractError(e, 'Gagal menghapus pengguna.'));
   }
 }
+
+Future<Map<String, dynamic>> fetchBackups({
+  required String baseUrl,
+  required String token,
+}) async {
+  try {
+    final res = await _authedDio(baseUrl, token).get('/api/v1/admin/backups');
+    return Map<String, dynamic>.from(res.data as Map);
+  } on DioException catch (e) {
+    throw ApiException(_extractError(e, 'Gagal memuat daftar backup.'));
+  }
+}
+
+/// Backup manual / restore bisa makan waktu: timeout dilonggarkan ke 2 menit.
+Future<Map<String, dynamic>> runBackupAction({
+  required String baseUrl,
+  required String token,
+  String? restoreName,
+}) async {
+  final dio = _authedDio(baseUrl, token)
+    ..options.receiveTimeout = const Duration(minutes: 2);
+  try {
+    final res = restoreName == null
+        ? await dio.post('/api/v1/admin/backups')
+        : await dio.post(
+            '/api/v1/admin/backups/${Uri.encodeComponent(restoreName)}/restore',
+            data: {'confirm': restoreName},
+          );
+    return Map<String, dynamic>.from(res.data as Map);
+  } on DioException catch (e) {
+    throw ApiException(_extractError(e, 'Proses backup gagal.'));
+  }
+}

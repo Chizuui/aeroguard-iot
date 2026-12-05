@@ -1,14 +1,15 @@
 {
-  "latest_version": "v2.6.9",
-  "version_code": 44,
+  "latest_version": "v2.7.0",
+  "version_code": 45,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-12-05",
+  "release_date": "2026-12-06",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
-  "file_size_mb": 24.3,
+  "file_size_mb": 23.8,
   "changelog": [
-    "Tampilan mengikuti Material 3: warna, bentuk, dan mode gelap diturunkan dari palet M3",
-    "Status Node 2 tidak lagi salah tampil Online saat perangkat mati",
-    "Tombol layar darurat dipindah ke tab Perangkat"
+    "Web: tab Admin baru berisi Kelola Pengguna serta Backup & Restore database",
+    "Backup manual dari web; backup otomatis harian tetap berjalan dan tercatat",
+    "Restore otomatis membuat backup pengaman kondisi sebelumnya",
+    "Denah 3D dihapus dari web, ukuran aplikasi lebih kecil"
   ]
 }

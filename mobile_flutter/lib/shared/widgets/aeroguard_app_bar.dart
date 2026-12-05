@@ -13,15 +13,18 @@ class AeroGuardAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.subtitle = AppConfig.roomLabel,
     this.showBack = false,
     this.actions,
+    this.bottom,
   });
 
   final String title;
   final String subtitle;
   final bool showBack;
   final List<Widget>? actions;
+  final PreferredSizeWidget? bottom;
 
   @override
-  Size get preferredSize => const Size.fromHeight(72);
+  Size get preferredSize =>
+      Size.fromHeight(72 + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +33,7 @@ class AeroGuardAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       toolbarHeight: 72,
+      bottom: bottom,
       leading: showBack
           ? IconButton(
               icon: const Icon(Icons.arrow_back),

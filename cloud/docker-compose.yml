@@ -33,6 +33,8 @@ services:
       - /var/www/html/apk:/var/www/html/apk:ro
       - ./node-a-backend/version.json:/app/version.json:ro
       - ./firebase-service-account.json:/app/firebase-service-account.json:ro
+      # Volume yang sama dengan backup-service: daftar, backup manual, restore.
+      - backup_volume:/backups
     depends_on:
       - node-b-database
       - node-c-mqtt

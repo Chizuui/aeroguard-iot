@@ -1,4 +1,5 @@
 import http from 'http';
+import os from 'os';
 import express from 'express';
 import cors from 'cors';
 import mqtt from 'mqtt';
@@ -142,17 +143,23 @@ const mqttClient = mqtt.connect(
   `mqtt://${process.env.MQTT_HOST || 'localhost'}:${process.env.MQTT_PORT || 1883}`,
   {
     reconnectPeriod: 5000,
-    clientId: `aeroguard-backend-${process.pid}`,
+    // hostname unik per container; process.pid sama (1) di tiap replika dan saling menendang di broker.
+    clientId: `aeroguard-backend-${os.hostname()}`,
     // Akun MQTT khusus backend (broker menolak koneksi tanpa login bila auth aktif).
     username: process.env.MQTT_USER || undefined,
     password: process.env.MQTT_PASS || undefined,
   },
 );
 
+// Hanya SATU instance (backend-ingest) yang boleh subscribe: analitik (moving average,
+// rate-of-rise, lastStatus) memakai state memori, jadi tidak boleh dibagi antar replika.
+const MQTT_INGEST = process.env.MQTT_INGEST !== 'false';
+
 let lastClimate = { temperature: 28.0, humidity: 60.0 };
 
 mqttClient.on('connect', () => {
-  console.log('Backend terhubung ke Broker MQTT');
+  console.log(`Backend terhubung ke Broker MQTT (ingest=${MQTT_INGEST})`);
+  if (!MQTT_INGEST) return; // replika REST hanya publish perintah aktuator
   mqttClient.subscribe(['aeroguard/room/smoke', 'aeroguard/room/climate'], (err) => {
     if (err) console.error('Gagal subscribe:', err.message);
   });
@@ -160,6 +167,9 @@ mqttClient.on('connect', () => {
 
 mqttClient.on('error', (err) => {
   console.error('MQTT error:', err.message);
+  // mqtt.js berhenti mencoba ulang setelah CONNACK ditolak; broker yang baru restart
+  // bisa menolak sesaat sebelum autentikasinya siap, jadi coba lagi manual.
+  if (/not authorized|bad user/i.test(err.message)) setTimeout(() => mqttClient.reconnect(), 5000);
 });
 
 let lastStatus = 'AMAN'; // ponytail: dalam memori; setelah restart backend dianggap AMAN

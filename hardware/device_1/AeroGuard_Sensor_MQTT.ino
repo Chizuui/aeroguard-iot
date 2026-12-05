@@ -24,8 +24,8 @@
 // ===========================================================================
 // 1. KONFIGURASI JARINGAN & MQTT
 // ===========================================================================
-const char* WIFI_SSID     = "Garimon 4G";
-const char* WIFI_PASSWORD = "chizui03";
+const char* WIFI_SSID     = "realme 7 Pro";
+const char* WIFI_PASSWORD = "ShiZu141";
 
 // IP publik VPS (TCP 1883 langsung ke IP, bukan lewat Cloudflare Tunnel)
 const char*    MQTT_HOST  = "20.92.116.74";
@@ -75,7 +75,7 @@ const float MQ2_M       = -0.47f;     // Kemiringan (slope) kurva logaritmik gas
 const float MQ2_B       = 1.37f;      // Titik potong (intercept) kurva logaritmik gas LPG
 
 // --- Pewaktuan & Filter Pembacaan ---
-const unsigned long WARMUP_MS     = 60000;; // Waktu pemanasan awal heater MQ-2 (120 detik / 2 menit)
+const unsigned long WARMUP_MS     = 60000;  // Waktu pemanasan awal heater MQ-2 (60 detik)
 const unsigned long PUBLISH_MS    = 2000;   // Interval pengiriman data smoke & pembacaan serial (2 detik)
 const unsigned long CLIMATE_MS    = 3000;   // Interval pengiriman data suhu & kelembapan DHT22 (3 detik)
 const unsigned long WIFI_TIMEOUT  = 20000;
@@ -91,7 +91,7 @@ PubSubClient mqtt(wifiClient);
 
 int baselineMQ2   = 0;        // Titik acuan (nol) ADC MQ-2 saat udara bersih
 int baselineFlame = 4095;     // Titik acuan (nol) ADC Flame saat tidak ada api
-bool preheated    = false;    // Penanda apakah proses warm-up 2 menit sudah selesai
+bool preheated    = false;    // Penanda apakah proses warm-up 60 detik sudah selesai
 
 // Status kesehatan masing-masing sensor (true = normal, false = dicabut/rusak)
 bool mq2Ok        = true;
@@ -555,7 +555,7 @@ void setup() {
   serviceWifi();
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
-  // --- Tahap 1: Pemanasan elemen heater MQ-2 selama 2 menit ---
+  // --- Tahap 1: Pemanasan elemen heater MQ-2 selama 60 detik ---
   // LED hijau berkedip pelan menandakan sensor sedang dipanaskan
   Serial.println("Memanaskan sensor MQ-2 (warm-up 60 detik)...");
   unsigned long start = millis();

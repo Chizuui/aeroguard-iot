@@ -78,7 +78,7 @@ Dikirim sebagai *Last Will and Testament* (`online: false`) sehingga dashboard b
 
 | Besaran | Waspada | Bahaya | Mengubah di |
 | :--- | ---: | ---: | :--- |
-| MQ-2 (indeks `smoke_adc`) | ≥ 200 | ≥ 300 | `hardware/device_1/AeroGuard_Sensor_MQTT.ino` (`OFFSET_WASPADA_MQ2` = baseline+350, `OFFSET_BAHAYA_MQ2` = baseline+1000, dipetakan ke skala 200/300) + `mobile_flutter/lib/core/config/app_config.dart` |
+| MQ-2 (indeks `smoke_adc`) | ≥ 200 | ≥ 300 | `hardware/device_1/AeroGuard_Sensor_MQTT.ino` (`OFFSET_WASPADA_MQ2` = baseline+130, `OFFSET_BAHAYA_MQ2` = baseline+400, dipetakan ke skala 200/300) + `mobile_flutter/lib/core/config/app_config.dart` |
 | Flame Sensor (%) | ≥ 30 | ≥ 60 | `FLAME_WASPADA_PCT`, `FLAME_BAHAYA_PCT` di `hardware/device_1/AeroGuard_Sensor_MQTT.ino` + `AppConfig.airWarning/airDanger` |
 | Suhu (°C) | ≥ 35 | ≥ 50 | `AppConfig.tempWarning/tempDanger`; fail-safe lokal firmware `FAILSAFE_TEMPERATURE_C` |
 | Rate-of-rise | ≥ 2.0 °C/menit | — | `cloud/node-a-backend/src/services/analytics.service.ts` |

@@ -12,7 +12,7 @@ riwayat, denah 3D, dan mengendalikan kipas serta sirine.
 ```
  Device 1 (ESP32)                         Device 2 (ESP32)
  MQ-2 · Flame Sensor · DHT22              Relay kipas · Buzzer sirine
- LED merah / kuning / putih
+ LED merah / kuning / hijau
         │ publish smoke (2 s), climate (3 s)      ▲ perintah kipas / sirine
         ▼                                         │
  ┌───────────────────────────  Broker MQTT EMQX  ───────────────────────────┐
@@ -29,7 +29,7 @@ terakhir `BAHAYA`, Device 2 mengunci kipas dan sirine menyala (**fail-safe lokal
 
 ## Fitur utama
 
-- Deteksi asap/LPG (MQ-2), api (Flame Sensor), suhu dan kelembapan (DHT22) dengan auto-baseline dan histeresis.
+- Deteksi asap/LPG (MQ-2), api (Flame Sensor), suhu dan kelembapan (DHT22) dengan auto-baseline dan filter moving average.
 - Evakuasi otomatis: kipas exhaust dan sirine (pola putus-putus saat WASPADA, kontinu saat BAHAYA).
 - Aplikasi Android dan web: dashboard real-time, denah 3D, grafik riwayat, ekspor CSV, tombol SOS, mode gelap,
   login sidik jari (Android), pembaruan aplikasi otomatis (OTA).
@@ -56,12 +56,12 @@ terakhir `BAHAYA`, Device 2 mengunci kipas dan sirine menyala (**fail-safe lokal
 | **Device 1** (sensor) | MQ-2 (analog) | GPIO34 |
 | | Flame Sensor (analog, active-LOW) | GPIO35 |
 | | DHT22 | GPIO4 |
-| | LED merah / kuning / putih | GPIO25 / 26 / 27 |
+| | LED merah / kuning / hijau | GPIO25 / 26 / 27 |
 | **Device 2** (aktuator) | Relay kipas | GPIO14 |
 | | Buzzer sirine | GPIO27 |
 
 Catu daya eksternal 5 V 2 A (common GND) untuk pemanas sensor dan koil relay. Ambang status:
-MQ-2 `baseline + 350` (WASPADA) dan `baseline + 1000` (BAHAYA); Flame Sensor 30 % dan 60 %.
+MQ-2 `baseline + 130` (WASPADA) dan `baseline + 400` (BAHAYA); Flame Sensor 30 % dan 60 %.
 
 ## Kontrak MQTT (ringkas)
 

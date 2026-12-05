@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Segoe UI, Arial, sans-serif">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c9d9f2"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#f6c9c9"/></linearGradient><linearGradient id="y" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#f7e6a8"/></linearGradient><linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c6ebcf"/></linearGradient><radialGradient id="bg" cx="0.5" cy="0.5" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e6e6e6"/></radialGradient><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<rect width="1280" height="720" fill="url(#bg)"/>
+<text x="50" y="52" font-size="32" fill="#111">Alur Sistem AeroGuard</text>
+<text x="170" y="105" text-anchor="middle" font-size="12" font-weight="700" fill="#556">DEVICE 1 (SENSOR)</text>
+<text x="470" y="105" text-anchor="middle" font-size="12" font-weight="700" fill="#556">CLOUD</text>
+<text x="800" y="105" text-anchor="middle" font-size="12" font-weight="700" fill="#556">APLIKASI</text>
+<text x="1110" y="105" text-anchor="middle" font-size="12" font-weight="700" fill="#556">DEVICE 2 (AKTUATOR)</text>
+<rect x="100.0" y="122" width="140" height="36" rx="18" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="170" y="145" text-anchor="middle" font-size="15" font-weight="700" fill="#111">MULAI</text>
+<rect x="50.0" y="192" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="170" y="220" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Warm-up &amp; kalibrasi</text>
+<polygon points="66.0,267 306.0,267 274.0,313 34.0,313" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="170" y="295" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Baca asap, api, suhu</text>
+<rect x="50.0" y="342" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="170" y="364" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Hitung status</text>
+<text x="170" y="381" text-anchor="middle" font-size="11" font-weight="400" fill="#445">AMAN · WASPADA · BAHAYA · SENSOR_ERROR</text>
+<rect x="50.0" y="417" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="170" y="445" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Kirim via MQTT</text>
+<polyline points="170,158 170,192" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="170,238 170,267" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="170,313 170,342" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="170,388 170,417" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<rect x="350.0" y="417" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="470" y="439" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Broker EMQX</text>
+<text x="470" y="456" text-anchor="middle" font-size="11" font-weight="400" fill="#445">MQTT · akun + hak akses</text>
+<rect x="350" y="502" width="240" height="68" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="470" y="526" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Backend</text>
+<text x="470" y="545" text-anchor="middle" font-size="11" font-weight="700" fill="#334">Node.js 20 · Express · TypeScript</text>
+<text x="470" y="561" text-anchor="middle" font-size="11" font-weight="400" fill="#445">login · analitik · push FCM</text>
+<rect x="350.0" y="612" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="470" y="634" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Database MySQL</text>
+<text x="470" y="651" text-anchor="middle" font-size="11" font-weight="400" fill="#445">MySQL 8.0 · users + data sensor</text>
+<polyline points="470,570 470,612" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<rect x="50.0" y="612" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2" stroke-dasharray="7 5"/>
+<text x="170" y="634" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Backup harian</text>
+<text x="170" y="651" text-anchor="middle" font-size="11" font-weight="400" fill="#445">mysqldump 02:00 · simpan 7 hari</text>
+<polyline points="350,635 290,635" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)" stroke-dasharray="7 5"/>
+<polyline points="290,440 350,440" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="470,463 470,502" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<rect x="680.0" y="517" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="800" y="545" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Login → JWT</text>
+<rect x="680.0" y="417" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="800" y="445" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Dashboard real-time</text>
+<polygon points="800,295 890,340 800,385 710,340" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="800" y="345" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Admin?</text>
+<rect x="680.0" y="217" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="800" y="245" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Kirim perintah</text>
+<rect x="535.0" y="317" width="130" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="600" y="345" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Hanya lihat</text>
+<polyline points="590,440 680,440" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="680,536 590,536" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="800,517 800,463" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="800,417 800,385" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="800,295 800,263" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="710,340 665,340" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<text x="815" y="288" text-anchor="start" font-size="13" font-weight="400" fill="#111">Ya</text>
+<text x="668" y="331" text-anchor="start" font-size="12" font-weight="400" fill="#111">Tidak</text>
+<polyline points="470,417 470,185 1110,185 1110,217" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)" stroke-dasharray="7 5"/>
+<text x="620" y="175" text-anchor="middle" font-size="12" font-weight="400" fill="#445">status</text>
+<rect x="990.0" y="217" width="240" height="46" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="1110" y="245" text-anchor="middle" font-size="15" font-weight="400" fill="#111">Terima status / perintah</text>
+<polygon points="1110,285 1195,330 1110,375 1025,330" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="1110" y="335" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Status?</text>
+<polyline points="920,240 990,240" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="1110,263 1110,285" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<rect x="995.0" y="397" width="230" height="46" fill="url(#n)" stroke="#2a8a4a" stroke-width="2.2"/>
+<text x="1110" y="425" text-anchor="middle" font-size="14" font-weight="400" fill="#111">AMAN: semua OFF</text>
+<polyline points="1025,330 980,330 980,420 995,420" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<rect x="995.0" y="462" width="230" height="46" fill="url(#y)" stroke="#b08a00" stroke-width="2.2"/>
+<text x="1110" y="490" text-anchor="middle" font-size="14" font-weight="400" fill="#111">WASPADA: sirine putus-putus</text>
+<polyline points="1025,330 980,330 980,485 995,485" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<rect x="995.0" y="527" width="230" height="46" fill="url(#r)" stroke="#c03030" stroke-width="2.2"/>
+<text x="1110" y="555" text-anchor="middle" font-size="14" font-weight="400" fill="#111">BAHAYA: kipas + sirine ON</text>
+<polyline points="1025,330 980,330 980,550 995,550" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<rect x="995.0" y="602" width="230" height="46" fill="url(#r)" stroke="#c03030" stroke-width="2.2" stroke-dasharray="7 5"/>
+<text x="1110" y="630" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Fail-safe: MQTT putus > 15 s</text>
+<polyline points="1110,572 1110,602" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)" stroke-dasharray="7 5"/>
+<rect x="1040.0" y="672" width="140" height="36" rx="18" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.2"/>
+<text x="1110" y="695" text-anchor="middle" font-size="15" font-weight="700" fill="#111">SELESAI</text>
+<polyline points="1110,648 1110,672" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="1225,420 1250,420 1250,690 1180,690" fill="none" stroke="#444" stroke-width="2.2" marker-end="url(#m)"/>
+<polyline points="1225,485 1250,485" fill="none" stroke="#444" stroke-width="2.2"/>
+<polyline points="1225,550 1250,550" fill="none" stroke="#444" stroke-width="2.2"/>
+</svg>

@@ -1,13 +1,14 @@
 {
-  "latest_version": "v2.6.7",
-  "version_code": 42,
+  "latest_version": "v2.6.8",
+  "version_code": 43,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-12-04",
+  "release_date": "2026-12-05",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 24.3,
   "changelog": [
-    "Notifikasi WASPADA, dan notifikasi hilang otomatis saat status kembali AMAN",
-    "Sambung ulang MQTT lebih andal saat aplikasi dibuka kembali"
+    "Dashboard baru: grafik tren asap sesi ini, status perangkat, dan tombol layar darurat",
+    "Kontrol kipas dan sirine dipindah ke tab Perangkat (kartu Node 2)",
+    "Akun Viewer kini hanya memantau: tanpa ubah konfigurasi, kalibrasi, atau kendali aktuator"
   ]
 }

@@ -69,7 +69,8 @@ class AppState extends ChangeNotifier {
   String get userRole => _userRole;
 
   /// Di Mode Demo tidak ada perangkat nyata, jadi batasan role tidak berlaku.
-  bool get isAdmin => _demoMode || _userRole == 'admin';
+  // Peran dari server saja: mode demo tidak boleh membuka kendali untuk viewer.
+  bool get isAdmin => _userRole == 'admin';
   String get userProvider => _userProvider;
   String? get userPhotoUrl => _userPhotoUrl;
   bool get isAuthenticated => _authenticated;

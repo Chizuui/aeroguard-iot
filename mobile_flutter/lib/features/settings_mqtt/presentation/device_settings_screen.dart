@@ -9,6 +9,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/aeroguard_theme.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
 import '../../../shared/widgets/status_widgets.dart';
+import 'actuator_controls.dart';
 
 class DeviceSettingsScreen extends StatefulWidget {
   const DeviceSettingsScreen({super.key});
@@ -160,6 +161,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
         children: [
+          if (canAdmin)
           Card(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -185,30 +187,6 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                       ),
                     ],
                   ),
-                  if (!canAdmin) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.lock_outline, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Mode baca saja: hanya Admin yang dapat mengubah konfigurasi broker atau mengendalikan perangkat.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 14),
                   TextField(
                     controller: _hostCtrl,
@@ -344,71 +322,44 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
               ),
             ),
           ),
+          if (!canAdmin) _ViewerConnectionCard(state: state),
           const SizedBox(height: 14),
           _NodeCard(
             node: state.nodes[0],
-            action: FilledButton.tonal(
-              onPressed: (!canAdmin || _calibrating) ? null : _calibrate,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFF2C94C),
-                foregroundColor: const Color(0xFF4A3B00),
-                minimumSize: const Size.fromHeight(46),
-              ),
-              child: _calibrating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Kalibrasi Ulang Baseline Sensor'),
-            ),
+            action: !canAdmin
+                ? null
+                : FilledButton.tonal(
+                    onPressed: _calibrating ? null : _calibrate,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF2C94C),
+                      foregroundColor: const Color(0xFF4A3B00),
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    child: _calibrating
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Kalibrasi Ulang Baseline Sensor'),
+                  ),
           ),
           const SizedBox(height: 12),
           _NodeCard(
             node: state.nodes[1],
-            action: Row(
+            action: Column(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: safety.danger,
-                      side: BorderSide(color: safety.danger.withValues(alpha: 0.5)),
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                    onPressed: !canAdmin
-                        ? null
-                        : () async {
-                            final message = await state.triggerSirenTest();
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-                          },
-                    icon: const Icon(Icons.volume_up_outlined, size: 18),
-                    label: const Text('Tes Sirine'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                    onPressed: !canAdmin
-                        ? null
-                        : () async {
-                            final message = await state.setFan(!state.fanOn);
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-                          },
-                    icon: const Icon(Icons.air, size: 18),
-                    label: const Text('Putar Exhaust'),
-                  ),
-                ),
+                FanControlTile(state: state),
+                const Divider(height: 12),
+                SirenControlTile(state: state),
               ],
             ),
           ),
           const SizedBox(height: 16),
           Text(
-            'Konfigurasi disimpan di perangkat. Kata sandi tidak pernah disimpan — sesi REST memakai token di memori.',
+            canAdmin
+                ? 'Konfigurasi disimpan di perangkat. Kata sandi tidak pernah disimpan — sesi REST memakai token di memori.'
+                : 'Akun Viewer hanya dapat memantau. Konfigurasi, kalibrasi, dan kendali aktuator hanya untuk Admin.',
             style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ],
@@ -417,11 +368,76 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
   }
 }
 
+/// Ringkasan koneksi baca-saja untuk akun Viewer (tanpa form dan tombol).
+class _ViewerConnectionCard extends StatelessWidget {
+  const _ViewerConnectionCard({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = state.settings;
+    Widget row(IconData icon, String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 10),
+              Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.visibility_outlined, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Status Koneksi',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                StatusPill(
+                  label: state.connectionLabel,
+                  level: state.isLive
+                      ? HazardLevel.safe
+                      : (state.mqttState == BrokerState.failed ? HazardLevel.danger : HazardLevel.warning),
+                  compact: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            row(Icons.hub_outlined, 'Broker', '${s.mqttHost}:${s.mqttPort}'),
+            row(Icons.cloud_outlined, 'REST API', Uri.tryParse(s.restUrl)?.host ?? s.restUrl),
+            row(Icons.badge_outlined, 'Peran', 'Viewer (pantau saja)'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _NodeCard extends StatelessWidget {
-  const _NodeCard({required this.node, required this.action});
+  const _NodeCard({required this.node, this.action});
 
   final DeviceNode node;
-  final Widget action;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -470,8 +486,10 @@ class _NodeCard extends StatelessWidget {
               'Pin: ${node.pins}',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 14),
-            action,
+            if (action != null) ...[
+              const SizedBox(height: 14),
+              action!,
+            ],
           ],
         ),
       ),

@@ -22,25 +22,28 @@ class SafetyColors extends ThemeExtension<SafetyColors> {
   final Color dangerContainer;
   final Color outline;
 
-  static const light = SafetyColors(
-    safe: Color(0xFF15803D),
-    safeContainer: Color(0xFFE4F3E4),
-    warning: Color(0xFFB45309),
-    warningContainer: Color(0xFFFDECC8),
-    danger: Color(0xFFB3261E),
-    dangerContainer: Color(0xFFF9DEDC),
-    outline: Color(0xFFDADCE0),
-  );
-
-  static const dark = SafetyColors(
-    safe: Color(0xFF3FB950),
-    safeContainer: Color(0xFF12261A),
-    warning: Color(0xFFD29922),
-    warningContainer: Color(0xFF2A2113),
-    danger: Color(0xFFF85149),
-    dangerContainer: Color(0xFF2D1315),
-    outline: Color(0xFF30363D),
-  );
+  /// Warna status diturunkan dengan algoritma tonal M3 (HCT) dari seed tetap,
+  /// jadi nada & kontrasnya mengikuti aturan M3 untuk terang maupun gelap.
+  /// Hijau/kuning sengaja tidak ikut seed aplikasi: makna status harus tetap.
+  /// Merah memakai peran `error` bawaan M3.
+  factory SafetyColors.fromScheme(ColorScheme scheme) {
+    ColorScheme tonal(Color seed) => ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: scheme.brightness,
+          dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
+        );
+    final safe = tonal(const Color(0xFF2E7D32));
+    final warn = tonal(const Color(0xFFF9A825));
+    return SafetyColors(
+      safe: safe.primary,
+      safeContainer: safe.primaryContainer,
+      warning: warn.primary,
+      warningContainer: warn.primaryContainer,
+      danger: scheme.error,
+      dangerContainer: scheme.errorContainer,
+      outline: scheme.outlineVariant,
+    );
+  }
 
   @override
   SafetyColors copyWith({
@@ -79,40 +82,33 @@ class SafetyColors extends ThemeExtension<SafetyColors> {
 }
 
 extension SafetyColorsX on BuildContext {
-  SafetyColors get safety => Theme.of(this).extension<SafetyColors>() ?? SafetyColors.light;
+  SafetyColors get safety => Theme.of(this).extension<SafetyColors>()!;
 }
 
 class AeroGuardTheme {
   static const _seed = Color(0xFF1B6EF3);
-  static final BorderRadius heroRadius = BorderRadius.circular(32);
-  static final BorderRadius cardRadius = BorderRadius.circular(26);
+  // Bentuk mengikuti skala M3: kartu = large (16), hero = extra-large (28).
+  static final BorderRadius heroRadius = BorderRadius.circular(28);
+  static final BorderRadius cardRadius = BorderRadius.circular(16);
   static const Duration expressiveDuration = Duration(milliseconds: 360);
   static const Curve expressiveCurve = Curves.easeOutCubic;
 
-  static ThemeData get light => _build(
-        ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.light).copyWith(
-          surface: const Color(0xFFF3F6FB),
-          surfaceContainerLowest: Colors.white,
-          surfaceContainerLow: const Color(0xFFEBF0F8),
-          outlineVariant: const Color(0xFFDCE2EC),
-        ),
-        SafetyColors.light,
-      );
+  // Data grafik memakai warna tetap supaya seri yang sama selalu sewarna.
+  static const Color tempSeries = Color(0xFFE8710A);
+  static const Color flameSeries = Color(0xFFE65100);
 
-  static ThemeData get dark => _build(
-        ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.dark).copyWith(
-          surface: const Color(0xFF0B0F17),
-          surfaceContainerLowest: const Color(0xFF141A24),
-          surfaceContainerLow: const Color(0xFF1B2332),
-          outlineVariant: const Color(0xFF2B3445),
-        ),
-        SafetyColors.dark,
-      );
+  // Tanpa override surface: semua nada diturunkan dari seed oleh M3.
+  static ThemeData get light =>
+      _build(ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.light));
+
+  static ThemeData get dark =>
+      _build(ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.dark));
 
   /// Satu pembangun untuk kedua mode: tombol, input, nav bar, dsb. identik,
   /// hanya palet warnanya yang berbeda (sebelumnya mode gelap kehilangan
   /// gaya tombol/input sehingga tampilannya tidak konsisten).
-  static ThemeData _build(ColorScheme scheme, SafetyColors safety) {
+  static ThemeData _build(ColorScheme scheme) {
+    final safety = SafetyColors.fromScheme(scheme);
     final base = ThemeData(
       useMaterial3: true,
       brightness: scheme.brightness,
@@ -136,7 +132,7 @@ class AeroGuardTheme {
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: scheme.surfaceContainerLowest,
+        color: scheme.surfaceContainer,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: cardRadius),
       ),
@@ -165,25 +161,25 @@ class AeroGuardTheme {
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(color: scheme.primary, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(color: scheme.error),
         ),
         labelStyle: base.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: scheme.surfaceContainerLowest,
+        backgroundColor: scheme.surfaceContainer,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 76,
@@ -208,7 +204,7 @@ class AeroGuardTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1, space: 1),
     );

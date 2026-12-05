@@ -124,7 +124,7 @@ class WebFloorplanView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               child: Container(
                 height: 460,
                 width: double.infinity,
@@ -146,7 +146,7 @@ class WebFloorplanView extends StatelessWidget {
                       child: _OverlayNodeBadge(
                         icon: Icons.sensors,
                         label: 'Node 1 Sensor (${node1Online ? "Online" : "Offline"})',
-                        color: node1Online ? const Color(0xFF1B6EF3) : safety.danger,
+                        color: node1Online ? Theme.of(context).colorScheme.primary : safety.danger,
                       ),
                     ),
                     Positioned(
@@ -156,7 +156,7 @@ class WebFloorplanView extends StatelessWidget {
                         icon: fanOn ? Icons.air : Icons.mode_fan_off,
                         label:
                             'Node 2 Aktuator (${node2Online ? "Online" : "Offline"} • Kipas ${fanOn ? "ON" : "OFF"})',
-                        color: node2Online ? const Color(0xFF15803D) : safety.danger,
+                        color: node2Online ? safety.safe : safety.danger,
                       ),
                     ),
                   ],
@@ -310,7 +310,7 @@ class _OverlayNodeBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
         ],
@@ -352,7 +352,7 @@ class _MiniInfoTile extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Row(

@@ -40,10 +40,11 @@ class MqttService {
       _node1LastSeen != null &&
       DateTime.now().difference(_node1LastSeen!) <= const Duration(seconds: 20);
 
+  // Online hanya bila ada paket baru <20 dtk; Last-Will "offline" memutus seketika.
   bool get node2Online =>
-      (_node2LwtOnline ?? false) ||
-      (_node2LastSeen != null &&
-          DateTime.now().difference(_node2LastSeen!) <= const Duration(seconds: 20));
+      _node2LwtOnline != false &&
+      _node2LastSeen != null &&
+      DateTime.now().difference(_node2LastSeen!) <= const Duration(seconds: 20);
 
   DateTime? get node1LastSeen => _node1LastSeen;
   DateTime? get node2LastSeen => _node2LastSeen;
@@ -140,11 +141,13 @@ class MqttService {
       final message = event.payload;
       if (message is! MqttPublishMessage) continue;
       final text = MqttPublishPayload.bytesToStringAsString(message.payload.message);
-      _handlePayload(event.topic, text);
+      _handlePayload(event.topic, text, retained: message.header?.retain ?? false);
     }
   }
 
-  void _handlePayload(String topic, String payload) {
+  /// [retained]: pesan simpanan broker dari masa lalu. Isinya boleh dipakai
+  /// sebagai nilai terakhir, tapi bukan bukti node sedang hidup.
+  void _handlePayload(String topic, String payload, {bool retained = false}) {
     Map<String, dynamic> json;
     try {
       final decoded = jsonDecode(payload);
@@ -155,7 +158,7 @@ class MqttService {
     }
 
     if (topic == AppConfig.topicSmoke || topic == 'aeroguard/node1/sensors') {
-      _node1LastSeen = DateTime.now();
+      if (!retained) _node1LastSeen = DateTime.now();
       final smoke = _num(json['smoke_adc'] ?? json['mq2']);
       var air = _num(json['flame_pct'] ?? json['co_adc'] ?? json['mq135']);
       if (json['flame_detected'] == true && air < AppConfig.airDanger) {
@@ -195,12 +198,11 @@ class MqttService {
       _snapshots.add(_last);
     } else if (topic == AppConfig.topicClimate) {
       final nid = '${json['node_id'] ?? ''}';
-      if (nid == 'ESP32-ACT-01' ||
-          json['fan_state'] != null ||
-          json['siren_state'] != null) {
+      if (!retained &&
+          (nid == 'ESP32-ACT-01' || json['fan_state'] != null || json['siren_state'] != null)) {
         _node2LastSeen = DateTime.now();
       }
-      if (nid == 'ESP32-SENS-01') {
+      if (!retained && nid == 'ESP32-SENS-01') {
         _node1LastSeen = DateTime.now();
       }
       // Device 1 dan Device 2 sama-sama publish climate dengan field berbeda.
@@ -240,6 +242,7 @@ class MqttService {
       );
       _snapshots.add(_last);
     } else if (topic == AppConfig.topicStatus) {
+      if (retained) return; // "online: true" basi tersimpan di broker
       final onlineVal = json['online'];
       final online = onlineVal == true || onlineVal == 'true' || onlineVal == 1;
       final nid = '${json['node_id'] ?? ''}'.toUpperCase();

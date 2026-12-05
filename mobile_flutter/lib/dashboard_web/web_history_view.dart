@@ -403,7 +403,7 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                             FlSpot(i.toDouble(), displayPoints[i].temperature),
                                         ],
                                         isCurved: true,
-                                        color: const Color(0xFF15803D),
+                                        color: AeroGuardTheme.tempSeries,
                                         barWidth: 2,
                                         dotData: const FlDotData(show: false),
                                       ),

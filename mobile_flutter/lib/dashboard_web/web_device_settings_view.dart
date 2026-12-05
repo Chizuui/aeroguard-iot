@@ -160,7 +160,7 @@ class _WebDeviceSettingsViewState extends State<WebDeviceSettingsView> {
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
                               children: [
@@ -231,7 +231,7 @@ class _WebDeviceSettingsViewState extends State<WebDeviceSettingsView> {
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: _testOk ? safety.safeContainer : safety.dangerContainer,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               _testResult!,

@@ -417,11 +417,11 @@ class _BrandHeader extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           onTap: serverReachable == false ? onRetry : null,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: container, borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: container, borderRadius: BorderRadius.circular(16)),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

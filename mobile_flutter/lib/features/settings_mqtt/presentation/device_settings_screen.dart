@@ -9,6 +9,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/aeroguard_theme.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
 import '../../../shared/widgets/status_widgets.dart';
+import '../../alert/presentation/alert_sos_screen.dart';
 import 'actuator_controls.dart';
 
 class DeviceSettingsScreen extends StatefulWidget {
@@ -90,7 +91,6 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Konfigurasi berhasil disimpan!'),
-          backgroundColor: Color(0xFF15803D),
         ),
       );
     } catch (e) {
@@ -99,7 +99,6 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal menyimpan: $e'),
-          backgroundColor: const Color(0xFFDC2626),
         ),
       );
     } finally {
@@ -330,11 +329,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                 ? null
                 : FilledButton.tonal(
                     onPressed: _calibrating ? null : _calibrate,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFF2C94C),
-                      foregroundColor: const Color(0xFF4A3B00),
-                      minimumSize: const Size.fromHeight(46),
-                    ),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                     child: _calibrating
                         ? const SizedBox(
                             width: 18,
@@ -354,6 +349,19 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                 SirenControlTile(state: state),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              backgroundColor: safety.dangerContainer,
+              foregroundColor: safety.danger,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AlertSosScreen()),
+            ),
+            icon: const Icon(Icons.sos_rounded, size: 22),
+            label: const Text('Layar Darurat: Telepon Damkar & Evakuasi'),
           ),
           const SizedBox(height: 16),
           Text(

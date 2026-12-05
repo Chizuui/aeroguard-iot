@@ -281,7 +281,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: (isAdmin ? safety.safe : safety.warning).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: isAdmin ? safety.safe : safety.warning,
                             width: 1,

@@ -1,14 +1,14 @@
 {
-  "latest_version": "v2.6.8",
-  "version_code": 43,
+  "latest_version": "v2.6.9",
+  "version_code": 44,
   "min_supported_version": "v2.0.0",
   "force_update": false,
   "release_date": "2026-12-05",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 24.3,
   "changelog": [
-    "Dashboard baru: grafik tren asap sesi ini, status perangkat, dan tombol layar darurat",
-    "Kontrol kipas dan sirine dipindah ke tab Perangkat (kartu Node 2)",
-    "Akun Viewer kini hanya memantau: tanpa ubah konfigurasi, kalibrasi, atau kendali aktuator"
+    "Tampilan mengikuti Material 3: warna, bentuk, dan mode gelap diturunkan dari palet M3",
+    "Status Node 2 tidak lagi salah tampil Online saat perangkat mati",
+    "Tombol layar darurat dipindah ke tab Perangkat"
   ]
 }

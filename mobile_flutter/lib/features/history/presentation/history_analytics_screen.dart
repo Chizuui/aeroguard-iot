@@ -222,7 +222,7 @@ class _HistoryAnalyticsScreenState extends State<HistoryAnalyticsScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: safety.warningContainer,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
@@ -374,9 +374,9 @@ class _ChartCard extends StatelessWidget {
             Wrap(
               spacing: 14,
               runSpacing: 6,
-              children: const [
-                _Legend(color: Color(0xFF1B6EF3), label: 'Asap (PPM)'),
-                _Legend(color: Color(0xFFE8710A), label: 'Suhu (°C)'),
+              children: [
+                _Legend(color: Theme.of(context).colorScheme.primary, label: 'Asap (PPM)'),
+                const _Legend(color: AeroGuardTheme.tempSeries, label: 'Suhu (°C)'),
               ],
             ),
             const SizedBox(height: 12),
@@ -480,20 +480,20 @@ class _ChartCard extends StatelessWidget {
                                 spots: smokeSpots,
                                 isCurved: true,
                                 curveSmoothness: 0.25,
-                                color: const Color(0xFF1B6EF3),
+                                color: Theme.of(context).colorScheme.primary,
                                 barWidth: 2.6,
                                 isStrokeCapRound: true,
                                 dotData: const FlDotData(show: false),
                                 belowBarData: BarAreaData(
                                   show: true,
-                                  color: const Color(0xFF1B6EF3).withValues(alpha: 0.10),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                                 ),
                               ),
                               LineChartBarData(
                                 spots: tempSpots,
                                 isCurved: true,
                                 curveSmoothness: 0.25,
-                                color: const Color(0xFFE8710A),
+                                color: AeroGuardTheme.tempSeries,
                                 barWidth: 2.2,
                                 isStrokeCapRound: true,
                                 dotData: const FlDotData(show: false),
@@ -604,7 +604,7 @@ class _SummaryTile extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

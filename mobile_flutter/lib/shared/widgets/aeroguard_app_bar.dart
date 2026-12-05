@@ -90,7 +90,7 @@ class ConnectionChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: live ? safety.safeContainer : safety.warningContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -171,7 +171,7 @@ class _Avatar extends StatelessWidget {
     final isAdmin = role == 'admin';
 
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(999),
       onTap: () => ProfileDialog.show(context),
       child: Tooltip(
         message: 'Profil Pengguna (${isAdmin ? 'Admin' : 'Viewer'})',

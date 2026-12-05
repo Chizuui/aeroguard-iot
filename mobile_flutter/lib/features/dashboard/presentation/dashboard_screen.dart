@@ -11,7 +11,6 @@ import '../../../core/theme/aeroguard_theme.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
 import '../../../shared/widgets/gauge_radial_indicator.dart';
 import '../../../shared/widgets/status_widgets.dart';
-import '../../alert/presentation/alert_sos_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -20,7 +19,6 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final live = state.live;
-    final safety = context.safety;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -34,18 +32,6 @@ class DashboardScreen extends StatelessWidget {
             StaleDataBanner(stale: !state.settings.demoMode && live.isStale),
             _SafetyOverviewCard(state: state),
             const SizedBox(height: 10),
-            FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                backgroundColor: safety.dangerContainer,
-                foregroundColor: safety.danger,
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AlertSosScreen()),
-              ),
-              icon: const Icon(Icons.sos_rounded, size: 22),
-              label: const Text('Layar Darurat: Telepon Damkar & Evakuasi'),
-            ),
             const SizedBox(height: 14),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +64,7 @@ class DashboardScreen extends StatelessWidget {
                     value: live.airAqi.toDouble(),
                     max: AppConfig.airGaugeMax,
                     unit: '%',
-                    color: const Color(0xFFE65100),
+                    color: AeroGuardTheme.flameSeries,
                     warningThreshold: AppConfig.airWarning,
                     dangerThreshold: AppConfig.airDanger,
                     statusLabel: _flameLabel(live.airAqi.toDouble()),

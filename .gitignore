@@ -56,3 +56,6 @@ __pycache__/
 *.blend1
 omp-session-*.html
 mobile_flutter/android/app/google-services.json
+
+# Pengaturan Obsidian (vault = folder repo)
+.obsidian/

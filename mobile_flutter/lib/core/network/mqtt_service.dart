@@ -159,7 +159,7 @@ class MqttService {
 
     if (topic == AppConfig.topicSmoke || topic == 'aeroguard/node1/sensors') {
       if (!retained) _node1LastSeen = DateTime.now();
-      final smoke = _num(json['smoke_adc'] ?? json['mq2']);
+      final smoke = _num(json['smoke_ppm']);
       var air = _num(json['flame_pct'] ?? json['co_adc'] ?? json['mq135']);
       if (json['flame_detected'] == true && air < AppConfig.airDanger) {
         air = AppConfig.airDanger;

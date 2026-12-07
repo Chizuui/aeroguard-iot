@@ -135,7 +135,7 @@ class TelemetryPoint {
   factory TelemetryPoint.fromJson(Map<String, dynamic> json) {
     return TelemetryPoint(
       time: DateTime.tryParse('${json['recorded_at'] ?? ''}')?.toLocal() ?? DateTime.now(),
-      smoke: _toDouble(json['smoke_adc']),
+      smoke: _toDouble(json['smoke_ppm']),
       temperature: _toDouble(json['temperature']),
     );
   }

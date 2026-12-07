@@ -3,6 +3,8 @@ import { pool } from '../db';
 export type SmokeReading = {
   node_id: string;
   smoke_adc: number;
+  /** Estimasi ppm dari Device 1; null bila firmware lama tidak mengirimnya. */
+  smoke_ppm: number | null;
   flame_pct: number;
   status: string;
 };
@@ -46,9 +48,9 @@ export async function ingestSmoke(reading: SmokeReading, temperature: number, hu
 
   await pool.query(
     `INSERT INTO telemetry_logs
-       (node_id, smoke_adc, flame_pct, temperature, humidity, status)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [reading.node_id, smoothedSmoke, reading.flame_pct, temperature, humidity, reading.status],
+       (node_id, smoke_adc, smoke_ppm, flame_pct, temperature, humidity, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [reading.node_id, smoothedSmoke, reading.smoke_ppm, reading.flame_pct, temperature, humidity, reading.status],
   );
 
   if (reading.status === 'BAHAYA') {
@@ -122,13 +124,15 @@ export async function history(range: string, limit: number) {
     `SELECT MIN(id) AS id,
             MAX(node_id) AS node_id,
             MAX(smoke_adc) AS smoke_adc,
+            MAX(smoke_ppm) AS smoke_ppm,
             MAX(flame_pct) AS flame_pct,
             ROUND(AVG(temperature), 1) AS temperature,
             ROUND(AVG(humidity), 1) AS humidity,
-            SUBSTRING_INDEX(GROUP_CONCAT(status ORDER BY smoke_adc DESC), ',', 1) AS status,
+            SUBSTRING_INDEX(GROUP_CONCAT(status ORDER BY smoke_ppm DESC), ',', 1) AS status,
             MIN(recorded_at) AS recorded_at
        FROM telemetry_logs
       WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
+        AND smoke_ppm IS NOT NULL
       GROUP BY FLOOR(UNIX_TIMESTAMP(recorded_at) / ?)
       ORDER BY MIN(recorded_at) ASC`,
     [hours, bucketSec],
@@ -139,12 +143,13 @@ export async function history(range: string, limit: number) {
 export async function summary(range: string) {
   const [rows] = await pool.query<any[]>(
     `SELECT
-       COALESCE(MAX(smoke_adc), 0)        AS peak_smoke,
-       COALESCE(ROUND(AVG(smoke_adc)), 0) AS avg_smoke,
+       COALESCE(MAX(smoke_ppm), 0)        AS peak_smoke,
+       COALESCE(ROUND(AVG(smoke_ppm)), 0) AS avg_smoke,
        COALESCE(ROUND(AVG(temperature), 1), 0) AS avg_temperature,
        COUNT(*)                            AS sample_count
      FROM telemetry_logs
-     WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)`,
+     WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
+       AND smoke_ppm IS NOT NULL`,
     [rangeToHours(range)],
   );
   return rows[0];

@@ -250,7 +250,7 @@ class AppState extends ChangeNotifier {
     _demoTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       tick++;
       final wave = sin(tick / 9) * 0.5 + 0.5; // 0..1
-      final smoke = (70 + wave * 260 + rng.nextDouble() * 12).round();
+      final smoke = (6 + wave * 48 + rng.nextDouble() * 3).round(); // ppm, puncak > ambang bahaya 50
       final air = wave > 0.85 ? (65 + rng.nextInt(25)) : rng.nextInt(12);
       final temp = 27.5 + wave * 6 + rng.nextDouble();
       final humidity = 60 - wave * 8 + rng.nextDouble();

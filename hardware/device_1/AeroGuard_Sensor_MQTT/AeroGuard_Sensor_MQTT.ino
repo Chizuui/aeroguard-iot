@@ -1,10 +1,10 @@
 /*
- * AeroGuard — Device 1 (Sensor Node) + Kalibrasi Otomatis + Fault Detection + MQTT
+ * AeroGuard — Device 1 (Sensor Node) + Fixed Calibration + Fault Detection + MQTT
  * =================================================================================
  * Board: ESP32 DevKitC V4 (WROOM-32D)
  * Hardware:
- *   MQ-2          -> GPIO 34   (ADC1 - aman dipakai bersamaan dengan WiFi)
- *   Flame Sensor  -> GPIO 35   (ADC1 - IR active-LOW, tegangan turun saat ada api)
+ *   MQ-2          -> GPIO 34   (ADC1, ADC_6db: 0 - 2200 mV, baseline tetap 142 mV)
+ *   Flame Sensor  -> GPIO 35   (ADC1, ADC_11db: 0 - 3150 mV, baseline tetap 2328 mV)
  *   DHT22         -> GPIO 4    (Sensor suhu & kelembapan digital)
  *   LED merah     -> GPIO 25   (Indikator BAHAYA / kedip bersama kuning saat SENSOR_ERROR)
  *   LED kuning    -> GPIO 26   (Indikator WASPADA / kedip bersama merah saat SENSOR_ERROR)
@@ -51,28 +51,32 @@ const bool PUBLISH_CLIMATE = true;
 #define LED_HIJAU   27
 
 // ===========================================================================
-// 3. KALIBRASI & THRESHOLD SENSOR (KHUSUS MINIATUR TRIPLEK)
+// 3. KALIBRASI TETAP & THRESHOLD SENSOR (SATUAN MILIVOLT / mV)
 // ===========================================================================
-// --- Threshold Sensor MQ-2 (berdasarkan selisih ADC di atas baseline udara bersih) ---
-const int OFFSET_WASPADA_MQ2 = 130;   // Status WASPADA jika ADC naik > 130 poin dari baseline
-const int OFFSET_BAHAYA_MQ2  = 400;   // Status BAHAYA jika ADC naik > 400 poin (semprotan gas korek)
+// --- Nilai Baseline Terkunci (Hasil Kalibrasi Ruang Uji) ---
+const int baselineMQ2        = 142;   // Titik nol tetap MQ-2 saat udara bersih (mV)
+const int baselineFlame      = 2328;  // Titik nol tetap Flame saat tidak ada api (mV)
 
-// --- Threshold Sensor Flame (berdasarkan persentase penurunan ADC akibat cahaya IR) ---
+// --- Threshold Sensor MQ-2 (selisih milivolt di atas baseline 142 mV) ---
+const int OFFSET_WASPADA_MQ2 = 70;    // Status WASPADA jika tegangan > 212 mV (142 + 70)
+const int OFFSET_BAHAYA_MQ2  = 215;   // Status BAHAYA jika tegangan > 357 mV (142 + 215)
+
+// --- Threshold Sensor Flame (persentase penurunan tegangan dari 2328 mV) ---
 const int FLAME_WASPADA_PCT  = 30;    // Status WASPADA jika intensitas api >= 30%
-const int FLAME_BAHAYA_PCT   = 60;    // Status BAHAYA jika intensitas api >= 60% (api kertas bakar)
-const int FLAME_NOISE_MARGIN = 220;   // Abaikan fluktuasi cahaya ruangan/bayangan <= 220 poin ADC
-const int FLAME_FULL_DROP    = 2100;  // Penurunan ADC maksimum untuk skala 100%
+const int FLAME_BAHAYA_PCT   = 60;    // Status BAHAYA jika intensitas api >= 60%
+const int FLAME_NOISE_MARGIN = 260;   // Abaikan fluktuasi cahaya ruangan/bayangan <= 260 mV
+const int FLAME_FULL_DROP    = 1700;  // Penurunan tegangan maksimum (mV) untuk skala 100%
 
 // --- Kalibrasi Offset DHT22 (koreksi jika panas MQ-2 terperangkap di miniatur) ---
 const float DHT_TEMP_OFFSET  = 0.0f;  // Ubah misal -1.5f jika pembacaan suhu 1.5°C lebih tinggi dari ruang luar
 const float DHT_HUM_OFFSET   = 0.0f;  // Koreksi persen kelembapan jika diperlukan
 
-// --- Parameter Konversi ADC MQ-2 ke PPM (Kurva Log-Log LPG / Butana) ---
+// --- Parameter Konversi Tegangan MQ-2 ke PPM (Kurva Log-Log LPG / Butana) ---
 const float MQ2_RL_KOHM = 5.0f;       // Nilai resistor beban (RL) pada modul MQ-2 dalam kilo-ohm
 const float MQ2_VC      = 5.0f;       // Tegangan suplai sirkuit pemanas/pembagi sensor (5V)
-const float ADC_VREF    = 2.2f;       // Tegangan referensi maksimal ADC ESP32 pada mode ADC_6db (~2.2V)
 const float MQ2_M       = -0.47f;     // Kemiringan (slope) kurva logaritmik gas LPG dari datasheet MQ-2
 const float MQ2_B       = 1.37f;      // Titik potong (intercept) kurva logaritmik gas LPG
+const float MQ2_CLEAN_AIR_RATIO = 9.83f; // Rs/R0 di udara bersih menurut datasheet MQ-2
 
 // --- Pewaktuan & Filter Pembacaan ---
 const unsigned long WARMUP_MS     = 60000;  // Waktu pemanasan awal heater MQ-2 (60 detik)
@@ -89,16 +93,14 @@ DHT dht(DHTPIN, DHTTYPE);
 WiFiClient wifiClient;
 PubSubClient mqtt(wifiClient);
 
-int baselineMQ2   = 0;        // Titik acuan (nol) ADC MQ-2 saat udara bersih
-int baselineFlame = 4095;     // Titik acuan (nol) ADC Flame saat tidak ada api
-bool preheated    = false;    // Penanda apakah proses warm-up 60 detik sudah selesai
+bool preheated    = false;    // Penanda apakah proses warm-up sudah selesai
 
 // Status kesehatan masing-masing sensor (true = normal, false = dicabut/rusak)
 bool mq2Ok        = true;
 bool flameOk      = true;
 bool dhtOk        = true;
 
-// Filter rata-rata bergerak untuk meredam lonjakan noise acak dari pembacaan ADC
+// Filter rata-rata bergerak untuk meredam lonjakan noise acak
 struct MovingAverage {
   int buf[FILTER_SAMPLES] = {0};
   int index = 0;
@@ -120,8 +122,8 @@ struct MovingAverage {
   }
 };
 
-MovingAverage smokeFilter;    // Filter penghalus pembacaan ADC MQ-2
-MovingAverage flameFilter;    // Filter penghalus pembacaan ADC Flame
+MovingAverage smokeFilter;    // Filter penghalus pembacaan mV MQ-2
+MovingAverage flameFilter;    // Filter penghalus pembacaan mV Flame
 
 unsigned long lastSmoke   = 0;
 unsigned long lastClimate = 0;
@@ -235,35 +237,8 @@ void serviceWifi() {
 }
 
 // ===========================================================================
-// 7. KOMUNIKASI MQTT & KALIBRASI JARAK JAUH
+// 7. KOMUNIKASI MQTT
 // ===========================================================================
-// Mengambil ulang nilai rata-rata 10 sampel sebagai baseline baru (saat ruangan bersih)
-void recalibrateBaseline() {
-  long totalMQ2 = 0;
-  long totalFlame = 0;
-  for (int i = 0; i < 10; i++) {
-    totalMQ2   += analogRead(MQ2_PIN);
-    totalFlame += analogRead(FLAME_PIN);
-    delay(50);
-  }
-  baselineMQ2   = totalMQ2 / 10;
-  baselineFlame = totalFlame / 10;
-  smokeFilter.reset();
-  flameFilter.reset();
-  Serial.printf("[CALIBRATE] Baseline baru -> MQ-2: %d | Flame: %d\n",
-                baselineMQ2, baselineFlame);
-}
-
-// Menerima perintah kalibrasi ulang dari aplikasi mobile / broker MQTT
-void onMqttMessage(char* topic, byte* payload, unsigned int length) {
-  (void)payload;
-  (void)length;
-  if (strcmp(topic, "aeroguard/room/control/calibrate") == 0) {
-    Serial.println("[MQTT] Perintah kalibrasi ulang diterima.");
-    recalibrateBaseline();
-  }
-}
-
 void connectMqtt() {
   if (mqtt.connected()) return;
   if (WiFi.status() != WL_CONNECTED) return;
@@ -277,7 +252,6 @@ void connectMqtt() {
 
   if (mqtt.connect(clientId.c_str(), MQTT_USER, MQTT_PASS)) {
     Serial.println("MQTT terhubung.");
-    mqtt.subscribe("aeroguard/room/control/calibrate");
   } else {
     Serial.printf("MQTT gagal (state=%d)\n", mqtt.state());
   }
@@ -287,19 +261,19 @@ void connectMqtt() {
 // 8. DETEKSI KERUSAKAN SENSOR (SKENARIO KABEL LEPAS / FLOATING / PUTUS DAYA)
 // ===========================================================================
 
-// Memeriksa kesehatan sensor MQ-2 (GPIO 34)
-// Mendeteksi: pin mengambang/floating (lonjakan liar >1200/10ms), short ke 3.3V (>=4050),
-// atau sensor mati total ke 0V saat baseline sebelumnya valid (>30)
-void checkMq2Health(int raw) {
-  static int prevRaw    = -1;
+// Memeriksa kesehatan sensor MQ-2 (GPIO 34, rentang 0 - 2200 mV pada ADC_6db)
+// Mendeteksi: pin mengambang/floating (lonjakan liar >650 mV/10ms), mentok atas (>=2150 mV),
+// atau sensor mati total ke 0 mV saat baseline valid (>15 mV)
+void checkMq2Health(int mv) {
+  static int prevMv     = -1;
   static int faultCount = 0;
   static int okCount    = 0;
 
   bool abnormal = false;
-  if (raw >= 4050) abnormal = true;                              // Floating tinggi / short 3.3V
-  if (baselineMQ2 > 30 && raw <= 2) abnormal = true;             // Tiba-tiba mati ke 0V
-  if (prevRaw != -1 && abs(raw - prevRaw) > 1200) abnormal = true; // Noise liar pin floating
-  prevRaw = raw;
+  if (mv >= 2150) abnormal = true;                              // Floating tinggi / mentok batas ADC_6db
+  if (baselineMQ2 > 15 && mv <= 2) abnormal = true;             // Tiba-tiba mati ke 0 mV
+  if (prevMv != -1 && abs(mv - prevMv) > 650) abnormal = true;  // Noise liar pin floating
+  prevMv = mv;
 
   if (abnormal) {
     okCount = 0;
@@ -319,30 +293,30 @@ void checkMq2Health(int raw) {
   }
 }
 
-// Memeriksa kesehatan sensor Flame (GPIO 35)
-// Mendeteksi: kabel VCC putus / short ke GND (raw <= 35, mencegah active-LOW terbaca 100% api)
-// atau kabel AO dicabut sehingga pin mengambang liar (lonjakan >1500/10ms)
-void checkFlameHealth(int raw) {
-  static int prevRaw    = -1;
+// Memeriksa kesehatan sensor Flame (GPIO 35, rentang 0 - 3150 mV pada ADC_11db)
+// Mendeteksi: kabel VCC putus / short ke GND (mv <= 5 terus-menerus selama ~350 ms)
+// atau kabel AO dicabut sehingga pin mengambang liar (lonjakan > 2200 mV/10ms)
+void checkFlameHealth(int mv) {
+  static int prevMv     = -1;
   static int faultCount = 0;
   static int okCount    = 0;
 
   bool abnormal = false;
-  if (raw <= 35) abnormal = true;                                // Kabel VCC putus / short GND
-  if (prevRaw != -1 && abs(raw - prevRaw) > 1500) abnormal = true; // Noise liar pin floating
-  prevRaw = raw;
+  if (mv <= 5) abnormal = true;                                 // Kabel VCC putus / short GND (0 - 5 mV)
+  if (prevMv != -1 && abs(mv - prevMv) > 2200) abnormal = true; // Noise ekstrem pin floating
+  prevMv = mv;
 
   if (abnormal) {
     okCount = 0;
-    if (faultCount < 30) faultCount++;
-    if (faultCount >= 15 && flameOk) { // ~150 ms gangguan konsisten -> tandai rusak
+    if (faultCount < 50) faultCount++;
+    if (faultCount >= 35 && flameOk) { // ~350 ms gangguan konsisten -> tandai rusak
       flameOk = false;
       Serial.println("[FAULT] Sensor Flame terdeteksi lepas/putus daya!");
     }
   } else {
     faultCount = 0;
     if (okCount < 150) okCount++;
-    if (okCount >= 100 && !flameOk) { // ~1 detik pembacaan stabil -> pulih otomatis
+    if (okCount >= 80 && !flameOk) { // ~0.8 detik pembacaan stabil -> pulih otomatis
       flameOk = true;
       flameFilter.reset();
       Serial.println("[RECOVER] Sensor Flame kembali normal.");
@@ -366,62 +340,53 @@ String buildErrorReason() {
 }
 
 // ===========================================================================
-// 9. PENGOLAHAN DATA SENSOR, KALIBRASI ADAPTIF & KLASIFIKASI STATUS
+// 9. PENGOLAHAN DATA SENSOR & KLASIFIKASI STATUS
 // ===========================================================================
 
-// Mengubah penurunan nilai ADC sensor Flame menjadi persentase (0% - 100%)
-int flameToPercent(int raw) {
+// Mengubah penurunan tegangan (mV) sensor Flame menjadi persentase (0% - 100%)
+int flameToPercent(int mv) {
   if (!flameOk) return 0;                         // Blokir pembacaan jika sensor Flame bermasalah
 
-  int drop = baselineFlame - raw;                 // Hitung selisih penurunan dari cahaya normal
+  int drop = baselineFlame - mv;                  // Hitung selisih penurunan tegangan dari baseline tetap
   if (drop <= FLAME_NOISE_MARGIN) return 0;       // Abaikan jika hanya bayangan/noise cahaya
 
-  int fullDrop = min(FLAME_FULL_DROP, max(100, baselineFlame - 150));
+  int fullDrop = min(FLAME_FULL_DROP, max(100, baselineFlame - 120));
   float ratio = constrain((float)drop / (float)fullDrop, 0.0f, 1.0f);
   return (int)roundf(ratio * 100.0f);             // Skala linear agar tidak gampang loncat
 }
 
-// Menyesuaikan baseline Flame secara otomatis saat status AMAN
-void updateBaselineFlame(int flameRaw) {
-  if (!flameOk) return;
-  if (flameRaw > baselineFlame) {
-    // Jika ADC merangkak naik (ruangan makin minim IR, misal di bawah lampu LED kelas),
-    // naikkan baseline mengikuti kondisi ruangan agar tidak terbentuk deadzone
-    baselineFlame = (baselineFlame * 4 + flameRaw) / 5;
-  } else if (baselineFlame - flameRaw <= 80) {
-    // Jika geseran cahaya ruangan sangat tipis, sesuaikan secara perlahan
-    baselineFlame = (baselineFlame * 19 + flameRaw) / 20;
-  }
-}
-
-// Menghitung resistansi internal sensor MQ-2 (Rs) dari pembacaan nilai ADC
-float mq2Resistance(int raw) {
-  float v = raw * ADC_VREF / 4095.0f;             // Konversi nilai ADC 12-bit ke tegangan (Volt)
+// Menghitung resistansi internal sensor MQ-2 (Rs) langsung dari milivolt terkalibrasi
+float mq2Resistance(int mv) {
+  float v = mv / 1000.0f;                         // Konversi milivolt (mV) ke tegangan (Volt)
   if (v < 0.01f) v = 0.01f;                       // Cegah pembagian dengan nol
   return MQ2_RL_KOHM * (MQ2_VC - v) / v;          // Rumus pembagi tegangan sensor gas
 }
 
-// Mengonversi nilai ADC MQ-2 menjadi satuan PPM (Parts Per Million)
-int mq2AdcToPpm(int raw, int baseline) {
-  if (!mq2Ok || raw <= baseline) return 0;        // 0 PPM jika udara bersih atau sensor MQ-2 rusak
+// Mengonversi tegangan MQ-2 (mV) menjadi estimasi PPM LPG.
+// Kurva datasheet: log10(Rs/R0) = M * log10(ppm) + B, jadi ppm = 10^((log10(Rs/R0) - B) / M).
+// R0 = Rs di udara bersih / 9.83 (rasio udara bersih MQ-2 pada datasheet); baseline dianggap udara bersih.
+// Hasil: 142 mV ~6 ppm, ambang WASPADA (213 mV) ~16 ppm, ambang BAHAYA (358 mV) ~50 ppm.
+int mq2MvToPpm(int mv, int baseline) {
+  if (!mq2Ok) return 0;                           // Sensor MQ-2 rusak -> tidak ada angka
   int safeBase = (baseline < 5) ? 5 : baseline;
-  if (raw <= safeBase) return 0;
+  if (mv < 5) mv = 5;
 
-  float ratio = mq2Resistance(raw) / mq2Resistance(safeBase); // Rasio Rs / R0
-  float ppm = powf(10.0f, MQ2_M * log10f(ratio) + MQ2_B);     // Persamaan log-log datasheet MQ-2
-  return (int)constrain(ppm, 0.0f, 10000.0f);
+  float r0 = mq2Resistance(safeBase) / MQ2_CLEAN_AIR_RATIO;
+  float ratio = mq2Resistance(mv) / r0;                       // Rasio Rs / R0
+  float ppm = powf(10.0f, (log10f(ratio) - MQ2_B) / MQ2_M);   // Kurva log-log datasheet MQ-2
+  return (int)roundf(constrain(ppm, 0.0f, 10000.0f));
 }
 
 // Menentukan status ruangan secara langsung (tanpa jeda/hysteresis)
 // Sensor yang bermasalah diabaikan dari pemicu alarm agar tidak terjadi false alarm
-const char* classify(int smoke, int flamePct) {
-  bool mq2Danger   = mq2Ok && (smoke > baselineMQ2 + OFFSET_BAHAYA_MQ2);
+const char* classify(int smokeMv, int flamePct) {
+  bool mq2Danger   = mq2Ok && (smokeMv > baselineMQ2 + OFFSET_BAHAYA_MQ2);
   bool flameDanger = flameOk && (flamePct >= FLAME_BAHAYA_PCT);
   if (mq2Danger || flameDanger) {
     return "BAHAYA";
   }
 
-  bool mq2Warn   = mq2Ok && (smoke > baselineMQ2 + OFFSET_WASPADA_MQ2);
+  bool mq2Warn   = mq2Ok && (smokeMv > baselineMQ2 + OFFSET_WASPADA_MQ2);
   bool flameWarn = flameOk && (flamePct >= FLAME_WASPADA_PCT);
   if (mq2Warn || flameWarn) {
     return "WASPADA";
@@ -435,20 +400,11 @@ const char* classify(int smoke, int flamePct) {
   return "AMAN";
 }
 
-// Menurunkan baseline MQ-2 perlahan jika udara di ruangan menjadi lebih bersih
-void updateBaseline(int smoke) {
-  if (!mq2Ok) return;
-  if (smoke < baselineMQ2) {
-    int next = (baselineMQ2 * 9 + smoke) / 10;
-    baselineMQ2 = (next < baselineMQ2) ? next : (baselineMQ2 - 1);
-  }
-}
-
-// Memetakan nilai selisih ADC MQ-2 ke skala grafik dashboard UI (0 - 1000)
-int scaleToUi(int raw, int baseline, int offsetWarn, int offsetDanger,
+// Memetakan nilai selisih mV MQ-2 ke skala grafik dashboard UI (0 - 1000)
+int scaleToUi(int mv, int baseline, int offsetWarn, int offsetDanger,
               int uiBase, int uiWarn, int uiDanger, int uiMax) {
   if (!mq2Ok) return 0;
-  int delta = raw - baseline;
+  int delta = mv - baseline;
   if (delta <= 0) {
     int val = uiBase + (delta * uiBase) / offsetWarn;
     return (val < 0) ? 0 : val;
@@ -469,8 +425,8 @@ int scaleToUi(int raw, int baseline, int offsetWarn, int offsetDanger,
 // ===========================================================================
 // 10. PENGIRIMAN DATA KE BROKER MQTT (JSON PAYLOAD)
 // ===========================================================================
-void publishSmoke(int smoke, int smokePpm, int flameRaw, int flamePct, const char* status) {
-  int smokeScaled = scaleToUi(smoke, baselineMQ2, OFFSET_WASPADA_MQ2,
+void publishSmoke(int smokeMv, int smokePpm, int flameMv, int flamePct, const char* status) {
+  int smokeScaled = scaleToUi(smokeMv, baselineMQ2, OFFSET_WASPADA_MQ2,
                               OFFSET_BAHAYA_MQ2, 0, 200, 300, 1000);
 
 #if ARDUINOJSON_VERSION_MAJOR >= 7
@@ -483,8 +439,8 @@ void publishSmoke(int smoke, int smokePpm, int flameRaw, int flamePct, const cha
   doc["co_adc"]         = flamePct;
   doc["flame_pct"]      = flamePct;
   doc["flame_detected"] = (flameOk && flamePct >= FLAME_BAHAYA_PCT);
-  doc["flame_raw_adc"]  = flameRaw;
-  doc["smoke_raw_adc"]  = smoke;
+  doc["flame_raw_adc"]  = flameMv;
+  doc["smoke_raw_adc"]  = smokeMv;
   doc["smoke_ppm"]      = smokePpm;
   doc["status"]         = status;
   doc["mq2_ok"]         = mq2Ok;
@@ -529,7 +485,7 @@ void publishClimate(float suhu, float kelembaban) {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n=== AeroGuard Device 1 — MQ-2 + Flame + DHT22 + Self-Diagnostics ===");
+  Serial.println("\n=== AeroGuard Device 1 — MQ-2 + Flame + DHT22 (Fixed Baseline) ===");
 
   pinMode(MQ2_PIN, INPUT);
   pinMode(FLAME_PIN, INPUT);
@@ -537,9 +493,7 @@ void setup() {
   pinMode(LED_KUNING, OUTPUT);
   pinMode(LED_HIJAU, OUTPUT);
 
-  // Set resolusi ADC 12-bit (rentang angka 0 - 4095)
-  analogReadResolution(12);
-  // Set attenuasi 6dB pada pin MQ-2 agar tegangan kecil (<0.1V) tidak terpotong deadzone
+  // Set attenuasi 6dB pada pin MQ-2 (rentang baca terkalibrasi 0 - 2200 mV)
   analogSetPinAttenuation(MQ2_PIN, ADC_6db);
 
   // Mulai komunikasi sensor DHT22 & tes nyala LED
@@ -555,7 +509,7 @@ void setup() {
   serviceWifi();
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
-  // --- Tahap 1: Pemanasan elemen heater MQ-2 selama 60 detik ---
+  // --- Pemanasan elemen heater MQ-2 selama 60 detik agar pembacaan stabil ---
   // LED hijau berkedip pelan menandakan sensor sedang dipanaskan
   Serial.println("Memanaskan sensor MQ-2 (warm-up 60 detik)...");
   unsigned long start = millis();
@@ -572,28 +526,16 @@ void setup() {
   }
   digitalWrite(LED_HIJAU, LOW);
 
-  // --- Tahap 2: Kalibrasi otomatis titik nol (baseline) udara bersih & cahaya normal ---
-  long totalMQ2 = 0;
-  long totalFlame = 0;
-  for (int i = 0; i < 10; i++) {
-    totalMQ2   += analogRead(MQ2_PIN);
-    totalFlame += analogRead(FLAME_PIN);
-    delay(100);
-  }
-  baselineMQ2   = totalMQ2 / 10;
-  baselineFlame = totalFlame / 10;
-
-  Serial.println("Kalibrasi selesai.");
-  Serial.printf("  Baseline MQ-2   : %d  (waspada > %d, bahaya > %d)\n",
+  Serial.println("Warm-up selesai. Menggunakan baseline tetap:");
+  Serial.printf("  Baseline MQ-2   : %d mV  (waspada > %d mV, bahaya > %d mV)\n",
                 baselineMQ2,
                 baselineMQ2 + OFFSET_WASPADA_MQ2,
                 baselineMQ2 + OFFSET_BAHAYA_MQ2);
-  Serial.printf("  Baseline Flame  : %d  (GPIO %d, waspada >= %d%%, bahaya >= %d%%)\n",
+  Serial.printf("  Baseline Flame  : %d mV  (GPIO %d, waspada >= %d%%, bahaya >= %d%%)\n",
                 baselineFlame, FLAME_PIN, FLAME_WASPADA_PCT, FLAME_BAHAYA_PCT);
   Serial.printf("  WiFi saat ini   : %s\n", wifiStatusName(WiFi.status()));
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
-  mqtt.setCallback(onMqttMessage);
   mqtt.setBufferSize(640);
   mqtt.setKeepAlive(30);
 
@@ -609,19 +551,19 @@ void loop() {
   connectMqtt();
   mqtt.loop();
 
-  // --- 1. Baca sinyal mentah sensor & cek kesehatan kabel/sinyal ---
-  int mq2Raw      = analogRead(MQ2_PIN);
-  int flameRawRaw = analogRead(FLAME_PIN);
-  checkMq2Health(mq2Raw);
-  checkFlameHealth(flameRawRaw);
+  // --- 1. Baca tegangan terkalibrasi (mV) & cek kesehatan kabel/sinyal ---
+  int mq2Mv      = analogReadMilliVolts(MQ2_PIN);
+  int flameRawMv = analogReadMilliVolts(FLAME_PIN);
+  checkMq2Health(mq2Mv);
+  checkFlameHealth(flameRawMv);
 
   // Masukkan ke filter hanya jika sensor sehat agar angka rusak tidak meracuni rata-rata
-  int smoke    = mq2Ok   ? smokeFilter.push(mq2Raw)      : baselineMQ2;
-  int flameRaw = flameOk ? flameFilter.push(flameRawRaw) : baselineFlame;
+  int smokeMv = mq2Ok   ? smokeFilter.push(mq2Mv)      : baselineMQ2;
+  int flameMv = flameOk ? flameFilter.push(flameRawMv) : baselineFlame;
 
   // --- 2. Hitung persentase api & tentukan status ruangan ---
-  int flamePct = flameToPercent(flameRaw);
-  const char* status = classify(smoke, flamePct);
+  int flamePct = flameToPercent(flameMv);
+  const char* status = classify(smokeMv, flamePct);
 
   // --- 3. Kontrol LED indikator lokal sesuai kondisi sensor & jaringan ---
   unsigned long now = millis();
@@ -642,19 +584,13 @@ void loop() {
     }
   }
 
-  // --- 4. Pembaruan baseline, pembacaan DHT22 & kirim data tiap 2 detik ---
+  // --- 4. Pembacaan DHT22 & kirim data tiap 2 detik ---
   if (now - lastSmoke >= PUBLISH_MS) {
     lastSmoke = now;
 
-    // Perbarui baseline hanya ketika ruangan dalam kondisi AMAN
-    if (strcmp(status, "AMAN") == 0) {
-      updateBaseline(smoke);
-      updateBaselineFlame(flameRaw);
-    }
+    int smokePpm = mq2MvToPpm(smokeMv, baselineMQ2);
 
-    int smokePpm = mq2AdcToPpm(smoke, baselineMQ2);
-
-    // Baca suhu & kelembapan dari DHT22 serta cek validitasnya (Skenario 1)
+    // Baca suhu & kelembapan dari DHT22 serta cek validitasnya
     float suhu = dht.readTemperature();
     float kelembaban = dht.readHumidity();
     if (isnan(suhu) || isnan(kelembaban) ||
@@ -667,10 +603,10 @@ void loop() {
     }
 
     // Tampilkan hasil pembacaan seluruh sensor ke Serial Monitor
-    Serial.printf("[%lus] MQ-2 %d PPM (raw %d, base %d, %s)  Flame %d%% (raw %d, base %d, %s)  -> %s",
+    Serial.printf("[%lus] MQ-2 %d PPM (%d mV, base %d mV, %s)  Flame %d%% (%d mV, base %d mV, %s)  -> %s",
                   now / 1000,
-                  smokePpm, mq2Raw, baselineMQ2, mq2Ok ? "OK" : "ERR",
-                  flamePct, flameRawRaw, baselineFlame, flameOk ? "OK" : "ERR",
+                  smokePpm, mq2Mv, baselineMQ2, mq2Ok ? "OK" : "ERR",
+                  flamePct, flameRawMv, baselineFlame, flameOk ? "OK" : "ERR",
                   status);
     if (dhtOk) {
       Serial.printf("  | %.1f C %.1f %%", suhu, kelembaban);
@@ -681,7 +617,7 @@ void loop() {
 
     // Publikasikan data sensor ke broker MQTT jika online
     if (mqtt.connected()) {
-      publishSmoke(smoke, smokePpm, flameRaw, flamePct, status);
+      publishSmoke(smokeMv, smokePpm, flameMv, flamePct, status);
 
       if (PUBLISH_CLIMATE && dhtOk && (now - lastClimate >= CLIMATE_MS)) {
         lastClimate = now;

@@ -19,14 +19,14 @@ void main() {
   group('Hazard classification', () {
     test('safe below warning thresholds', () {
       expect(
-        TelemetrySnapshot.classify(smoke: 120, air: 10, temp: 28), // air = % Flame Sensor (waspada >= 30)
+        TelemetrySnapshot.classify(smoke: 10, air: 10, temp: 28), // air = % Flame Sensor (waspada >= 30)
         HazardLevel.safe,
       );
     });
 
     test('warning between warning and danger thresholds', () {
       expect(
-        TelemetrySnapshot.classify(smoke: 250, air: 40, temp: 28),
+        TelemetrySnapshot.classify(smoke: 30, air: 40, temp: 28),
         HazardLevel.warning,
       );
       expect(
@@ -37,7 +37,7 @@ void main() {
 
     test('danger above any danger threshold', () {
       expect(
-        TelemetrySnapshot.classify(smoke: 350, air: 10, temp: 20),
+        TelemetrySnapshot.classify(smoke: 60, air: 10, temp: 20),
         HazardLevel.danger,
       );
       expect(

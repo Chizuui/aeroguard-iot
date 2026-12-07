@@ -1,15 +1,15 @@
 {
-  "latest_version": "v2.7.2",
-  "version_code": 47,
+  "latest_version": "v2.7.3",
+  "version_code": 48,
   "min_supported_version": "v2.0.0",
   "force_update": false,
   "release_date": "2026-12-07",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 23.8,
   "changelog": [
-    "Riwayat: grafik 7 dan 30 hari menampilkan seluruh rentang, bukan hanya beberapa menit terakhir",
-    "Grafik garis kembali menyambung dan mulus, tidak lagi turun di bawah nol",
-    "Sumbu nilai memakai angka bulat; puncak asap di atas 1000 PPM tidak terpotong",
-    "Label sumbu waktu menampilkan tanggal untuk rentang lebih dari 1 hari"
+    "Nilai asap kini ditampilkan dalam ppm (smoke_ppm dari sensor), bukan skala indeks 0-1000",
+    "Ambang asap baru: Waspada mulai 16 ppm, Bahaya mulai 50 ppm",
+    "Riwayat dan ringkasan asap memakai ppm; data sebelum pembaruan ini tidak ikut ditampilkan",
+    "Perbaikan tampilan SOS yang terpotong di layar sempit"
   ]
 }

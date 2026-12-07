@@ -476,9 +476,9 @@ class _LegendDot extends StatelessWidget {
 }
 
 String _smokeLabel(double smoke) {
-  if (smoke >= AppConfig.smokeDanger) return 'Bahaya (≥300 PPM)';
-  if (smoke >= AppConfig.smokeWarning) return 'Waspada (≥200 PPM)';
-  return 'Normal (<200 PPM)';
+  if (smoke >= AppConfig.smokeDanger) return 'Bahaya (≥${AppConfig.smokeDanger.round()} PPM)';
+  if (smoke >= AppConfig.smokeWarning) return 'Waspada (≥${AppConfig.smokeWarning.round()} PPM)';
+  return 'Normal (<${AppConfig.smokeWarning.round()} PPM)';
 }
 
 String _flameLabel(double flamePct) {

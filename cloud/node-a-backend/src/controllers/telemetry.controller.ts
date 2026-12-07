@@ -45,7 +45,7 @@ export async function exportCsv(req: Request, res: Response) {
   try {
     const range = String(req.query.range ?? '24h');
     const [rows] = await pool.query<any[]>(
-      `SELECT recorded_at, smoke_adc, flame_pct, temperature, humidity, status
+      `SELECT recorded_at, smoke_adc, smoke_ppm, flame_pct, temperature, humidity, status
          FROM telemetry_logs
         WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
         ORDER BY recorded_at ASC`,
@@ -57,12 +57,13 @@ export async function exportCsv(req: Request, res: Response) {
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
 
-    const lines = ['Timestamp,Smoke_ADC,Flame_Pct,Temperature_C,Humidity_Pct,Status'];
+    const lines = ['Timestamp,Smoke_Index,Smoke_PPM,Flame_Pct,Temperature_C,Humidity_Pct,Status'];
     for (const r of rows) {
       lines.push(
         [
           new Date(r.recorded_at).toISOString(),
           r.smoke_adc,
+          r.smoke_ppm,
           r.flame_pct,
           r.temperature,
           r.humidity,
@@ -86,7 +87,7 @@ export async function exportCsv(req: Request, res: Response) {
 export async function getLatest(req: Request, res: Response) {
   try {
     const [rows] = await pool.query<any[]>(
-      `SELECT node_id, smoke_adc, flame_pct, temperature, humidity, status, recorded_at
+      `SELECT node_id, smoke_adc, smoke_ppm, flame_pct, temperature, humidity, status, recorded_at
          FROM telemetry_logs
         ORDER BY recorded_at DESC
         LIMIT 1`,

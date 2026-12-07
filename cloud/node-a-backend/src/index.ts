@@ -184,6 +184,7 @@ mqttClient.on('message', async (topic, message) => {
         {
           node_id: data.node_id,
           smoke_adc: Number(data.smoke_adc),
+          smoke_ppm: Number.isFinite(Number(data.smoke_ppm)) ? Math.round(Number(data.smoke_ppm)) : null,
           flame_pct: Number(data.flame_pct ?? data.co_adc),
           status: data.status,
         },
@@ -194,14 +195,14 @@ mqttClient.on('message', async (topic, message) => {
       if (data.status !== lastStatus) {
         if (data.status === 'AMAN' && lastStatus !== 'AMAN') void sendClear();
         else if (data.status === 'WASPADA') {
-          void sendWarning(`Status WASPADA di Ruang Utama • asap ${data.smoke_adc} PPM • api ${Number(data.flame_pct ?? data.co_adc)}%`);
+          void sendWarning(`Status WASPADA di Ruang Utama • asap ${data.smoke_ppm ?? '-'} ppm • api ${Number(data.flame_pct ?? data.co_adc)}%`);
         }
         lastStatus = data.status;
       }
       if (data.status === 'BAHAYA') {
         await sendFireAlert(
           'PERINGATAN KEBAKARAN AeroGuard',
-          `Status BAHAYA di Ruang Utama • asap ${data.smoke_adc} PPM • api ${Number(data.flame_pct ?? data.co_adc)}%`,
+          `Status BAHAYA di Ruang Utama • asap ${data.smoke_ppm ?? '-'} ppm • api ${Number(data.flame_pct ?? data.co_adc)}%`,
         );
       }
     } else if (topic === 'aeroguard/room/climate') {

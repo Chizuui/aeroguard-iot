@@ -2,7 +2,7 @@
 /// "Perangkat" tab (persisted with shared_preferences).
 class AppConfig {
   static const String appName = 'AeroGuard';
-  static const String appVersion = 'v2.7.2';
+  static const String appVersion = 'v2.7.3';
   static const String tagline = 'Sistem Pemantauan & Proteksi Kebakaran IoT';
   static const String roomLabel = 'Ruang Utama';
 
@@ -28,10 +28,13 @@ class AppConfig {
   static const String topicSiren = 'aeroguard/room/control/siren';
   static const String topicStatus = 'aeroguard/room/status';
 
-  /// App-level thresholds in the units shown in the UI (PPM / AQI).
-  static const double smokeWarning = 200;
-  static const double smokeDanger = 300;
-  static const double smokeGaugeMax = 1000;
+  /// Ambang asap dalam ppm (`smoke_ppm` dari Device 1). Status resmi tetap dari
+  /// firmware (berbasis mV); angka ini hanya untuk gauge, garis grafik, dan label.
+  /// Harus sama dengan hasil `mq2MvToPpm()` di firmware: WASPADA > 212 mV = 16 ppm,
+  /// BAHAYA > 357 mV = 50 ppm. Ubah bersama bila baseline/offset firmware diubah.
+  static const double smokeWarning = 16;
+  static const double smokeDanger = 50;
+  static const double smokeGaugeMax = 100;
 
   static const double airWarning = 30;
   static const double airDanger = 60;

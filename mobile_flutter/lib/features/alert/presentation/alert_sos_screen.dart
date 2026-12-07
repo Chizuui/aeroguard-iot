@@ -179,9 +179,11 @@ class _EvacuationGuide extends StatelessWidget {
             children: [
               Icon(Icons.health_and_safety_outlined, size: 20, color: theme.colorScheme.primary),
               const SizedBox(width: 8),
-              Text(
-                'Panduan Evakuasi',
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              Expanded(
+                child: Text(
+                  'Panduan Evakuasi',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
               ),
             ],
           ),

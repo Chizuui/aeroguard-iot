@@ -30,6 +30,15 @@ TOPIC_SMOKE = "aeroguard/room/smoke"
 TOPIC_CLIMATE = "aeroguard/room/climate"
 
 
+
+def index_to_ppm(idx: int) -> int:
+    """Kira-kira ppm firmware Device 1 untuk indeks asap 0-1000 (waspada 200 ~16 ppm, bahaya 300 ~50 ppm)."""
+    if idx <= 200:
+        return round(6 + idx * 10 / 200)
+    if idx <= 300:
+        return round(16 + (idx - 200) * 34 / 100)
+    return round(50 + (idx - 300) * 0.5)
+
 def classify(smoke: int, flame: int, temp: float) -> str:
     if smoke >= 300 or flame >= 60 or temp >= 50:
         return "BAHAYA"
@@ -144,7 +153,7 @@ def main() -> None:
                         "co_adc": flame,  # nama lama, kompatibel APK lama
                         "flame_pct": flame,
                         "flame_detected": flame >= 60,
-                        "smoke_ppm": max(0, (smoke - 100) * 5),
+                        "smoke_ppm": index_to_ppm(smoke),
                         "status": status,
                         "preheated": True,
                         "uptime_sec": tick * int(args.interval),

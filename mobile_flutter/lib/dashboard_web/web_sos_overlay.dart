@@ -73,6 +73,7 @@ class _WebSosDialog extends StatefulWidget {
 
 class _WebSosDialogState extends State<_WebSosDialog> {
   bool _fanBusy = false;
+  HazardLevel? _lastLevel;
 
   Future<void> _toggleFan(bool target) async {
     setState(() => _fanBusy = true);
@@ -95,6 +96,16 @@ class _WebSosDialogState extends State<_WebSosDialog> {
     final theme = Theme.of(context);
     final safety = context.safety;
     final isDanger = state.level == HazardLevel.danger;
+
+    // Tutup sendiri saat status BERPINDAH ke AMAN. Dibuka manual saat sudah
+    // aman (tombol "Buka Layar Peringatan SOS") tetap terbuka.
+    final prev = _lastLevel;
+    _lastLevel = state.level;
+    if (prev != null && prev != HazardLevel.safe && state.level == HazardLevel.safe) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).maybePop();
+      });
+    }
 
     return Dialog(
       insetPadding: const EdgeInsets.all(24),

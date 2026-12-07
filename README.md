@@ -69,7 +69,7 @@ Fitur utama:
 
 - Server Linux (atau Windows dengan Docker Desktop) yang sudah terpasang **Docker** dan **Docker Compose v2**.
 - Port terbuka: `3000` (REST API), `1883` (MQTT TCP), `8083` (MQTT WebSocket), `18083` (dashboard EMQX),
-  `8081` (phpMyAdmin, sebaiknya hanya untuk jaringan lokal).
+  MySQL `3306` dan phpMyAdmin `8081` sengaja hanya terikat ke `127.0.0.1` (akses lewat SSH tunnel).
 - Python 3 (tanpa library tambahan) untuk skrip `deploy/setup_mqtt_auth.py`.
 
 ### Langkah
@@ -98,10 +98,9 @@ Isi minimal `.env`:
 Gunakan huruf dan angka saja untuk password (hindari `$ # " ' \` `).
 
 ```bash
-# 2. Build dan jalankan stack (sebutkan nama service, lihat catatan di bawah)
+# 2. Build dan jalankan stack
 docker compose build backend-ingest
-docker compose up -d node-a-backend backend-ingest backend-rest-1 backend-rest-2 \
-  node-b-database phpmyadmin node-c-mqtt backup-service
+docker compose up -d
 
 # 3. Cek semua container berjalan
 docker compose ps
@@ -118,8 +117,8 @@ bash deploy/verify_stack.sh
 
 Catatan:
 
-- `docker compose up -d` **tanpa** nama service ikut menyalakan `cloudflared-tunnel` (butuh token) dan
-  broker cadangan. Sebutkan service seperti di atas.
+- `mosquitto-legacy` (broker cadangan) dan `cloudflared-tunnel` ada di file tetapi memakai `profiles`,
+  jadi tidak ikut `docker compose up -d`. Jalankan dengan `--profile legacy` / `--profile tunnel` bila perlu.
 - Tabel database dibuat otomatis dari `node-b-database/init.sql` dan `001_users.sql` saat volume MySQL
   pertama kali dibuat. Bila volume sudah ada, skrip ini tidak dijalankan ulang.
 - Push notification butuh `cloud/firebase-service-account.json`. Tanpa file itu backend tetap jalan,
@@ -133,7 +132,8 @@ Alamat setelah stack berjalan:
 | REST API | `http://<host>:3000/api/v1/...` |
 | Swagger UI (uji API lewat browser) | `http://<host>:3000/docs` |
 | Dashboard EMQX | `http://<host>:18083` |
-| phpMyAdmin | `http://<host>:8081` |
+| phpMyAdmin (auto-login) | `ssh -N -L 8081:localhost:8081 <user>@<host>`, lalu `http://localhost:8081` |
+| MySQL (HeidiSQL/DBeaver) | koneksi **SSH tunnel** ke `<host>`, lalu `127.0.0.1:3306` |
 
 ---
 

@@ -11,6 +11,7 @@ import '../../../core/state/app_scope.dart';
 import '../../../core/theme/aeroguard_theme.dart';
 import '../../../shared/widgets/incident_detail.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
+import '../../../shared/widgets/history_chart.dart';
 import '../../../shared/widgets/status_widgets.dart';
 
 enum HistoryRange {
@@ -343,17 +344,17 @@ class _ChartCard extends StatelessWidget {
     final safety = context.safety;
 
     // Chart and summary read the same list, so numbers can never disagree.
-    final smokeSpots = <FlSpot>[];
-    final tempSpots = <FlSpot>[];
-    for (var i = 0; i < points.length; i++) {
-      smokeSpots.add(FlSpot(i.toDouble(), points[i].smoke));
-      tempSpots.add(FlSpot(i.toDouble(), points[i].temperature));
-    }
+    final smokeSpots = historySpots(points, (p) => p.smoke);
+    final tempSpots = historySpots(points, (p) => p.temperature);
+    final xAxis = historyXAxis(points);
 
-    final maxSmoke = smokeSpots.isEmpty
+    // Tanpa batas atas: puncak di atas 1000 tidak boleh terpotong. Batas bawah
+    // menjaga garis ambang bahaya tetap terlihat saat data rendah.
+    final maxSmoke = points.isEmpty
         ? 300.0
-        : (smokeSpots.map((s) => s.y).reduce((a, b) => a > b ? a : b) * 1.25).clamp(200.0, 1000.0);
-    final maxTemp = tempSpots.isEmpty ? 40.0 : tempSpots.map((s) => s.y).reduce((a, b) => a > b ? a : b) + 2;
+        : (points.map((p) => p.smoke).reduce((a, b) => a > b ? a : b) * 1.15)
+            .clamp(AppConfig.smokeDanger * 1.2, double.infinity);
+    final maxTemp = points.isEmpty ? 40.0 : points.map((p) => p.temperature).reduce((a, b) => a > b ? a : b) + 2;
 
     return Card(
       child: Padding(
@@ -396,7 +397,7 @@ class _ChartCard extends StatelessWidget {
                       : LineChart(
                           LineChartData(
                             minX: 0,
-                            maxX: (points.length - 1).toDouble(),
+                            maxX: xAxis.maxX,
                             minY: 0,
                             maxY: maxSmoke > maxTemp ? maxSmoke : maxTemp,
                             clipData: const FlClipData.all(),
@@ -450,22 +451,12 @@ class _ChartCard extends StatelessWidget {
                                 sideTitles: SideTitles(
                                   showTitles: true,
                                   reservedSize: 26,
-                                  interval: 1,
+                                  interval: xAxis.interval,
                                   getTitlesWidget: (value, meta) {
-                                    final index = value.round();
-                                    if (index < 0 || index >= points.length) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    // Only label ~4 evenly spaced points to avoid clutter.
-                                    final step = (points.length / 4).ceil().clamp(1, points.length);
-                                    if (index % step != 0 && index != points.length - 1) {
-                                      return const SizedBox.shrink();
-                                    }
                                     return Padding(
                                       padding: const EdgeInsets.only(top: 6),
                                       child: Text(
-                                        axisTimeLabel(points[index].time,
-                                            points.last.time.difference(points.first.time)),
+                                        historyXLabel(value, points),
                                         style: theme.textTheme.labelSmall?.copyWith(
                                           color: theme.colorScheme.onSurfaceVariant,
                                         ),
@@ -481,10 +472,11 @@ class _ChartCard extends StatelessWidget {
                                 spots: smokeSpots,
                                 isCurved: true,
                                 curveSmoothness: 0.25,
+                                preventCurveOverShooting: true,
                                 color: Theme.of(context).colorScheme.primary,
                                 barWidth: 2.6,
                                 isStrokeCapRound: true,
-                                dotData: const FlDotData(show: false),
+                                dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
                                 belowBarData: BarAreaData(
                                   show: true,
                                   color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
@@ -494,10 +486,11 @@ class _ChartCard extends StatelessWidget {
                                 spots: tempSpots,
                                 isCurved: true,
                                 curveSmoothness: 0.25,
+                                preventCurveOverShooting: true,
                                 color: AeroGuardTheme.tempSeries,
                                 barWidth: 2.2,
                                 isStrokeCapRound: true,
-                                dotData: const FlDotData(show: false),
+                                dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
                                 belowBarData: BarAreaData(show: false),
                               ),
                             ],

@@ -1,15 +1,14 @@
 {
-  "latest_version": "v2.7.0",
-  "version_code": 45,
+  "latest_version": "v2.7.1",
+  "version_code": 46,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-12-06",
+  "release_date": "2026-12-07",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 23.8,
   "changelog": [
-    "Web: tab Admin baru berisi Kelola Pengguna serta Backup & Restore database",
-    "Backup manual dari web; backup otomatis harian tetap berjalan dan tercatat",
-    "Restore otomatis membuat backup pengaman kondisi sebelumnya",
-    "Denah 3D dihapus dari web, ukuran aplikasi lebih kecil"
+    "Riwayat: grafik 7 dan 30 hari kini menampilkan seluruh rentang, bukan hanya beberapa menit terakhir",
+    "Grafik memakai sumbu waktu asli dengan label tanggal; garis terputus saat perangkat mati",
+    "Puncak asap di atas 1000 PPM tidak lagi terpotong, kurva tidak turun di bawah nol"
   ]
 }

@@ -7,6 +7,7 @@ import '../core/state/app_scope.dart';
 import '../core/theme/aeroguard_theme.dart';
 import '../shared/widgets/incident_detail.dart';
 import '../shared/widgets/aeroguard_app_bar.dart';
+import '../shared/widgets/history_chart.dart';
 import '../shared/widgets/status_widgets.dart';
 import 'web_alert_helper.dart';
 
@@ -316,6 +317,8 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                 )
                               : LineChart(
                                   LineChartData(
+                                    minX: 0,
+                                    maxX: historyXAxis(displayPoints).maxX,
                                     minY: 0,
                                     gridData: FlGridData(
                                       show: true,
@@ -344,20 +347,12 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                       bottomTitles: AxisTitles(
                                         sideTitles: SideTitles(
                                           showTitles: true,
-                                          interval: (displayPoints.length / 5).clamp(1, 50).toDouble(),
+                                          interval: historyXAxis(displayPoints).interval,
                                           getTitlesWidget: (v, _) {
-                                            final idx = v.round();
-                                            if (idx < 0 || idx >= displayPoints.length) {
-                                              return const SizedBox.shrink();
-                                            }
                                             return Padding(
                                               padding: const EdgeInsets.only(top: 6),
                                               child: Text(
-                                                axisTimeLabel(
-                                                  displayPoints[idx].time,
-                                                  displayPoints.last.time
-                                                      .difference(displayPoints.first.time),
-                                                ),
+                                                historyXLabel(v, displayPoints),
                                                 style: theme.textTheme.labelSmall?.copyWith(
                                                   color: theme.colorScheme.onSurfaceVariant,
                                                 ),
@@ -388,28 +383,24 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                     ),
                                     lineBarsData: [
                                       LineChartBarData(
-                                        spots: [
-                                          for (var i = 0; i < displayPoints.length; i++)
-                                            FlSpot(i.toDouble(), displayPoints[i].smoke),
-                                        ],
+                                        spots: historySpots(displayPoints, (p) => p.smoke),
                                         isCurved: true,
+                                        preventCurveOverShooting: true,
                                         color: theme.colorScheme.primary,
                                         barWidth: 2.5,
-                                        dotData: const FlDotData(show: false),
+                                        dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
                                         belowBarData: BarAreaData(
                                           show: true,
                                           color: theme.colorScheme.primary.withValues(alpha: 0.12),
                                         ),
                                       ),
                                       LineChartBarData(
-                                        spots: [
-                                          for (var i = 0; i < displayPoints.length; i++)
-                                            FlSpot(i.toDouble(), displayPoints[i].temperature),
-                                        ],
+                                        spots: historySpots(displayPoints, (p) => p.temperature),
                                         isCurved: true,
+                                        preventCurveOverShooting: true,
                                         color: AeroGuardTheme.tempSeries,
                                         barWidth: 2,
-                                        dotData: const FlDotData(show: false),
+                                        dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
                                       ),
                                     ],
                                   ),
@@ -597,7 +588,8 @@ class _RecentSamplesCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Sampel Telemetri Terbaru (${rows.length})',
+              // Satu baris = satu ember waktu grafik (asap = nilai puncak di ember itu).
+              'Titik Grafik Terbaru (${rows.length})',
               style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
@@ -619,7 +611,7 @@ class _RecentSamplesCard extends StatelessWidget {
                     columnSpacing: 20,
                     columns: const [
                       DataColumn(label: Text('Waktu')),
-                      DataColumn(label: Text('Asap (PPM)'), numeric: true),
+                      DataColumn(label: Text('Asap maks (PPM)'), numeric: true),
                       DataColumn(label: Text('Suhu (°C)'), numeric: true),
                       DataColumn(label: Text('Status')),
                     ],

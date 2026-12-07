@@ -4,24 +4,28 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TelemetryPoint at(int minute, double smoke) => TelemetryPoint(
-        time: DateTime(2026, 12, 7).add(Duration(minutes: minute)),
-        smoke: smoke,
-        temperature: 30,
-      );
+    time: DateTime(2026, 12, 7).add(Duration(minutes: minute)),
+    smoke: smoke,
+    temperature: 30,
+  );
 
-  test('sumbu X mengikuti waktu dan jeda panjang diputus', () {
-    // Tiga titik rapat (tiap 10 menit), jeda 3 hari, lalu dua titik rapat.
-    final points = [at(0, 1), at(10, 2), at(20, 3), at(4340, 4), at(4350, 5)];
-    final spots = historySpots(points, (p) => p.smoke);
-
-    expect(spots.length, 6); // 5 titik + 1 pemutus
-    expect(spots[3].isNull(), isTrue);
-    expect(spots[1].x, 10);
-    expect(spots.last.x, 4350);
+  test('garis selalu menyambung, satu titik per ember', () {
+    // Ada jeda 3 hari, tetapi grafik tetap satu garis tanpa celah.
+    final spots = historySpots([at(0, 1), at(10, 2), at(4340, 3)], (p) => p.smoke);
+    expect(spots.map((s) => s.x), [0, 1, 2]);
+    expect(spots.any((s) => s.isNull()), isFalse);
   });
 
-  test('data rapat tanpa jeda tidak diputus', () {
-    final points = [for (var i = 0; i < 10; i++) at(i * 2, i.toDouble())];
-    expect(historySpots(points, (p) => p.smoke).any((s) => s.isNull()), isFalse);
+  test('label sumbu X: tanggal bila data lebih dari 1 hari', () {
+    final points = [at(0, 1), at(4340, 3)];
+    expect(historyXLabel(0, points), '7 Des');
+    expect(historyXLabel(1, [at(0, 1), at(90, 2)]), '01:30');
+  });
+
+  test('sumbu Y memakai angka bulat dan tidak memotong puncak', () {
+    final y = niceAxis(1582);
+    expect(y.step, 500);
+    expect(y.max, 2000);
+    expect(niceAxis(551).max, greaterThanOrEqualTo(551));
   });
 }

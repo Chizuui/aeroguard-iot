@@ -1,57 +1,34 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../core/models/telemetry.dart';
 import '../../core/network/api_client.dart';
 
-/// Titik grafik riwayat dengan sumbu X = waktu (menit sejak titik pertama),
-/// bukan nomor urut, supaya jeda 3 hari tidak tampil selebar jeda 2 jam.
-///
-/// Jeda yang jauh lebih lebar dari jarak titik biasa (device mati) diputus dengan
-/// [FlSpot.nullSpot] agar garis tidak "menyambung" melewati periode tanpa data.
-List<FlSpot> historySpots(
-  List<TelemetryPoint> points,
-  double Function(TelemetryPoint p) value,
-) {
-  if (points.isEmpty) return const [];
-  final t0 = points.first.time;
-  final steps = [
-    for (var i = 1; i < points.length; i++)
-      points[i].time.difference(points[i - 1].time).inSeconds,
-  ]..sort();
-  // Median jarak antar titik = lebar ember dari backend saat data rapat.
-  final typical = steps.isEmpty ? 0 : steps[steps.length ~/ 2];
+/// Titik grafik riwayat: satu titik per ember dari backend, berjarak rata dan
+/// selalu menyambung (grafik garis biasa). Periode perangkat mati tidak digambar
+/// sebagai celah; waktu tiap titik tetap terlihat di label dan tooltip.
+List<FlSpot> historySpots(List<TelemetryPoint> points, double Function(TelemetryPoint p) value) => [
+  for (var i = 0; i < points.length; i++) FlSpot(i.toDouble(), value(points[i])),
+];
 
-  final spots = <FlSpot>[];
-  for (var i = 0; i < points.length; i++) {
-    if (i > 0 && typical > 0) {
-      final step = points[i].time.difference(points[i - 1].time).inSeconds;
-      if (step > typical * 3) spots.add(FlSpot.nullSpot);
-    }
-    spots.add(FlSpot(points[i].time.difference(t0).inSeconds / 60, value(points[i])));
-  }
-  return spots;
-}
-
-/// Titik yang terpisah dari tetangganya tidak punya garis; tampilkan sebagai titik.
-bool isIsolatedSpot(FlSpot spot, LineChartBarData bar) {
-  final spots = bar.spots;
-  final i = spots.indexOf(spot);
-  bool empty(int j) => j < 0 || j >= spots.length || spots[j].isNull();
-  return i >= 0 && empty(i - 1) && empty(i + 1);
-}
-
-/// Rentang sumbu X (menit) dan jarak label agar muncul sekitar 4-5 label.
+/// Batas sumbu X dan jarak label (sekitar 5 label).
 ({double maxX, double interval}) historyXAxis(List<TelemetryPoint> points) {
-  final span = points.length < 2 ? 1.0 : points.last.time.difference(points.first.time).inSeconds / 60;
-  final maxX = span <= 0 ? 1.0 : span;
-  return (maxX: maxX, interval: maxX / 4);
+  final maxX = math.max(1, points.length - 1).toDouble();
+  return (maxX: maxX, interval: math.max(1, (maxX / 4).ceil()).toDouble());
 }
 
-/// Label waktu untuk nilai sumbu X (menit sejak titik pertama).
-String historyXLabel(double minutes, List<TelemetryPoint> points) {
-  final t0 = points.first.time;
-  return axisTimeLabel(
-    t0.add(Duration(seconds: (minutes * 60).round())),
-    points.last.time.difference(t0),
-  );
+/// Label sumbu X: jam bila data dalam 1 hari, tanggal bila lebih.
+String historyXLabel(double x, List<TelemetryPoint> points) {
+  final i = x.round().clamp(0, points.length - 1);
+  return axisTimeLabel(points[i].time, points.last.time.difference(points.first.time));
+}
+
+/// Sumbu Y dengan angka bulat (kelipatan 1, 2, 2.5, 5 x 10^n), sekitar 4 garis,
+/// dan selalu di atas nilai tertinggi agar puncak tidak terpotong.
+({double max, double step}) niceAxis(double maxValue) {
+  final raw = math.max(maxValue, 1) / 4;
+  final mag = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+  final step = [1, 2, 2.5, 5, 10].map((m) => m * mag).firstWhere((s) => s >= raw);
+  return (max: (maxValue * 1.05 / step).ceil() * step, step: step);
 }

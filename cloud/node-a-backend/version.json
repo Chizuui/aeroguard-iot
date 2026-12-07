@@ -1,14 +1,15 @@
 {
-  "latest_version": "v2.7.1",
-  "version_code": 46,
+  "latest_version": "v2.7.2",
+  "version_code": 47,
   "min_supported_version": "v2.0.0",
   "force_update": false,
   "release_date": "2026-12-07",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
   "file_size_mb": 23.8,
   "changelog": [
-    "Riwayat: grafik 7 dan 30 hari kini menampilkan seluruh rentang, bukan hanya beberapa menit terakhir",
-    "Grafik memakai sumbu waktu asli dengan label tanggal; garis terputus saat perangkat mati",
-    "Puncak asap di atas 1000 PPM tidak lagi terpotong, kurva tidak turun di bawah nol"
+    "Riwayat: grafik 7 dan 30 hari menampilkan seluruh rentang, bukan hanya beberapa menit terakhir",
+    "Grafik garis kembali menyambung dan mulus, tidak lagi turun di bawah nol",
+    "Sumbu nilai memakai angka bulat; puncak asap di atas 1000 PPM tidak terpotong",
+    "Label sumbu waktu menampilkan tanggal untuk rentang lebih dari 1 hari"
   ]
 }

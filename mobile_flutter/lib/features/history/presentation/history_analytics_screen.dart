@@ -348,13 +348,12 @@ class _ChartCard extends StatelessWidget {
     final tempSpots = historySpots(points, (p) => p.temperature);
     final xAxis = historyXAxis(points);
 
-    // Tanpa batas atas: puncak di atas 1000 tidak boleh terpotong. Batas bawah
-    // menjaga garis ambang bahaya tetap terlihat saat data rendah.
-    final maxSmoke = points.isEmpty
-        ? 300.0
-        : (points.map((p) => p.smoke).reduce((a, b) => a > b ? a : b) * 1.15)
-            .clamp(AppConfig.smokeDanger * 1.2, double.infinity);
-    final maxTemp = points.isEmpty ? 40.0 : points.map((p) => p.temperature).reduce((a, b) => a > b ? a : b) + 2;
+    // Sumbu Y bulat dan tanpa batas atas: puncak di atas 1000 tidak boleh terpotong.
+    // Batas bawah menjaga garis ambang bahaya tetap terlihat saat data rendah.
+    final yAxis = niceAxis(points.fold<double>(
+      AppConfig.smokeDanger * 1.2,
+      (m, p) => [m, p.smoke, p.temperature + 2].reduce((a, b) => a > b ? a : b),
+    ));
 
     return Card(
       child: Padding(
@@ -399,13 +398,13 @@ class _ChartCard extends StatelessWidget {
                             minX: 0,
                             maxX: xAxis.maxX,
                             minY: 0,
-                            maxY: maxSmoke > maxTemp ? maxSmoke : maxTemp,
+                            maxY: yAxis.max,
                             clipData: const FlClipData.all(),
                             borderData: FlBorderData(show: false),
                             gridData: FlGridData(
                               show: true,
                               drawVerticalLine: false,
-                              horizontalInterval: (maxSmoke > maxTemp ? maxSmoke : maxTemp) / 4,
+                              horizontalInterval: yAxis.step,
                               getDrawingHorizontalLine: (_) => FlLine(
                                 color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
                                 strokeWidth: 1,
@@ -438,7 +437,7 @@ class _ChartCard extends StatelessWidget {
                                 sideTitles: SideTitles(
                                   showTitles: true,
                                   reservedSize: 36,
-                                  interval: (maxSmoke > maxTemp ? maxSmoke : maxTemp) / 4,
+                                  interval: yAxis.step,
                                   getTitlesWidget: (value, meta) => Text(
                                     value.toInt().toString(),
                                     style: theme.textTheme.labelSmall?.copyWith(
@@ -476,7 +475,7 @@ class _ChartCard extends StatelessWidget {
                                 color: Theme.of(context).colorScheme.primary,
                                 barWidth: 2.6,
                                 isStrokeCapRound: true,
-                                dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
+                                dotData: const FlDotData(show: false),
                                 belowBarData: BarAreaData(
                                   show: true,
                                   color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
@@ -490,7 +489,7 @@ class _ChartCard extends StatelessWidget {
                                 color: AeroGuardTheme.tempSeries,
                                 barWidth: 2.2,
                                 isStrokeCapRound: true,
-                                dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
+                                dotData: const FlDotData(show: false),
                                 belowBarData: BarAreaData(show: false),
                               ),
                             ],

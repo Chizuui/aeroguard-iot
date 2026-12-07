@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../core/config/app_config.dart';
 import '../core/models/telemetry.dart';
 import '../core/network/api_client.dart';
 import '../core/state/app_scope.dart';
@@ -136,6 +137,10 @@ class _WebHistoryViewState extends State<WebHistoryView> {
     final safety = context.safety;
     final isDemo = state.settings.demoMode;
     final displayPoints = isDemo ? state.demoHistory : _points;
+    final yAxis = niceAxis(displayPoints.fold<double>(
+      AppConfig.smokeDanger * 1.2,
+      (m, p) => p.smoke > m ? p.smoke : m,
+    ));
     final displaySummary = isDemo ? _buildDemoSummary(displayPoints) : _summary;
 
     return Scaffold(
@@ -320,9 +325,11 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                     minX: 0,
                                     maxX: historyXAxis(displayPoints).maxX,
                                     minY: 0,
+                                    maxY: yAxis.max,
                                     gridData: FlGridData(
                                       show: true,
                                       drawVerticalLine: false,
+                                      horizontalInterval: yAxis.step,
                                       getDrawingHorizontalLine: (v) => FlLine(
                                         color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
                                         strokeWidth: 1,
@@ -336,6 +343,7 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                         sideTitles: SideTitles(
                                           showTitles: true,
                                           reservedSize: 42,
+                                          interval: yAxis.step,
                                           getTitlesWidget: (v, _) => Text(
                                             v.round().toString(),
                                             style: theme.textTheme.labelSmall?.copyWith(
@@ -388,7 +396,7 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                         preventCurveOverShooting: true,
                                         color: theme.colorScheme.primary,
                                         barWidth: 2.5,
-                                        dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
+                                        dotData: const FlDotData(show: false),
                                         belowBarData: BarAreaData(
                                           show: true,
                                           color: theme.colorScheme.primary.withValues(alpha: 0.12),
@@ -400,7 +408,7 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                         preventCurveOverShooting: true,
                                         color: AeroGuardTheme.tempSeries,
                                         barWidth: 2,
-                                        dotData: const FlDotData(checkToShowDot: isIsolatedSpot),
+                                        dotData: const FlDotData(show: false),
                                       ),
                                     ],
                                   ),

@@ -353,7 +353,11 @@ class _WebHistoryViewState extends State<WebHistoryView> {
                                             return Padding(
                                               padding: const EdgeInsets.only(top: 6),
                                               child: Text(
-                                                prettyTime(displayPoints[idx].time),
+                                                axisTimeLabel(
+                                                  displayPoints[idx].time,
+                                                  displayPoints.last.time
+                                                      .difference(displayPoints.first.time),
+                                                ),
                                                 style: theme.textTheme.labelSmall?.copyWith(
                                                   color: theme.colorScheme.onSurfaceVariant,
                                                 ),

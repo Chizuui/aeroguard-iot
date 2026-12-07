@@ -464,7 +464,8 @@ class _ChartCard extends StatelessWidget {
                                     return Padding(
                                       padding: const EdgeInsets.only(top: 6),
                                       child: Text(
-                                        prettyTime(points[index].time),
+                                        axisTimeLabel(points[index].time,
+                                            points.last.time.difference(points.first.time)),
                                         style: theme.textTheme.labelSmall?.copyWith(
                                           color: theme.colorScheme.onSurfaceVariant,
                                         ),

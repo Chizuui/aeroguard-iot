@@ -247,6 +247,12 @@ String prettyTime(DateTime time) {
   return '$hh:$mm';
 }
 
+/// Label sumbu waktu grafik: jam bila rentang data <= 1 hari, tanggal bila lebih.
+String axisTimeLabel(DateTime time, Duration span) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return span > const Duration(days: 1) ? '${time.day} ${months[time.month - 1]}' : prettyTime(time);
+}
+
 String prettyDateTime(DateTime time) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   return '${time.day} ${months[time.month - 1]} ${prettyTime(time)}';

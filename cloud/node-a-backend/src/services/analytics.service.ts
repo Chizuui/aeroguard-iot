@@ -110,16 +110,30 @@ export function rangeToHours(range: string): number {
   }
 }
 
+/**
+ * Riwayat untuk grafik: seluruh rentang dibagi ke `limit` ember waktu yang
+ * sama panjang. Asap/api diambil nilai puncak (lonjakan tidak hilang),
+ * suhu/kelembapan dirata-rata, status mengikuti sampel dengan asap tertinggi.
+ */
 export async function history(range: string, limit: number) {
+  const hours = rangeToHours(range);
+  const bucketSec = Math.max(1, Math.ceil((hours * 3600) / limit));
   const [rows] = await pool.query<any[]>(
-    `SELECT id, node_id, smoke_adc, flame_pct, temperature, humidity, status, recorded_at
+    `SELECT MIN(id) AS id,
+            MAX(node_id) AS node_id,
+            MAX(smoke_adc) AS smoke_adc,
+            MAX(flame_pct) AS flame_pct,
+            ROUND(AVG(temperature), 1) AS temperature,
+            ROUND(AVG(humidity), 1) AS humidity,
+            SUBSTRING_INDEX(GROUP_CONCAT(status ORDER BY smoke_adc DESC), ',', 1) AS status,
+            MIN(recorded_at) AS recorded_at
        FROM telemetry_logs
       WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
-      ORDER BY recorded_at DESC
-      LIMIT ?`,
-    [rangeToHours(range), limit],
+      GROUP BY FLOOR(UNIX_TIMESTAMP(recorded_at) / ?)
+      ORDER BY MIN(recorded_at) ASC`,
+    [hours, bucketSec],
   );
-  return rows.reverse();
+  return rows;
 }
 
 export async function summary(range: string) {

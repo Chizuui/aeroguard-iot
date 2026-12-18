@@ -39,16 +39,15 @@ struct WifiCred {
   const char* pass;
 };
 
-// Isi beberapa jaringan; ESP32 memilih yang terlihat dengan sinyal terkuat.
-WifiCred WIFI_LIST[] = {
-  {"realme 7 Pro",         "ShiZu141"},
-};
+#include "mqtt_secrets.h"   // WIFI_LIST_ENTRIES, MQTT_USER, MQTT_PASS (salin dari mqtt_secrets.example.h, jangan di-commit)
+
+// Daftar jaringan ada di mqtt_secrets.h; ESP32 memilih yang terlihat dengan sinyal terkuat.
+WifiCred WIFI_LIST[] = { WIFI_LIST_ENTRIES };
 const int WIFI_COUNT = sizeof(WIFI_LIST) / sizeof(WIFI_LIST[0]);
 
 // IP publik VPS (bukan mqtt.chizuui.com — tunnel hanya melayani HTTP/WS).
 const char* MQTT_HOST = "20.92.116.74";
 const uint16_t MQTT_PORT = 1883;
-#include "mqtt_secrets.h"   // MQTT_USER / MQTT_PASS (salin dari mqtt_secrets.example.h, jangan di-commit)
 
 const char* NODE_ID = "ESP32-ACT-01";
 

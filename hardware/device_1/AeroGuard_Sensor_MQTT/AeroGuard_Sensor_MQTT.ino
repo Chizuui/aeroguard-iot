@@ -24,13 +24,12 @@
 // ===========================================================================
 // 1. KONFIGURASI JARINGAN & MQTT
 // ===========================================================================
-const char* WIFI_SSID     = "realme 7 Pro";
-const char* WIFI_PASSWORD = "ShiZu141";
+// WIFI_SSID dan WIFI_PASSWORD ada di mqtt_secrets.h (tidak di-commit)
 
 // IP publik VPS (TCP 1883 langsung ke IP, bukan lewat Cloudflare Tunnel)
 const char*    MQTT_HOST  = "20.92.116.74";
 const uint16_t MQTT_PORT  = 1883;
-#include "mqtt_secrets.h"   // Berisi kredensial MQTT_USER & MQTT_PASS
+#include "mqtt_secrets.h"   // WIFI_SSID, WIFI_PASSWORD, MQTT_USER, MQTT_PASS
 
 const char* NODE_ID = "ESP32-SENS-01";
 

@@ -1,14 +1,15 @@
 {
-  "latest_version": "v2.5.0",
-  "version_code": 25,
+  "latest_version": "v2.7.3",
+  "version_code": 48,
   "min_supported_version": "v2.0.0",
   "force_update": false,
-  "release_date": "2026-11-08",
+  "release_date": "2026-12-07",
   "download_url": "https://api.chizuui.com/api/v1/app/download",
-  "file_size_mb": 60.6,
+  "file_size_mb": 23.8,
   "changelog": [
-    "Label ambang bahaya di grafik riwayat diperjelas (Ambang Bahaya Asap 300 PPM)",
-    "Fitur ekspor berkas telemetri ke format CSV",
-    "Peningkatan akurasi skala nilai sensor dan stabilitas koneksi MQTT"
+    "Nilai asap kini ditampilkan dalam ppm (smoke_ppm dari sensor), bukan skala indeks 0-1000",
+    "Ambang asap baru: Waspada mulai 16 ppm, Bahaya mulai 50 ppm",
+    "Riwayat dan ringkasan asap memakai ppm; data sebelum pembaruan ini tidak ikut ditampilkan",
+    "Perbaikan tampilan SOS yang terpotong di layar sempit"
   ]
 }

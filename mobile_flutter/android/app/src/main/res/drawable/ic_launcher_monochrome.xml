@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon bertema Android 13+ (Material You): satu warna, api berupa lubang;
+     sistem yang mewarnai sesuai wallpaper. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24" android:translateY="24" android:scaleX="2.5" android:scaleY="2.5">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M12 2L20 5V11C20 16.5 16.6 20.7 12 22C7.4 20.7 4 16.5 4 11V5Z M12 7.5C12.6 9.6 15.5 11 15.5 14C15.5 16.2 13.9 17.8 12 17.8C10.1 17.8 8.5 16.2 8.5 14.2C8.5 12.6 9.4 11.6 10.3 10.9C10.3 12.1 10.8 12.9 11.6 13.2C11.2 11.3 11.4 9.2 12 7.5Z"/>
+    </group>
+</vector>

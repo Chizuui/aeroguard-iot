@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 680" width="400" height="680" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <rect width="400" height="680" fill="#0f172a"/>
+  <text x="200" y="36" text-anchor="middle" font-size="18" font-weight="700" fill="#f97316">Device 2 — Aktuator</text>
+
+  <!-- Mulai -->
+  <rect x="120" y="56" width="160" height="40" rx="20" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="200" y="81" text-anchor="middle" font-size="13" fill="#e2e8f0">Mulai (power on)</text>
+
+  <!-- Self-test + MQTT subscribe -->
+  <rect x="60" y="124" width="280" height="56" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="200" y="146" text-anchor="middle" font-size="13" fill="#e2e8f0">Self-test · WiFi · MQTT connect</text>
+  <text x="200" y="166" text-anchor="middle" font-size="11" fill="#38bdf8">subscribe smoke, control/fan, control/siren</text>
+
+  <!-- Terima smoke -->
+  <rect x="60" y="210" width="280" height="50" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="200" y="232" text-anchor="middle" font-size="13" fill="#e2e8f0">Terima pesan MQTT smoke</text>
+  <text x="200" y="250" text-anchor="middle" font-size="11" fill="#38bdf8">aeroguard/room/smoke → ambil status</text>
+
+  <!-- Keputusan -->
+  <polygon points="200,286 290,316 200,346 110,316" fill="#1e293b" stroke="#f97316" stroke-width="1.5"/>
+  <text x="200" y="320" text-anchor="middle" font-size="12" font-weight="700" fill="#e2e8f0">Status?</text>
+
+  <!-- Hasil -->
+  <rect x="20" y="380" width="110" height="60" rx="8" fill="#1e293b" stroke="#22c55e" stroke-width="2"/>
+  <text x="75" y="402" text-anchor="middle" font-size="13" font-weight="700" fill="#22c55e">AMAN</text>
+  <text x="75" y="420" text-anchor="middle" font-size="11" fill="#e2e8f0">kipas &amp; sirine</text>
+  <text x="75" y="434" text-anchor="middle" font-size="11" fill="#e2e8f0">OFF</text>
+
+  <rect x="145" y="380" width="110" height="60" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+  <text x="200" y="402" text-anchor="middle" font-size="13" font-weight="700" fill="#f59e0b">WASPADA</text>
+  <text x="200" y="420" text-anchor="middle" font-size="11" fill="#e2e8f0">sirine</text>
+  <text x="200" y="434" text-anchor="middle" font-size="11" fill="#e2e8f0">putus-putus</text>
+
+  <rect x="270" y="380" width="110" height="60" rx="8" fill="#1e293b" stroke="#ef4444" stroke-width="2"/>
+  <text x="325" y="402" text-anchor="middle" font-size="13" font-weight="700" fill="#ef4444">BAHAYA</text>
+  <text x="325" y="420" text-anchor="middle" font-size="11" fill="#e2e8f0">kipas &amp; sirine</text>
+  <text x="325" y="434" text-anchor="middle" font-size="11" fill="#e2e8f0">ON</text>
+
+  <!-- Perintah MQTT -->
+  <rect x="60" y="472" width="280" height="50" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="200" y="494" text-anchor="middle" font-size="13" fill="#e2e8f0">Terima perintah dari aplikasi</text>
+  <text x="200" y="512" text-anchor="middle" font-size="11" fill="#38bdf8">MQTT: control/fan · control/siren</text>
+
+  <!-- Climate MQTT -->
+  <rect x="60" y="542" width="280" height="50" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="200" y="564" text-anchor="middle" font-size="13" fill="#e2e8f0">Kirim status ke broker tiap 3 s</text>
+  <text x="200" y="582" text-anchor="middle" font-size="11" fill="#38bdf8">MQTT publish: aeroguard/room/climate</text>
+
+  <!-- Fail-safe -->
+  <rect x="60" y="612" width="280" height="50" rx="8" fill="#3f1d1d" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="200" y="634" text-anchor="middle" font-size="12" font-weight="700" fill="#fecaca">MQTT putus &gt; 15 s saat BAHAYA</text>
+  <text x="200" y="652" text-anchor="middle" font-size="11" fill="#fecaca">kipas &amp; sirine tetap ON (lokal)</text>
+
+  <!-- Panah -->
+  <g stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#arr)">
+    <line x1="200" y1="96" x2="200" y2="124"/>
+    <line x1="200" y1="180" x2="200" y2="210"/>
+    <line x1="200" y1="260" x2="200" y2="286"/>
+    <path d="M110 316 H75 V380"/>
+    <line x1="200" y1="346" x2="200" y2="380"/>
+    <path d="M290 316 H325 V380"/>
+    <path d="M75 440 V497 H60"/>
+    <path d="M200 440 V472"/>
+    <path d="M325 440 V497 H340"/>
+    <line x1="200" y1="522" x2="200" y2="542"/>
+  </g>
+</svg>

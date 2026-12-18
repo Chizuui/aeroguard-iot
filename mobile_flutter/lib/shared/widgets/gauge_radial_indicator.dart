@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Semi-radial arc gauge used for MQ-2 (smoke) and MQ-135 (air quality).
+/// Semi-radial arc gauge used for MQ-2 (smoke) and the Flame Sensor (fire intensity).
 ///
 /// The arc sweeps 180° left→right; the value is drawn under it so the widget
 /// keeps a compact footprint inside a sensor card.
@@ -41,45 +41,54 @@ class GaugeRadialIndicator extends StatelessWidget {
           SizedBox(
             width: size,
             height: size * 0.62,
-            child: CustomPaint(
-              painter: _ArcGaugePainter(
-                ratio: ratio,
-                color: color,
-                trackColor: theme.colorScheme.surfaceContainerHighest,
-                warningAt: warningThreshold == null ? null : (warningThreshold! / max).clamp(0.0, 1.0),
-                dangerAt: dangerThreshold == null ? null : (dangerThreshold! / max).clamp(0.0, 1.0),
-              ),
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          value.round().toString(),
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: theme.colorScheme.onSurface,
-                          ),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: ratio),
+              duration: const Duration(milliseconds: 520),
+              curve: Curves.easeOutCubic,
+              builder: (context, animatedRatio, _) {
+                final animatedVal = (animatedRatio * max).round();
+                return CustomPaint(
+                  painter: _ArcGaugePainter(
+                    ratio: animatedRatio,
+                    color: color,
+                    trackColor: theme.colorScheme.surfaceContainerHighest,
+                    warningAt: warningThreshold == null ? null : (warningThreshold! / max).clamp(0.0, 1.0),
+                    dangerAt: dangerThreshold == null ? null : (dangerThreshold! / max).clamp(0.0, 1.0),
+                  ),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              animatedVal.toString(),
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: theme.colorScheme.onSurface,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              unit,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 3),
-                        Text(
-                          unit,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 2),

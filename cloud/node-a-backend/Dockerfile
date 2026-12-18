@@ -7,6 +7,8 @@ COPY src ./src
 RUN npm run build
 
 FROM node:20-alpine
+# mysqldump/mysql untuk fitur backup & restore dari aplikasi admin.
+RUN apk add --no-cache mysql-client
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./

@@ -1,54 +1,135 @@
+# Cara menjalankan:
+#   docker compose up -d                 -> seluruh stack produksi
+#   docker compose --profile legacy ...  -> broker cadangan Mosquitto (lihat mosquitto-legacy)
+#   docker compose --profile tunnel ...  -> Cloudflare Tunnel versi container (produksi memakai systemd)
+
+# Pengaturan bersama ketiga container backend (ingest + 2 replika REST).
+x-backend: &backend
+  image: aeroguard-backend:local
+  restart: always
+  dns:
+    - 8.8.8.8
+    - 1.1.1.1
+  networks:
+    - aeroguard_net
+
+x-backend-env: &backend_env
+  PORT: "3000"
+  DB_HOST: node-b-database
+  DB_PORT: "3306"
+  DB_USER: ${DB_USER:?DB_USER wajib diisi di .env}
+  DB_PASS: ${DB_PASS:?DB_PASS wajib diisi di .env}
+  DB_NAME: ${DB_NAME:?DB_NAME wajib diisi di .env}
+  MQTT_HOST: node-c-mqtt
+  MQTT_PORT: "1883"
+  MQTT_USER: backend
+  MQTT_PASS: ${MQTT_BACKEND_PASS:?MQTT_BACKEND_PASS wajib diisi di .env}
+  # Secret penandatangan access token JWT (harus sama di semua replika).
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env}
+  JWT_TTL_HOURS: ${JWT_TTL_HOURS:-168}
+  # Email yang otomatis menjadi admin saat mendaftar.
+  ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS wajib diisi di .env}
+
 services:
   # Node 1: Backend & Data Processing
+  #
+  # Pintu masuk tetap bernama node-a-backend (port 3000, dipakai Cloudflare Tunnel dan
+  # verify_stack.sh), tetapi sekarang hanya nginx load balancer. Di belakangnya:
+  #   backend-rest-1/2 : melayani REST API (stateless, round-robin)
+  #   backend-ingest   : satu-satunya subscriber MQTT + analitik + push + backup/restore
+  #                      (state memori, jadi tidak boleh direplikasi); juga cadangan REST.
   node-a-backend:
-    build: ./node-a-backend
+    image: nginx:1.27-alpine
     container_name: aeroguard_node_a_backend
     restart: always
-    dns:
-      - 8.8.8.8
-      - 1.1.1.1
-    environment:
-      - PORT=3000
-      - DB_HOST=node-b-database
-      - DB_PORT=5432
-      - DB_USER=${DB_USER:-aeroguard_user}
-      - DB_PASS=${DB_PASS:-SecretAeroPass123}
-      - DB_NAME=${DB_NAME:-aeroguard_db}
-      - MQTT_HOST=node-c-mqtt
-      - MQTT_PORT=1883
-      # Firebase: project id dipakai untuk verifikasi ID token (audience).
-      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-aeroguard-iot-pbl}
-      # Opsional: service account JSON untuk FCM push (volume di bawah).
-      - FIREBASE_SERVICE_ACCOUNT=/run/secrets/firebase-service-account.json
-      - FCM_TOPIC=${FCM_TOPIC:-aeroguard_alerts}
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/proxy.inc:/etc/nginx/conf.d/proxy.inc:ro
     ports:
       - "3000:3000"
-    volumes:
-      # Service account Firebase (opsional, hanya untuk FCM push).
-      # Buat file: cloud/firebase-service-account.json
-      - ./firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
-      - /var/www/html/apk:/var/www/html/apk:ro
-      - ./node-a-backend/version.json:/app/version.json:ro
     depends_on:
-      - node-b-database
-      - node-c-mqtt
+      - backend-rest-1
+      - backend-rest-2
+      - backend-ingest
     networks:
       - aeroguard_net
 
+  # Satu-satunya subscriber MQTT; juga membangun image yang dipakai replika REST.
+  backend-ingest:
+    <<: *backend
+    build: ./node-a-backend
+    container_name: aeroguard_backend_ingest
+    environment:
+      <<: *backend_env
+      MQTT_INGEST: "true"
+      # Push notification (FCM HTTP v1). Bila file JSON tidak ada di host saat `up`,
+      # Docker membuat FOLDER kosong di path itu dan push nonaktif (health: push disabled).
+      FCM_SERVICE_ACCOUNT: /app/firebase-service-account.json
+      FCM_TOPIC: ${FCM_TOPIC:-aeroguard_alerts}
+    volumes:
+      - /var/www/html/apk:/var/www/html/apk:ro
+      - ./node-a-backend/version.json:/app/version.json:ro
+      - ./firebase-service-account.json:/app/firebase-service-account.json:ro
+      # Volume yang sama dengan backup-service: daftar, backup manual, restore.
+      - backup_volume:/backups
+    depends_on:
+      - node-b-database
+      - node-c-mqtt
+
+  backend-rest-1: &backend_rest
+    <<: *backend
+    container_name: aeroguard_backend_rest_1
+    environment:
+      <<: *backend_env
+      MQTT_INGEST: "false"
+    volumes:
+      - /var/www/html/apk:/var/www/html/apk:ro
+      - ./node-a-backend/version.json:/app/version.json:ro
+    depends_on:
+      - backend-ingest   # image dibangun oleh backend-ingest
+
+  backend-rest-2:
+    <<: *backend_rest
+    container_name: aeroguard_backend_rest_2
+
   # Node 2: Database Storage Cluster
   node-b-database:
-    image: postgres:15-alpine
+    image: mysql:8.0
+    # Klien mysqldump di backup-service (Alpine/MariaDB) tidak mengenal caching_sha2_password.
+    command: --default-authentication-plugin=mysql_native_password
     container_name: aeroguard_node_b_db
     restart: always
     environment:
-      - POSTGRES_USER=${DB_USER:-aeroguard_user}
-      - POSTGRES_PASSWORD=${DB_PASS:-SecretAeroPass123}
-      - POSTGRES_DB=${DB_NAME:-aeroguard_db}
+      - MYSQL_ROOT_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
+      - MYSQL_USER=${DB_USER:?DB_USER wajib diisi di .env}
+      - MYSQL_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
+      - MYSQL_DATABASE=${DB_NAME:?DB_NAME wajib diisi di .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./node-b-database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - mysqldata:/var/lib/mysql
+      - ./node-b-database/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./node-b-database/001_users.sql:/docker-entrypoint-initdb.d/02_users.sql:ro
+    # Hanya localhost VM; akses dari laptop lewat SSH tunnel:
+    #   ssh -N -L 3306:localhost:3306 <user>@<ip-vm>
     ports:
-      - "5432:5432"
+      - "127.0.0.1:3306:3306"
+    networks:
+      - aeroguard_net
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: aeroguard_phpmyadmin
+    restart: always
+    environment:
+      - PMA_HOST=node-b-database
+      - PMA_PORT=3306
+      - PMA_USER=${DB_USER:?DB_USER wajib diisi di .env}
+      - PMA_PASSWORD=${DB_PASS:?DB_PASS wajib diisi di .env}
+    # Auto-login, jadi WAJIB hanya localhost. Buka lewat SSH tunnel:
+    #   ssh -N -L 8081:localhost:8081 <user>@<ip-vm>  lalu http://localhost:8081
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - node-b-database
     networks:
       - aeroguard_net
 
@@ -58,18 +139,18 @@ services:
   # dengan Mosquitto (WS path /mqtt pada 8083) supaya firmware ESP32, aplikasi
   # Flutter, web dashboard, dan backend tidak perlu diubah.
   #
-  # Dashboard EMQX : http://<host>:18083  (admin / aeroguard123)
+  # Dashboard EMQX : http://<host>:18083  (user dan password dari .env: EMQX_DASH_USER / EMQX_DASH_PASS)
   # Kembali ke Mosquitto: hentikan service ini, lalu
-  #   docker compose up -d mosquitto-legacy
+  #   docker compose --profile legacy up -d mosquitto-legacy
   node-c-mqtt:
     image: emqx/emqx:5.8.5
     container_name: aeroguard_node_c_mqtt
     restart: always
     environment:
-      - EMQX_DASHBOARD__DEFAULT_USERNAME=admin
-      - EMQX_DASHBOARD__DEFAULT_PASSWORD=aeroguard123
-      # Listener tanpa autentikasi, sama seperti mosquitto.conf sebelumnya.
-      - EMQX_ALLOW_ANONYMOUS=true
+      - EMQX_DASHBOARD__DEFAULT_USERNAME=${EMQX_DASH_USER:?EMQX_DASH_USER wajib diisi di .env}
+      - EMQX_DASHBOARD__DEFAULT_PASSWORD=${EMQX_DASH_PASS:?EMQX_DASH_PASS wajib diisi di .env}
+      # Autentikasi/otorisasi MQTT diatur lewat API EMQX oleh deploy/setup_mqtt_auth.py
+      # (tersimpan di volume emqx_data), bukan lewat variabel lingkungan.
     volumes:
       - emqx_data:/opt/emqx/data
       - emqx_log:/opt/emqx/log
@@ -80,10 +161,11 @@ services:
     networks:
       - aeroguard_net
 
-  # Cadangan: broker lama, tidak dijalankan otomatis dan tanpa port yang
-  # diekspos supaya tidak bentrok dengan EMQX.
+  # Cadangan: broker lama, tidak ikut `docker compose up -d` (profile legacy) dan
+  # tanpa port yang diekspos supaya tidak bentrok dengan EMQX.
   mosquitto-legacy:
     image: eclipse-mosquitto:2.0
+    profiles: ["legacy"]
     container_name: aeroguard_mosquitto_legacy
     restart: "no"
     volumes:
@@ -98,9 +180,9 @@ services:
     restart: always
     environment:
       - DB_HOST=node-b-database
-      - DB_USER=${DB_USER:-aeroguard_user}
-      - PGPASSWORD=${DB_PASS:-SecretAeroPass123}
-      - DB_NAME=${DB_NAME:-aeroguard_db}
+      - DB_USER=${DB_USER:?DB_USER wajib diisi di .env}
+      - DB_PASS=${DB_PASS:?DB_PASS wajib diisi di .env}
+      - DB_NAME=${DB_NAME:?DB_NAME wajib diisi di .env}
     volumes:
       - backup_volume:/backups
     depends_on:
@@ -108,9 +190,11 @@ services:
     networks:
       - aeroguard_net
 
-  # Public Domain Tunneling (Cloudflare Tunnel - bonus)
+  # Public Domain Tunneling (Cloudflare Tunnel - bonus). Produksi memakai
+  # cloudflared.service (systemd), jadi container ini hanya jalan dengan --profile tunnel.
   cloudflared-tunnel:
     image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
     container_name: aeroguard_cloudflare_tunnel
     restart: unless-stopped
     command: tunnel --no-autoupdate run
@@ -127,7 +211,7 @@ networks:
     driver: bridge
 
 volumes:
-  pgdata:
+  mysqldata:
   mosquitto_data:
   backup_volume:
   emqx_data:

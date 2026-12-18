@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/config/app_config.dart';
@@ -8,7 +11,6 @@ import '../../../core/theme/aeroguard_theme.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
 import '../../../shared/widgets/gauge_radial_indicator.dart';
 import '../../../shared/widgets/status_widgets.dart';
-import '../../alert/presentation/alert_sos_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -17,7 +19,6 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final live = state.live;
-    final safety = context.safety;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -26,10 +27,11 @@ class DashboardScreen extends StatelessWidget {
         onRefresh: () async => state.checkServer(),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
           children: [
             StaleDataBanner(stale: !state.settings.demoMode && live.isStale),
             _SafetyOverviewCard(state: state),
+            const SizedBox(height: 10),
             const SizedBox(height: 14),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,16 +58,16 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _SensorCard(
-                    icon: Icons.cloud_outlined,
-                    model: 'MQ-135',
-                    label: 'KUALITAS UDARA',
+                    icon: Icons.local_fire_department,
+                    model: 'FLAME',
+                    label: 'SENSOR API IR',
                     value: live.airAqi.toDouble(),
                     max: AppConfig.airGaugeMax,
-                    unit: 'AQI',
-                    color: const Color(0xFF2E7D32),
+                    unit: '%',
+                    color: AeroGuardTheme.flameSeries,
                     warningThreshold: AppConfig.airWarning,
                     dangerThreshold: AppConfig.airDanger,
-                    statusLabel: _airLabel(live.airAqi.toDouble()),
+                    statusLabel: _flameLabel(live.airAqi.toDouble()),
                     statusLevel: TelemetrySnapshot.classify(
                       smoke: 0,
                       air: live.airAqi.toDouble(),
@@ -111,23 +113,10 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SectionHeader(title: 'Kontrol Aktuator'),
-            _FanCard(state: state),
-            const SizedBox(height: 10),
-            _PumpCard(state: state),
-            const SizedBox(height: 10),
-            _SirenCard(state: state),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: safety.danger.withValues(alpha: 0.5)),
-                foregroundColor: safety.danger,
-              ),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AlertSosScreen()),
-              ),
-              icon: const Icon(Icons.warning_amber_rounded, size: 20),
-              label: const Text('Buka Layar Peringatan SOS'),
-            ),
+            const SectionHeader(title: 'Tren Asap Sesi Ini'),
+            _SessionTrendCard(state: state),
+            const SectionHeader(title: 'Status Perangkat'),
+            _DeviceStatusCard(state: state),
           ],
         ),
       ),
@@ -136,15 +125,15 @@ class DashboardScreen extends StatelessWidget {
 }
 
 String _smokeLabel(double smoke) {
-  if (smoke >= AppConfig.smokeDanger) return 'Bahaya (≥300 PPM)';
-  if (smoke >= AppConfig.smokeWarning) return 'Waspada (≥200 PPM)';
-  return 'Normal (<300 PPM)';
+  if (smoke >= AppConfig.smokeDanger) return 'Bahaya (≥${AppConfig.smokeDanger.round()} PPM)';
+  if (smoke >= AppConfig.smokeWarning) return 'Waspada (≥${AppConfig.smokeWarning.round()} PPM)';
+  return 'Normal (<${AppConfig.smokeWarning.round()} PPM)';
 }
 
-String _airLabel(double air) {
-  if (air >= AppConfig.airDanger) return 'Tercemar (>200 AQI)';
-  if (air >= AppConfig.airWarning) return 'Perlu Ventilasi';
-  return 'Udara Bersih';
+String _flameLabel(double flamePct) {
+  if (flamePct >= AppConfig.airDanger) return 'API TERDETEKSI!';
+  if (flamePct >= AppConfig.airWarning) return 'Cahaya IR Terdeteksi';
+  return 'Aman (Tidak Ada Api)';
 }
 
 class _SafetyOverviewCard extends StatelessWidget {
@@ -175,18 +164,31 @@ class _SafetyOverviewCard extends StatelessWidget {
       HazardLevel.danger => Icons.local_fire_department,
     };
 
-    return Container(
+    return AnimatedContainer(
+      duration: AeroGuardTheme.expressiveDuration,
+      curve: AeroGuardTheme.expressiveCurve,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: context.hazardContainer(level),
-        borderRadius: AeroGuardTheme.cardRadius,
+        borderRadius: AeroGuardTheme.heroRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 26, color: color),
+              AnimatedContainer(
+                duration: AeroGuardTheme.expressiveDuration,
+                curve: AeroGuardTheme.expressiveCurve,
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(
+                    level == HazardLevel.safe ? 14 : 999,
+                  ),
+                ),
+                child: Icon(icon, size: 24, color: color),
+              ),
               const Spacer(),
               Text(
                 state.settings.demoMode ? 'Mode Demo • 24 Jam' : 'Sistem Aktif',
@@ -436,113 +438,112 @@ class _ClimateCard extends StatelessWidget {
   }
 }
 
-class _FanCard extends StatefulWidget {
-  const _FanCard({required this.state});
-  final AppState state;
-
-  @override
-  State<_FanCard> createState() => _FanCardState();
-}
-
-class _FanCardState extends State<_FanCard> {
-  bool _busy = false;
-
-  Future<void> _toggle(bool value) async {
-    setState(() => _busy = true);
-    final message = await widget.state.setFan(value);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final on = widget.state.fanOn;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            Icon(Icons.mode_fan_off_outlined, size: 24, color: theme.colorScheme.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Exhaust Fan (Relay)', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    on ? 'Aktif — manual override' : 'Otomatis aktif saat Bahaya',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_busy)
-              const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.2),
-              )
-            else
-              Switch(value: on, onChanged: _toggle),
-          ],
-        ),
-      ),
-    );
-  }
-}
-class _PumpCard extends StatelessWidget {
-  const _PumpCard({required this.state});
+/// Grafik asap dari paket MQTT sejak aplikasi dibuka (maks. ±8 menit).
+class _SessionTrendCard extends StatelessWidget {
+  const _SessionTrendCard({required this.state});
   final AppState state;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final on = state.pumpOn;
+    final safety = context.safety;
+    final all = state.settings.demoMode ? state.demoHistory : state.sessionHistory;
+    final points = all.length > 90 ? all.sublist(all.length - 90) : all;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            Icon(Icons.water_drop, size: 24, color: on ? const Color(0xFF1B6EF3) : theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Pompa Pemadam (Relay)', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    on ? 'Aktif menyemprotkan air' : 'Siaga otomatis saat Bahaya',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: on ? const Color(0xFF1B6EF3).withValues(alpha: 0.15) : theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: on ? const Color(0xFF1B6EF3) : theme.colorScheme.outlineVariant),
-              ),
-              child: Text(
-                on ? 'ON (MENYEMPROT)' : 'STANDBY',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: on ? const Color(0xFF1B6EF3) : theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.bold,
+    if (points.length < 2) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              Icon(Icons.show_chart, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Menunggu data sensor… grafik muncul setelah beberapa paket diterima.',
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final values = points.map((p) => p.smoke).toList();
+    final peak = values.reduce(max);
+    final avg = values.reduce((a, b) => a + b) / values.length;
+    final top = max(AppConfig.smokeDanger * 1.2, peak * 1.1);
+    final line = theme.colorScheme.primary;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 16, 18, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _TrendStat(label: 'Sekarang', value: '${values.last.round()} PPM'),
+                _TrendStat(label: 'Puncak', value: '${peak.round()} PPM'),
+                _TrendStat(label: 'Rata-rata', value: '${avg.round()} PPM'),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 120,
+              child: LineChart(
+                LineChartData(
+                  minY: 0,
+                  maxY: top,
+                  minX: 0,
+                  maxX: (points.length - 1).toDouble(),
+                  titlesData: const FlTitlesData(show: false),
+                  borderData: FlBorderData(show: false),
+                  gridData: const FlGridData(show: false),
+                  lineTouchData: const LineTouchData(enabled: false),
+                  extraLinesData: ExtraLinesData(horizontalLines: [
+                    HorizontalLine(
+                      y: AppConfig.smokeWarning,
+                      color: safety.warning.withValues(alpha: 0.6),
+                      strokeWidth: 1,
+                      dashArray: [5, 4],
+                    ),
+                    HorizontalLine(
+                      y: AppConfig.smokeDanger,
+                      color: safety.danger.withValues(alpha: 0.6),
+                      strokeWidth: 1,
+                      dashArray: [5, 4],
+                    ),
+                  ]),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: [
+                        for (var i = 0; i < values.length; i++) FlSpot(i.toDouble(), values[i]),
+                      ],
+                      isCurved: true,
+                      preventCurveOverShooting: true,
+                      color: line,
+                      barWidth: 2.5,
+                      dotData: const FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [line.withValues(alpha: 0.28), line.withValues(alpha: 0)],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                duration: Duration.zero,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Garis putus-putus: ambang waspada (${AppConfig.smokeWarning.round()}) dan bahaya (${AppConfig.smokeDanger.round()}).',
+              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -551,65 +552,146 @@ class _PumpCard extends StatelessWidget {
   }
 }
 
-class _SirenCard extends StatefulWidget {
-  const _SirenCard({required this.state});
-  final AppState state;
-
-  @override
-  State<_SirenCard> createState() => _SirenCardState();
-}
-
-class _SirenCardState extends State<_SirenCard> {
-  Future<void> _test() async {
-    final message = await widget.state.triggerSirenTest();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
+class _TrendStat extends StatelessWidget {
+  const _TrendStat({required this.label, required this.value});
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final busy = widget.state.sirenTesting;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          Text(value, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
 
+/// Ringkasan node dan aktuator (baca saja; kendali ada di tab Perangkat).
+class _DeviceStatusCard extends StatelessWidget {
+  const _DeviceStatusCard({required this.state});
+  final AppState state;
+
+  String _ago(DateTime? at) {
+    if (at == null) return 'belum ada data';
+    final d = DateTime.now().difference(at);
+    if (d.inSeconds < 60) return '${d.inSeconds} dtk lalu';
+    if (d.inMinutes < 60) return '${d.inMinutes} mnt lalu';
+    return '${d.inHours} jam lalu';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nodes = state.nodes;
+    final demo = state.settings.demoMode;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Column(
           children: [
-            Icon(Icons.campaign_outlined, size: 24, color: theme.colorScheme.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Sirine Alarm Buzzer', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    widget.state.sirenOn ? 'Berbunyi sekarang' : 'Siaga otomatis',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+            _StatusRow(
+              icon: Icons.sensors,
+              title: 'Node 1 • Sensor',
+              detail: demo ? 'simulasi' : _ago(state.mqtt.node1LastSeen),
+              ok: nodes[0].online,
+              okLabel: 'Online',
+              badLabel: 'Offline',
             ),
-            OutlinedButton(
-              onPressed: busy ? null : _test,
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                minimumSize: const Size(0, 40),
-              ),
-              child: busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Uji Sirine'),
+            const Divider(height: 1),
+            _StatusRow(
+              icon: Icons.developer_board,
+              title: 'Node 2 • Aktuator',
+              detail: demo ? 'simulasi' : _ago(state.mqtt.node2LastSeen),
+              ok: nodes[1].online,
+              okLabel: 'Online',
+              badLabel: 'Offline',
+            ),
+            const Divider(height: 1),
+            _StatusRow(
+              icon: Icons.air,
+              title: 'Exhaust Fan',
+              detail: 'Otomatis saat Bahaya',
+              ok: state.fanOn,
+              okLabel: 'ON',
+              badLabel: 'OFF',
+              neutralWhenOff: true,
+            ),
+            const Divider(height: 1),
+            _StatusRow(
+              icon: Icons.campaign_outlined,
+              title: 'Sirine',
+              detail: 'Otomatis saat Bahaya',
+              ok: state.sirenOn,
+              okLabel: 'BUNYI',
+              badLabel: 'SIAGA',
+              neutralWhenOff: true,
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.ok,
+    required this.okLabel,
+    required this.badLabel,
+    this.neutralWhenOff = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool ok;
+  final String okLabel;
+  final String badLabel;
+
+  /// Aktuator yang mati itu normal, jadi tidak diwarnai merah.
+  final bool neutralWhenOff;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final safety = context.safety;
+    final color = ok
+        ? safety.safe
+        : (neutralWhenOff ? theme.colorScheme.onSurfaceVariant : safety.danger);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleSmall),
+                Text(
+                  detail,
+                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.circle, size: 8, color: color),
+          const SizedBox(width: 6),
+          Text(
+            ok ? okLabel : badLabel,
+            style: theme.textTheme.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
+          ),
+        ],
       ),
     );
   }

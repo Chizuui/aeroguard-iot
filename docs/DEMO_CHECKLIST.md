@@ -16,7 +16,7 @@ Dipakai saat presentasi. Semua item harus bisa ditunjukkan langsung.
 
 1. **Arsitektur (1 mnt)** — tunjukkan `docs/` dan `docker compose ps` (5 container).
 2. **Login (1 mnt)** — validasi form (kosongkan email → error), masuk dengan kredensial, tunjukkan chip status server.
-3. **Dashboard aman (2 mnt)** — gauge MQ-2/MQ-135, suhu, kelembapan, chip koneksi.
+3. **Dashboard aman (2 mnt)** — gauge Asap/LPG dan Sensor Api, suhu, kelembapan, chip koneksi.
 4. **Riwayat (2 mnt)** — ganti filter 24 Jam / 7 Hari; tunjukkan chart, ringkasan, ekspor CSV lalu buka file.
 5. **Denah 3D (1 mnt)** — toggle lapisan partikel asap & aliran ventilasi.
 6. **Pemicu bahaya (2 mnt)** — dekatkan asap ke MQ-2: dashboard berubah **BAHAYA**, kipas menyala, layar SOS muncul, sirene berbunyi.

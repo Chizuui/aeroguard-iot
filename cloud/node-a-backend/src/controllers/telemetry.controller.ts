@@ -3,7 +3,7 @@ import {
   history,
   summary,
   recentIncidents,
-  rangeToInterval,
+  rangeToHours,
 } from '../services/analytics.service';
 import { pool } from '../db';
 
@@ -44,12 +44,12 @@ export async function getSummary(req: Request, res: Response) {
 export async function exportCsv(req: Request, res: Response) {
   try {
     const range = String(req.query.range ?? '24h');
-    const result = await pool.query(
-      `SELECT recorded_at, smoke_adc, co_adc, temperature, humidity, status
+    const [rows] = await pool.query<any[]>(
+      `SELECT recorded_at, smoke_adc, smoke_ppm, flame_pct, temperature, humidity, status
          FROM telemetry_logs
-        WHERE recorded_at > NOW() - $1::interval
+        WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
         ORDER BY recorded_at ASC`,
-      [rangeToInterval(range)],
+      [rangeToHours(range)],
     );
 
     const escape = (v: unknown) => {
@@ -57,13 +57,14 @@ export async function exportCsv(req: Request, res: Response) {
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
 
-    const lines = ['Timestamp,Smoke_ADC,CO_ADC,Temperature_C,Humidity_Pct,Status'];
-    for (const r of result.rows) {
+    const lines = ['Timestamp,Smoke_Index,Smoke_PPM,Flame_Pct,Temperature_C,Humidity_Pct,Status'];
+    for (const r of rows) {
       lines.push(
         [
           new Date(r.recorded_at).toISOString(),
           r.smoke_adc,
-          r.co_adc,
+          r.smoke_ppm,
+          r.flame_pct,
           r.temperature,
           r.humidity,
           r.status,
@@ -85,13 +86,13 @@ export async function exportCsv(req: Request, res: Response) {
 
 export async function getLatest(req: Request, res: Response) {
   try {
-    const result = await pool.query(
-      `SELECT node_id, smoke_adc, co_adc, temperature, humidity, status, recorded_at
+    const [rows] = await pool.query<any[]>(
+      `SELECT node_id, smoke_adc, smoke_ppm, flame_pct, temperature, humidity, status, recorded_at
          FROM telemetry_logs
         ORDER BY recorded_at DESC
         LIMIT 1`,
     );
-    res.json(result.rows[0] ?? null);
+    res.json(rows[0] ?? null);
   } catch (err) {
     console.error('[latest]', err);
     res.status(500).json({ error: 'Gagal mengambil telemetri terbaru' });

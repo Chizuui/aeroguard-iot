@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.2.3+48
 
 environment:
   sdk: ^3.13.5
@@ -34,20 +34,20 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  http: ^1.2.2            # dashboard_web: REST + WebSocket MQTT di browser
-  web: ^1.1.1             # dashboard_web: localStorage untuk menyimpan token
-  dio: ^5.11.1
-  mqtt_client: ^10.13.0
-  fl_chart: ^1.2.0
-  shared_preferences: ^2.5.6
-  local_auth: ^3.0.2
-  path_provider: ^2.1.6
-  share_plus: ^13.3.1
-  flutter_local_notifications: ^22.3.2
-  firebase_core: ^5.0.0
-  firebase_auth: ^7.0.0
-  google_sign_in: ^7.2.0
-  model_viewer_plus: ^1.10.0
+  http: ^1.2.2              # REST ringan (dipakai dashboard web)
+  web: ^1.1.1               # localStorage token di browser
+  dio: ^5.11.1              # REST client utama
+  mqtt_client: ^10.13.0     # MQTT TCP (Android) + WebSocket (web)
+  fl_chart: ^1.2.0          # grafik riwayat
+  shared_preferences: ^2.5.6 # sesi & pengaturan (localStorage di web)
+  share_plus: ^13.3.1       # bagikan/unduh CSV
+  local_auth: ^3.0.2         # login fingerprint (Android)
+  package_info_plus: ^10.2.2  # baca versi aplikasi terpasang
+  open_filex: ^4.7.0         # buka installer APK hasil unduhan
+  flutter_local_notifications: 21.0.0
+  url_launcher: ^6.3.3
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
@@ -71,8 +71,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  assets:
-    - assets/models/room_model.glb
+  # assets: (tidak ada aset bundel; denah 3D dihapus)
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

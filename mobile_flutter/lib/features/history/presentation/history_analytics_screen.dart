@@ -1,10 +1,7 @@
-import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/config/app_config.dart';
@@ -12,7 +9,9 @@ import '../../../core/models/telemetry.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/state/app_scope.dart';
 import '../../../core/theme/aeroguard_theme.dart';
+import '../../../shared/widgets/incident_detail.dart';
 import '../../../shared/widgets/aeroguard_app_bar.dart';
+import '../../../shared/widgets/history_chart.dart';
 import '../../../shared/widgets/status_widgets.dart';
 
 enum HistoryRange {
@@ -122,25 +121,15 @@ class _HistoryAnalyticsScreenState extends State<HistoryAnalyticsScreen> {
       }
       final filename = 'aeroguard_telemetry_${_range.query}_${DateTime.now().millisecondsSinceEpoch}.csv';
 
-      if (kIsWeb) {
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv')],
-            fileNameOverrides: [filename],
-            text: 'Laporan Data Telemetri Kebakaran AeroGuard',
-          ),
-        );
-      } else {
-        final dir = await getTemporaryDirectory();
-        final file = File('${dir.path}/$filename');
-        await file.writeAsBytes(bytes, flush: true);
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(file.path, mimeType: 'text/csv')],
-            text: 'Laporan Data Telemetri Kebakaran AeroGuard',
-          ),
-        );
-      }
+      // Satu jalur untuk web & Android: share_plus menulis file sementara
+      // sendiri (unduhan di browser, share sheet di perangkat).
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv')],
+          fileNameOverrides: [filename],
+          text: 'Laporan Data Telemetri Kebakaran AeroGuard',
+        ),
+      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -181,7 +170,7 @@ class _HistoryAnalyticsScreenState extends State<HistoryAnalyticsScreen> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
           children: [
             Row(
               children: [
@@ -234,7 +223,7 @@ class _HistoryAnalyticsScreenState extends State<HistoryAnalyticsScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: safety.warningContainer,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
@@ -355,17 +344,16 @@ class _ChartCard extends StatelessWidget {
     final safety = context.safety;
 
     // Chart and summary read the same list, so numbers can never disagree.
-    final smokeSpots = <FlSpot>[];
-    final tempSpots = <FlSpot>[];
-    for (var i = 0; i < points.length; i++) {
-      smokeSpots.add(FlSpot(i.toDouble(), points[i].smoke));
-      tempSpots.add(FlSpot(i.toDouble(), points[i].temperature));
-    }
+    final smokeSpots = historySpots(points, (p) => p.smoke);
+    final tempSpots = historySpots(points, (p) => p.temperature);
+    final xAxis = historyXAxis(points);
 
-    final maxSmoke = smokeSpots.isEmpty
-        ? 300.0
-        : (smokeSpots.map((s) => s.y).reduce((a, b) => a > b ? a : b) * 1.25).clamp(200.0, 1000.0);
-    final maxTemp = tempSpots.isEmpty ? 40.0 : tempSpots.map((s) => s.y).reduce((a, b) => a > b ? a : b) + 2;
+    // Sumbu Y bulat dan tanpa batas atas: puncak di atas 1000 tidak boleh terpotong.
+    // Batas bawah menjaga garis ambang bahaya tetap terlihat saat data rendah.
+    final yAxis = niceAxis(points.fold<double>(
+      AppConfig.smokeDanger * 1.2,
+      (m, p) => [m, p.smoke, p.temperature + 2].reduce((a, b) => a > b ? a : b),
+    ));
 
     return Card(
       child: Padding(
@@ -386,9 +374,9 @@ class _ChartCard extends StatelessWidget {
             Wrap(
               spacing: 14,
               runSpacing: 6,
-              children: const [
-                _Legend(color: Color(0xFF1B6EF3), label: 'Asap (PPM)'),
-                _Legend(color: Color(0xFFE8710A), label: 'Suhu (°C)'),
+              children: [
+                _Legend(color: Theme.of(context).colorScheme.primary, label: 'Asap (PPM)'),
+                const _Legend(color: AeroGuardTheme.tempSeries, label: 'Suhu (°C)'),
               ],
             ),
             const SizedBox(height: 12),
@@ -408,15 +396,15 @@ class _ChartCard extends StatelessWidget {
                       : LineChart(
                           LineChartData(
                             minX: 0,
-                            maxX: (points.length - 1).toDouble(),
+                            maxX: xAxis.maxX,
                             minY: 0,
-                            maxY: maxSmoke > maxTemp ? maxSmoke : maxTemp,
+                            maxY: yAxis.max,
                             clipData: const FlClipData.all(),
                             borderData: FlBorderData(show: false),
                             gridData: FlGridData(
                               show: true,
                               drawVerticalLine: false,
-                              horizontalInterval: (maxSmoke > maxTemp ? maxSmoke : maxTemp) / 4,
+                              horizontalInterval: yAxis.step,
                               getDrawingHorizontalLine: (_) => FlLine(
                                 color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
                                 strokeWidth: 1,
@@ -449,7 +437,7 @@ class _ChartCard extends StatelessWidget {
                                 sideTitles: SideTitles(
                                   showTitles: true,
                                   reservedSize: 36,
-                                  interval: (maxSmoke > maxTemp ? maxSmoke : maxTemp) / 4,
+                                  interval: yAxis.step,
                                   getTitlesWidget: (value, meta) => Text(
                                     value.toInt().toString(),
                                     style: theme.textTheme.labelSmall?.copyWith(
@@ -462,21 +450,12 @@ class _ChartCard extends StatelessWidget {
                                 sideTitles: SideTitles(
                                   showTitles: true,
                                   reservedSize: 26,
-                                  interval: 1,
+                                  interval: xAxis.interval,
                                   getTitlesWidget: (value, meta) {
-                                    final index = value.round();
-                                    if (index < 0 || index >= points.length) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    // Only label ~4 evenly spaced points to avoid clutter.
-                                    final step = (points.length / 4).ceil().clamp(1, points.length);
-                                    if (index % step != 0 && index != points.length - 1) {
-                                      return const SizedBox.shrink();
-                                    }
                                     return Padding(
                                       padding: const EdgeInsets.only(top: 6),
                                       child: Text(
-                                        prettyTime(points[index].time),
+                                        historyXLabel(value, points),
                                         style: theme.textTheme.labelSmall?.copyWith(
                                           color: theme.colorScheme.onSurfaceVariant,
                                         ),
@@ -492,20 +471,22 @@ class _ChartCard extends StatelessWidget {
                                 spots: smokeSpots,
                                 isCurved: true,
                                 curveSmoothness: 0.25,
-                                color: const Color(0xFF1B6EF3),
+                                preventCurveOverShooting: true,
+                                color: Theme.of(context).colorScheme.primary,
                                 barWidth: 2.6,
                                 isStrokeCapRound: true,
                                 dotData: const FlDotData(show: false),
                                 belowBarData: BarAreaData(
                                   show: true,
-                                  color: const Color(0xFF1B6EF3).withValues(alpha: 0.10),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                                 ),
                               ),
                               LineChartBarData(
                                 spots: tempSpots,
                                 isCurved: true,
                                 curveSmoothness: 0.25,
-                                color: const Color(0xFFE8710A),
+                                preventCurveOverShooting: true,
+                                color: AeroGuardTheme.tempSeries,
                                 barWidth: 2.2,
                                 isStrokeCapRound: true,
                                 dotData: const FlDotData(show: false),
@@ -587,8 +568,8 @@ class _SummaryRow extends StatelessWidget {
           child: _SummaryTile(
             label: 'SUHU AVG',
             value: '${summary.avgTemperature.toStringAsFixed(1)}°C',
-            background: const Color(0xFFE2E6FD),
-            foreground: const Color(0xFF3742B2),
+            background: Theme.of(context).colorScheme.primaryContainer,
+            foreground: Theme.of(context).colorScheme.onPrimaryContainer,
           ),
         ),
       ],
@@ -616,7 +597,7 @@ class _SummaryTile extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -663,7 +644,10 @@ class _IncidentTile extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showIncidentDetail(context, incident),
+        child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -689,7 +673,7 @@ class _IncidentTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _humanTitle(incident.title),
+                    incidentTitle(incident.title),
                     style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 3),
@@ -702,22 +686,11 @@ class _IncidentTile extends StatelessWidget {
                 ],
               ),
             ),
+            const Icon(Icons.chevron_right, size: 20),
           ],
+        ),
         ),
       ),
     );
-  }
-
-  String _humanTitle(String raw) {
-    switch (raw) {
-      case 'SMOKE_DANGER':
-        return 'Asap Pekat Terdeteksi';
-      case 'SMOKE_WARNING':
-        return 'Fluktuasi Asap Terdeteksi';
-      case 'RATE_OF_RISE':
-        return 'Lonjakan Suhu Cepat';
-      default:
-        return raw.replaceAll('_', ' ');
-    }
   }
 }

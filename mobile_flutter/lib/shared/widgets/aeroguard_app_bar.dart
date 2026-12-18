@@ -13,15 +13,18 @@ class AeroGuardAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.subtitle = AppConfig.roomLabel,
     this.showBack = false,
     this.actions,
+    this.bottom,
   });
 
   final String title;
   final String subtitle;
   final bool showBack;
   final List<Widget>? actions;
+  final PreferredSizeWidget? bottom;
 
   @override
-  Size get preferredSize => const Size.fromHeight(72);
+  Size get preferredSize =>
+      Size.fromHeight(72 + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +33,7 @@ class AeroGuardAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       toolbarHeight: 72,
+      bottom: bottom,
       leading: showBack
           ? IconButton(
               icon: const Icon(Icons.arrow_back),
@@ -90,7 +94,7 @@ class ConnectionChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: live ? safety.safeContainer : safety.warningContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -171,7 +175,7 @@ class _Avatar extends StatelessWidget {
     final isAdmin = role == 'admin';
 
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(999),
       onTap: () => ProfileDialog.show(context),
       child: Tooltip(
         message: 'Profil Pengguna (${isAdmin ? 'Admin' : 'Viewer'})',

@@ -1,5 +1,5 @@
 FROM alpine:3.18
-RUN apk add --no-cache postgresql15-client bash tzdata
+RUN apk add --no-cache mysql-client bash tzdata
 COPY backup_cron.sh /backup_cron.sh
 COPY restore.sh /restore.sh
 RUN chmod +x /backup_cron.sh /restore.sh

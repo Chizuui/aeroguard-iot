@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 990" width="1600" height="990" font-family="Segoe UI, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334"/></marker></defs>
+<rect width="1600" height="990" fill="#fff"/>
+<text x="800" y="30" text-anchor="middle" font-size="22" font-weight="700">Flowchart Alur Sistem AeroGuard IoT (dari Mulai sampai Selesai)</text>
+<rect x="10" y="45" width="1580" height="230" fill="#e8f1ff" stroke="#889" stroke-width="1.5"/>
+<rect x="10" y="45" width="100" height="230" fill="#ffffff55" stroke="#889" stroke-width="1.5"/>
+<text x="60" y="154.0" text-anchor="middle" font-size="14" font-weight="700">DEVICE 1</text>
+<text x="60" y="172.0" text-anchor="middle" font-size="11">SENSOR</text>
+<rect x="10" y="275" width="1580" height="230" fill="#f0f0f0" stroke="#889" stroke-width="1.5"/>
+<rect x="10" y="275" width="100" height="230" fill="#ffffff55" stroke="#889" stroke-width="1.5"/>
+<text x="60" y="384.0" text-anchor="middle" font-size="14" font-weight="700">CLOUD</text>
+<text x="60" y="402.0" text-anchor="middle" font-size="11">EMQX + BACKEND</text>
+<rect x="10" y="505" width="1580" height="230" fill="#e9f7ec" stroke="#889" stroke-width="1.5"/>
+<rect x="10" y="505" width="100" height="230" fill="#ffffff55" stroke="#889" stroke-width="1.5"/>
+<text x="60" y="614.0" text-anchor="middle" font-size="14" font-weight="700">APLIKASI</text>
+<text x="60" y="632.0" text-anchor="middle" font-size="11">FLUTTER</text>
+<rect x="10" y="735" width="1580" height="240" fill="#fff1e3" stroke="#889" stroke-width="1.5"/>
+<rect x="10" y="735" width="100" height="240" fill="#ffffff55" stroke="#889" stroke-width="1.5"/>
+<text x="60" y="849.0" text-anchor="middle" font-size="14" font-weight="700">DEVICE 2</text>
+<text x="60" y="867.0" text-anchor="middle" font-size="11">AKTUATOR</text>
+<rect x="140.0" y="138.0" width="100" height="44" rx="22.0" fill="#222"/>
+<text x="190" y="165.2" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">MULAI</text>
+<rect x="275.0" y="125.0" width="150" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="350" y="147.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Warm-up MQ-2 60 s,</text>
+<text x="350" y="164.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">kalibrasi baseline</text>
+<text x="350" y="181.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">(rata-rata 10 sampel)</text>
+<rect x="475.0" y="125.0" width="160" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="555" y="147.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Baca MQ-2, Flame,</text>
+<text x="555" y="164.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">DHT22 + moving</text>
+<text x="555" y="181.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">average 6 sampel</text>
+<polygon points="770,115.0 845.0,160 770,205.0 695.0,160" fill="#fff3c4" stroke="#334" stroke-width="2"/>
+<text x="770" y="156.6" text-anchor="middle" font-size="13" font-weight="400" fill="#111">Sensor</text>
+<text x="770" y="172.6" text-anchor="middle" font-size="13" font-weight="400" fill="#111">sehat?</text>
+<rect x="695.0" y="67.0" width="150" height="36" rx="8" fill="#ffe3e3" stroke="#c44" stroke-width="2"/>
+<text x="770" y="89.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Tandai SENSOR_ERROR</text>
+<rect x="900.0" y="120.0" width="170" height="80" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="985" y="147.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Hitung status di ESP32:</text>
+<text x="985" y="164.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">baseline + offset (MQ-2)</text>
+<text x="985" y="181.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">% api (Flame)</text>
+<rect x="1130.0" y="125.0" width="160" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="1210" y="147.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Publish MQTT:</text>
+<text x="1210" y="164.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">smoke tiap 2 s,</text>
+<text x="1210" y="181.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">climate tiap 3 s</text>
+<polyline points="240,160 275,160" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="425,160 475,160" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="635,160 695,160" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="845,160 900,160" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="862" y="152" font-size="12" font-style="italic" fill="#334">Ya</text>
+<polyline points="770,115 770,103" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="800" y="112" font-size="12" font-style="italic" fill="#334">Tidak</text>
+<polyline points="845,85 940,85 940,120" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="1070,160 1130,160" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="1210,195 1210,235 555,235 555,195" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)" stroke-dasharray="7 5"/>
+<text x="860" y="252" font-size="12" font-style="italic" fill="#334">ulangi terus</text>
+<rect x="1125.0" y="355.0" width="170" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="1210" y="377.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Broker EMQX:</text>
+<text x="1210" y="394.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">cek akun / JWT + ACL</text>
+<text x="1210" y="411.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">per topik</text>
+<rect x="900.0" y="355.0" width="170" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="985" y="377.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Backend: simpan</text>
+<text x="985" y="394.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">ke MySQL + analitik</text>
+<text x="985" y="411.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">(laju naik suhu)</text>
+<polygon points="770,345.0 845.0,390 770,435.0 695.0,390" fill="#fff3c4" stroke="#334" stroke-width="2"/>
+<text x="770" y="386.6" text-anchor="middle" font-size="13" font-weight="400" fill="#111">Status</text>
+<text x="770" y="402.6" text-anchor="middle" font-size="13" font-weight="400" fill="#111">berubah?</text>
+<rect x="475.0" y="355.0" width="160" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="555" y="377.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Kirim push FCM:</text>
+<text x="555" y="394.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">WASPADA/BAHAYA</text>
+<text x="555" y="411.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">AMAN hapus notif</text>
+<rect x="115.0" y="355.0" width="170" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="200" y="377.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">REST API /api/v1:</text>
+<text x="200" y="394.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">bcrypt + terbitkan JWT,</text>
+<text x="200" y="411.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">cek peran admin/viewer</text>
+<polyline points="1210,230 1210,355" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="1125,390 1070,390" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="1070" y="342" font-size="12" font-style="italic" fill="#334">subscribe</text>
+<polyline points="900,390 845,390" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="695,390 635,390" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="655" y="382" font-size="12" font-style="italic" fill="#334">Ya</text>
+<rect x="135.0" y="598.0" width="110" height="44" rx="22.0" fill="#222"/>
+<text x="190" y="625.2" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">BUKA APP</text>
+<rect x="315.0" y="585.0" width="170" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="400" y="607.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Login email+password</text>
+<text x="400" y="624.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">→ terima JWT, simpan</text>
+<text x="400" y="641.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">(sidik jari opsional)</text>
+<rect x="735.0" y="580.0" width="190" height="80" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="830" y="607.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Dashboard real-time:</text>
+<text x="830" y="624.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">status, grafik, denah 3D,</text>
+<text x="830" y="641.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">notifikasi, riwayat</text>
+<polygon points="1050,575.0 1120.0,620 1050,665.0 980.0,620" fill="#fff3c4" stroke="#334" stroke-width="2"/>
+<text x="1050" y="624.5" text-anchor="middle" font-size="13" font-weight="400" fill="#111">Admin?</text>
+<rect x="1175.0" y="585.0" width="170" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="1260" y="607.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Kirim perintah kipas /</text>
+<text x="1260" y="624.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">sirine / kalibrasi</text>
+<text x="1260" y="641.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">(MQTT + JWT)</text>
+<rect x="985.0" y="686.0" width="130" height="28" rx="8" fill="#fff" stroke="#889" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1050" y="704.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Tidak: hanya lihat</text>
+<polyline points="245,620 315,620" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="200,585 200,425" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="210" y="520" font-size="12" font-style="italic" fill="#334">POST /auth/login</text>
+<polyline points="262,425 262,548 400,548 400,585" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)" stroke-dasharray="7 5"/>
+<text x="300" y="542" font-size="12" font-style="italic" fill="#334">JWT</text>
+<polyline points="485,620 735,620" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="505" y="610" font-size="12" font-style="italic" fill="#334">connect MQTT: user=email, password=JWT</text>
+<polyline points="1160,425 1160,470 860,470 860,580" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="940" y="463" font-size="12" font-style="italic" fill="#334">data real-time</text>
+<polyline points="555,425 555,470 800,470 800,580" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="640" y="463" font-size="12" font-style="italic" fill="#334">push</text>
+<polyline points="925,620 980,620" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="1120,620 1175,620" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="1132" y="612" font-size="12" font-style="italic" fill="#334">Ya</text>
+<polyline points="1260,585 1260,425" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="1268" y="520" font-size="12" font-style="italic" fill="#334">publish control/#</text>
+<polyline points="1050,665 1050,686" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1125.0" y="820.0" width="170" height="70" rx="8" fill="#fff" stroke="#334" stroke-width="2"/>
+<text x="1210" y="842.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">Terima status dari</text>
+<text x="1210" y="859.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">topik smoke / control</text>
+<text x="1210" y="876.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">(MQTT)</text>
+<polygon points="985,810.0 1060.0,855 985,900.0 910.0,855" fill="#fff3c4" stroke="#334" stroke-width="2"/>
+<text x="985" y="859.5" text-anchor="middle" font-size="13" font-weight="400" fill="#111">Status?</text>
+<rect x="665.0" y="760.0" width="190" height="50" rx="8" fill="#ffd9d9" stroke="#c00" stroke-width="2"/>
+<text x="760" y="781.4" text-anchor="middle" font-size="14" font-weight="400" fill="#111">BAHAYA: kipas ON +</text>
+<text x="760" y="798.4" text-anchor="middle" font-size="14" font-weight="400" fill="#111">sirine kontinu</text>
+<rect x="665.0" y="825.0" width="190" height="50" rx="8" fill="#fff1b8" stroke="#b80" stroke-width="2"/>
+<text x="760" y="846.4" text-anchor="middle" font-size="14" font-weight="400" fill="#111">WASPADA: sirine</text>
+<text x="760" y="863.4" text-anchor="middle" font-size="14" font-weight="400" fill="#111">putus-putus 300/1200 ms</text>
+<rect x="665.0" y="890.0" width="190" height="50" rx="8" fill="#d9f5de" stroke="#2a7" stroke-width="2"/>
+<text x="760" y="919.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">AMAN: kipas &amp; sirine OFF</text>
+<rect x="310.0" y="770.0" width="220" height="80" rx="8" fill="#fff" stroke="#c00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="420" y="797.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">FAIL-SAFE: MQTT putus > 15 s</text>
+<text x="420" y="814.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">&amp; status terakhir BAHAYA</text>
+<text x="420" y="831.9" text-anchor="middle" font-size="14" font-weight="400" fill="#111">→ kipas + sirine dikunci ON</text>
+<rect x="125.0" y="893.0" width="130" height="44" rx="22.0" fill="#222"/>
+<text x="190" y="920.2" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">SELESAI</text>
+<polyline points="1295,390 1480,390 1480,855 1295,855" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="1310" y="760" font-size="12" font-style="italic" fill="#334">status + perintah ke Device 2</text>
+<polyline points="1125,855 1060,855" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="910,843 855,785" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="910,855 855,850" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="910,867 855,915" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="665,785 640,800 530,810" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)" stroke-dasharray="7 5"/>
+<polyline points="665,915 255,915" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)"/>
+<text x="400" y="933" font-size="12" font-style="italic" fill="#334">kembali memantau</text>
+<polyline points="310,850 250,893" fill="none" stroke="#334" stroke-width="2" marker-end="url(#a)" stroke-dasharray="7 5"/>
+<text x="1590" y="987" text-anchor="end" font-size="11" fill="#667">Sumber: firmware Device 1/2, backend Node A, aplikasi Flutter</text>
+</svg>

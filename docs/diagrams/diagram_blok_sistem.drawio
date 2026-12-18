@@ -1,0 +1,96 @@
+<mxfile host="app.diagrams.net" agent="AeroGuard" version="24.0.0">
+  <diagram name="Diagram Blok Sistem" id="blok-sistem">
+    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="900" pageHeight="680" background="#ffffff">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Judul -->
+        <mxCell id="title" value="Diagram Blok Sistem AeroGuard" style="rounded=0;fillColor=#0a8f5a;strokeColor=none;fontColor=#ffffff;fontSize=24;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="260" y="20" width="380" height="50" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane label -->
+        <mxCell id="lane1h" value="Perangkat (ESP32)" style="rounded=0;fillColor=#0a8f5a;strokeColor=#ffffff;fontColor=#ffffff;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="180" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane2h" value="Server (Broker &amp; Backend)" style="rounded=0;fillColor=#2f6fd6;strokeColor=#ffffff;fontColor=#ffffff;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="240" width="180" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane3h" value="Database &amp; Backup" style="rounded=0;fillColor=#5b4fc4;strokeColor=#ffffff;fontColor=#ffffff;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="370" width="180" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane4h" value="Aplikasi &amp; Pengguna" style="rounded=0;fillColor=#d6453d;strokeColor=#ffffff;fontColor=#ffffff;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="40" y="500" width="180" height="130" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane body -->
+        <mxCell id="lane1" value="" style="rounded=0;fillColor=none;strokeColor=#9ca3af;" vertex="1" parent="1">
+          <mxGeometry x="220" y="110" width="660" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane2" value="" style="rounded=0;fillColor=none;strokeColor=#9ca3af;" vertex="1" parent="1">
+          <mxGeometry x="220" y="240" width="660" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane3" value="" style="rounded=0;fillColor=none;strokeColor=#9ca3af;" vertex="1" parent="1">
+          <mxGeometry x="220" y="370" width="660" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane4" value="" style="rounded=0;fillColor=none;strokeColor=#9ca3af;" vertex="1" parent="1">
+          <mxGeometry x="220" y="500" width="660" height="130" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane 1: perangkat -->
+        <mxCell id="dev1" value="Device 1&#xa;sensor MQ-2, flame, DHT22" style="rounded=1;fillColor=#d1f0e6;strokeColor=#0a8f5a;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="260" y="150" width="170" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="dev2" value="Device 2&#xa;aktuator kipas, sirine" style="rounded=1;fillColor=#d1f0e6;strokeColor=#0a8f5a;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="600" y="150" width="170" height="50" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane 2: server -->
+        <mxCell id="mqtt" value="Broker MQTT (EMQX)" style="rounded=1;fillColor=#c9dcfb;strokeColor=#2f6fd6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="260" y="275" width="170" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="be" value="Backend Node A&#xa;validasi &amp; simpan" style="rounded=1;fillColor=#c9dcfb;strokeColor=#2f6fd6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="480" y="275" width="170" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="valid" value="Valid?" style="rhombus;whiteSpace=wrap;fillColor=#c9dcfb;strokeColor=#2f6fd6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="690" y="270" width="110" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="fail" value="Abaikan" style="rounded=1;arcSize=50;fillColor=#d6453d;strokeColor=#d6453d;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="500" y="180" width="110" height="36" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane 3: database -->
+        <mxCell id="db" value="MySQL Node B&#xa;telemetry_logs · incident_events" style="rounded=1;fillColor=#dcd6fb;strokeColor=#5b4fc4;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="480" y="405" width="170" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="bak" value="Backup mysqldump&#xa;jam 02:00 · 7 hari" style="rounded=1;fillColor=#dcd6fb;strokeColor=#5b4fc4;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="690" y="405" width="170" height="60" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane 4: aplikasi -->
+        <mxCell id="app" value="Aplikasi Flutter&#xa;REST API + token JWT" style="rounded=1;fillColor=#fbd0cc;strokeColor=#d6453d;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="260" y="535" width="170" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="use" value="Lihat data (viewer)&#xa;kontrol kipas/sirine (admin)" style="rounded=1;fillColor=#fbd0cc;strokeColor=#d6453d;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="480" y="535" width="170" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="ok" value="Sukses" style="rounded=1;arcSize=50;fillColor=#0a8f5a;strokeColor=#0a8f5a;fontColor=#ffffff;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="700" y="545" width="110" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- Panah -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="dev1" target="mqtt"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="dev2" target="mqtt"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;dashed=1;" edge="1" parent="1" source="mqtt" target="dev2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="mqtt" target="be"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="be" target="valid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="valid" target="fail"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="valid" target="db"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="db" target="bak"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="app" target="use"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;endArrow=block;" edge="1" parent="1" source="use" target="ok"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

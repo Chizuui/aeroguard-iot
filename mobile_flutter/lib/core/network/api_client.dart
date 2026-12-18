@@ -15,7 +15,17 @@ class ApiClient {
     connectTimeout: const Duration(seconds: 6),
     receiveTimeout: const Duration(seconds: 10),
     headers: {'User-Agent': 'Flutter/AeroGuard'},
-  ));
+  )) {
+    // 401 pada permintaan bertoken = sesi habis. Satu tempat untuk semua endpoint,
+    // supaya aplikasi kembali ke login alih-alih diam dengan token basi.
+    _dio.interceptors.add(InterceptorsWrapper(onError: (e, handler) {
+      if (e.response?.statusCode == 401 && _token != null) onUnauthorized?.call();
+      handler.next(e);
+    }));
+  }
+
+  /// Dipanggil saat server menolak token (kedaluwarsa / akun dinonaktifkan).
+  Future<void> Function()? onUnauthorized;
 
   final Dio _dio;
   String _baseUrl = AppConfig.defaultRestUrl;
@@ -33,6 +43,9 @@ class ApiClient {
       ..receiveTimeout = const Duration(seconds: 10);
   }
 
+  /// Token login saat ini; juga dipakai sebagai password MQTT (broker memverifikasi JWT yang sama).
+  String? get token => _token;
+
   void clearToken() => _token = null;
 
   void setToken(String token) => _token = token;
@@ -41,25 +54,58 @@ class ApiClient {
         headers: {if (_token != null) 'Authorization': 'Bearer $_token'},
       );
 
-  /// Tukar Firebase ID token menjadi sesi backend.
-  /// Token dipakai langsung sebagai Bearer pada request berikutnya.
-  Future<({String token, String name, String role})> exchangeFirebaseToken(
-    String idToken,
-  ) async {
+  /// Ambil profil pemilik token aktif (dipakai saat memulihkan sesi).
+  Future<({String name, String role})> me() async {
     try {
-      final res = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/auth/login',
-        data: {'idToken': idToken},
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/auth/me',
+        options: _authOptions,
       );
       final data = res.data ?? const {};
-      final token = '${data['token'] ?? ''}';
-      if (token.isEmpty) throw const ApiException('Token tidak diterima dari server');
-      _token = token;
-      final user = data['user'] as Map<String, dynamic>?;
       return (
-        token: token,
-        name: '${user?['name'] ?? 'Teknisi'}',
-        role: '${user?['role'] ?? 'viewer'}',
+        name: '${data['name'] ?? 'Teknisi'}',
+        role: '${data['role'] ?? 'viewer'}',
+      );
+    } on DioException catch (e) {
+      throw ApiException(_message(e));
+    }
+  }
+
+  /// Daftar akun (khusus admin) dan ubah role.
+  Future<List<Map<String, dynamic>>> adminUsers() async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/admin/users',
+        options: _authOptions,
+      );
+      final list = (res.data?['users'] as List?) ?? const [];
+      return list.whereType<Map<String, dynamic>>().toList();
+    } on DioException catch (e) {
+      throw ApiException(_message(e));
+    }
+  }
+
+  Future<void> setUserRole(String uid, String role) async {
+    try {
+      await _dio.patch(
+        '/api/v1/admin/users/$uid/role',
+        data: {'role': role},
+        options: _authOptions,
+      );
+    } on DioException catch (e) {
+      throw ApiException(_message(e));
+    }
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _dio.post(
+        '/api/v1/auth/password',
+        data: {'current_password': currentPassword, 'new_password': newPassword},
+        options: _authOptions,
       );
     } on DioException catch (e) {
       throw ApiException(_message(e));
@@ -199,6 +245,12 @@ String prettyTime(DateTime time) {
   final hh = time.hour.toString().padLeft(2, '0');
   final mm = time.minute.toString().padLeft(2, '0');
   return '$hh:$mm';
+}
+
+/// Label sumbu waktu grafik: jam bila rentang data <= 1 hari, tanggal bila lebih.
+String axisTimeLabel(DateTime time, Duration span) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return span > const Duration(days: 1) ? '${time.day} ${months[time.month - 1]}' : prettyTime(time);
 }
 
 String prettyDateTime(DateTime time) {

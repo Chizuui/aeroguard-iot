@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Segoe UI, Arial, sans-serif">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d9f2"/></linearGradient><radialGradient id="bg" cx="0.5" cy="0.5" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6e6e6"/></radialGradient><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker></defs>
+<rect width="1280" height="720" fill="url(#bg)"/>
+<text x="60" y="62" font-size="36" fill="#111">Alur Sistem AeroGuard</text>
+<rect x="560" y="75" width="160" height="40" rx="20" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="640" y="101" text-anchor="middle" font-size="17" font-weight="700" fill="#111">MULAI</text>
+<polyline points="640,115 640,136" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<polygon points="493.0,136 823.0,136 787.0,184 457.0,184" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="640" y="166" text-anchor="middle" font-size="17" font-weight="400" fill="#111">Sensor membaca asap, api, suhu</text>
+<polyline points="640,184 640,201" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<rect x="475.0" y="201" width="330" height="48" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="640" y="231" text-anchor="middle" font-size="17" font-weight="400" fill="#111">ESP32 menentukan status</text>
+<polyline points="640,249 640,266" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<rect x="460.0" y="266" width="360" height="48" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="640" y="296" text-anchor="middle" font-size="17" font-weight="400" fill="#111">Data dikirim lewat MQTT ke cloud</text>
+<polyline points="640,314 640,332" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<polygon points="640,332 760,380 640,428 520,380" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="640" y="386" text-anchor="middle" font-size="16" font-weight="400" fill="#111">Status bahaya?</text>
+<text x="510" y="366" text-anchor="end" font-size="20" fill="#111">Tidak</text>
+<text x="770" y="366" font-size="20" fill="#111">Ya</text>
+<polyline points="520,380 340,380 340,456" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<polyline points="760,380 940,380 940,456" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<rect x="190.0" y="456" width="300" height="48" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="340" y="486" text-anchor="middle" font-size="17" font-weight="400" fill="#111">Status AMAN, terus memantau</text>
+<rect x="780.0" y="456" width="320" height="48" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="940" y="486" text-anchor="middle" font-size="17" font-weight="400" fill="#111">Kipas + sirine nyala, notifikasi</text>
+<polyline points="340,504 340,535 940,535 940,504" fill="none" stroke="#444" stroke-width="2.5"/>
+<polyline points="640,535 640,554" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<rect x="460.0" y="554" width="360" height="48" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="640" y="584" text-anchor="middle" font-size="17" font-weight="400" fill="#111">Aplikasi menampilkan di dashboard</text>
+<polyline points="640,602 640,630" fill="none" stroke="#444" stroke-width="2.5" marker-end="url(#m)"/>
+<rect x="560" y="630" width="160" height="40" rx="20" fill="url(#g)" stroke="#3d6aa5" stroke-width="2.5"/>
+<text x="640" y="656" text-anchor="middle" font-size="17" font-weight="700" fill="#111">SELESAI</text>
+</svg>

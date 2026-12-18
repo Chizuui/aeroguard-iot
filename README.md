@@ -1,871 +1,575 @@
-# AeroGuard — Platform Keamanan Kebakaran & Asap berbasis IoT
+# AeroGuard IoT
 
-Sistem deteksi dini kebakaran untuk ruangan tertutup (lab, gudang, kantin) yang
-menggabungkan **perangkat tepi ESP32**, **backend terdistribusi berbasis Docker**,
-**broker MQTT**, **aplikasi Flutter**, dan **dashboard monitoring web**.
+Sistem deteksi dini kebakaran dan evakuasi asap otomatis berbasis **Multi-Node IoT** menggunakan protokol **MQTT**
+(proyek PBL Semester 3, Teknik Komputer, Politeknik Negeri Jember).
 
-Status: **berjalan di production** (`<server-ip>`, domain `*.chizuui.com`).
-Untuk ringkasan serah-terima teknis, baca `AGENTS.md`.
-
----
+Dua perangkat ESP32 (sensor dan aktuator) mengirim data lewat MQTT ke broker EMQX. Backend Express menyimpan data
+ke MySQL dan menyediakan REST API. Aplikasi Flutter (Android dan web dari satu kode) menampilkan data real-time,
+riwayat, dan mengendalikan kipas serta sirine.
 
 ## Daftar isi
 
-1. [Apa yang dibangun](#1-apa-yang-dibangun)
-2. [Arsitektur](#2-arsitektur)
-3. [Struktur folder lengkap](#3-struktur-folder-lengkap)
-4. [Kontrak MQTT](#4-kontrak-mqtt)
-5. [REST API](#5-rest-api)
-6. [Autentikasi & role](#6-autentikasi--role)
-7. [Wiring hardware](#7-wiring-hardware)
-8. [Cara menjalankan — backend (Docker)](#8-cara-menjalankan--backend-docker)
-9. [Cara menjalankan — firmware ESP32](#9-cara-menjalankan--firmware-esp32)
-10. [Cara menjalankan — aplikasi Flutter](#10-cara-menjalankan--aplikasi-flutter)
-11. [Cara menjalankan — dashboard web](#11-cara-menjalankan--dashboard-web)
-12. [Data dummy untuk demo](#12-data-dummy-untuk-demo)
-13. [Tunnel & domain publik](#13-tunnel--domain-publik)
-14. [Database & backup](#14-database--backup)
-15. [Auto-update APK](#15-auto-update-apk)
-16. [Status implementasi](#16-status-implementasi)
-17. [Troubleshooting](#17-troubleshooting)
+1. [Arsitektur](#arsitektur)
+2. [Struktur repositori](#struktur-repositori)
+3. [Setup cloud (backend, database, broker)](#1-setup-cloud)
+4. [Uji REST API: register, login, dan lainnya](#2-uji-rest-api)
+5. [Setup hardware (ESP32)](#3-setup-hardware)
+6. [Aplikasi Flutter](#4-aplikasi-flutter)
+7. [Uji tanpa perangkat (simulator)](#5-uji-tanpa-perangkat)
+8. [Troubleshooting](#troubleshooting)
 
----
+## Arsitektur
 
-## 1. Apa yang dibangun
-
-Ruangan dipantau oleh dua perangkat:
-
-- **Node 1 (sensor)** — membaca asap (MQ-2), gas (MQ-135), suhu & kelembapan
-  (DHT22). Menilai sendiri kondisi ruangan jadi `AMAN` / `WASPADA` / `BAHAYA`
-  dan menyalakan LED RGB sebagai indikator lokal. Mengirim data tiap 2 detik.
-- **Node 2 (aktuator)** — menerima perintah dari MQTT untuk menyalakan kipas
-  pembuangan dan sirine, plus melaporkan suhu/kelembapan tiap 3 detik. Punya
-  *fail-safe*: bila koneksi putus lebih dari 15 detik dan suhu > 50 °C, sirine
-  dinyalakan mandiri.
-
-Data mengalir ke broker, lalu disiarkan ke tiga konsumen sekaligus: **backend**
-(menyimpan ke PostgreSQL), **aplikasi mobile**, dan **dashboard web**. Riwayat
-dan ekspor CSV selalu diambil dari database lewat REST API, bukan dari MQTT.
-
----
-
-## 2. Arsitektur
-
-```mermaid
-graph LR
-    subgraph EDGE["Perangkat tepi"]
-        N1["Node 1<br/>ESP32 + MQ-2 + MQ-135 + DHT22<br/>LED RGB"]
-        N2["Node 2<br/>ESP32 + DHT22<br/>relay kipas · relay pompa · buzzer"]
-    end
-
-    subgraph VM["VM Azure <server-ip> · Docker"]
-        BROKER["Node C<br/>EMQX 5.8.5<br/>1883 · 8083 · 18083"]
-        API["Node A<br/>Express + TypeScript<br/>:3000"]
-        DB[("Node B<br/>PostgreSQL 15<br/>:5432")]
-        BAK["Backup service<br/>pg_dump 02:00"]
-        WEB["Apache :80<br/>dashboard + APK"]
-    end
-
-    subgraph CLIENT["Klien"]
-        APP["Aplikasi Flutter<br/>Android"]
-        DASH["Dashboard Web<br/>panel.chizuui.com"]
-    end
-
-    N1 -->|"publish smoke + status"| BROKER
-    N2 -->|"publish climate"| BROKER
-    BROKER -->|"perintah fan/siren"| N2
-    BROKER -->|"subscribe"| API
-    BROKER -->|"WSS"| DASH
-    BROKER -->|"TCP"| APP
-    API -->|"INSERT"| DB
-    DB -->|"dump harian"| BAK
-    APP -->|"REST: riwayat, CSV"| API
-    DASH -->|"REST: riwayat, CSV, admin"| API
-    WEB -->|"sajikan UI"| DASH
+```
+ Device 1 (ESP32)                         Device 2 (ESP32)
+ MQ-2 · Flame Sensor · DHT22              Relay kipas · Buzzer sirine
+ LED merah / kuning / hijau
+        │ publish smoke (2 s), climate (3 s)      ▲ perintah kipas / sirine
+        ▼                                         │
+ ┌───────────────────────────  Broker MQTT EMQX  ───────────────────────────┐
+ └───────────────┬──────────────────────────────────────────┬───────────────┘
+                 ▼                                          ▼
+   nginx load balancer :3000                       Aplikasi Flutter / Web
+     ├─ backend-rest-1, backend-rest-2 (REST)      (MQTT WebSocket + REST)
+     └─ backend-ingest (subscriber MQTT, analitik, push, backup)
+                 ▼
+      MySQL 8.0 (Node B)  ──►  Backup harian mysqldump (02:00 UTC, simpan 7 hari)
 ```
 
-Alur singkat:
+Status dihitung **di ESP32** (edge): `AMAN`, `WASPADA`, `BAHAYA`, ditambah `SENSOR_ERROR` bila sensor lepas/rusak.
+Bila MQTT terputus lebih dari 15 detik saat status terakhir `BAHAYA`, Device 2 mengunci kipas dan sirine menyala
+(**fail-safe lokal**).
 
-| Kejadian | Jalur |
+Fitur utama:
+
+- Deteksi asap/LPG (MQ-2), api (Flame Sensor), suhu dan kelembapan (DHT22) dengan auto-baseline dan moving average.
+- Evakuasi otomatis: kipas exhaust dan sirine (putus-putus saat WASPADA, kontinu saat BAHAYA).
+- Aplikasi Android dan web: dashboard real-time, grafik riwayat, ekspor CSV, tombol SOS, mode gelap,
+  login sidik jari (Android), pembaruan aplikasi otomatis (OTA), tab Admin (kelola pengguna, backup & restore).
+- Login sendiri (JWT HS256, kata sandi bcrypt) dengan peran **admin** (kontrol perangkat) dan **viewer** (hanya lihat).
+- Autentikasi dan otorisasi MQTT per peran (lihat `docs/MQTT_CONTRACT.md` bagian 6).
+
+## Struktur repositori
+
+| Folder | Isi |
 |---|---|
-| Sensor membaca | ESP32 → MQTT broker → backend, aplikasi, dashboard (bersamaan) |
-| Simpan riwayat | backend → PostgreSQL |
-| Buka grafik riwayat | dashboard/aplikasi → REST `/telemetry/history` → PostgreSQL |
-| Ekspor CSV | dashboard/aplikasi → REST `/telemetry/export-csv` |
-| Kontrol kipas/sirine | dashboard/aplikasi → REST `/devices/*` → backend → MQTT → Node 2 |
-| Backup | cron 02:00 → `pg_dump` → volume `backup_volume` |
+| `cloud/` | `docker-compose.yml`, backend `node-a-backend`, database `node-b-database`, backup `node-c-mqtt-backup`, load balancer `nginx/`, skrip `deploy/` |
+| `hardware/device_1` | Firmware Device 1 (sensor) dan sketsa kalibrasi |
+| `hardware/device_2` | Firmware Device 2 (aktuator) |
+| `hardware/kicad_pcb`, `casing_cad` | PCB Device 1 dan 2 (KiCad 9) dan spesifikasi casing |
+| `mobile_flutter/` | Aplikasi Flutter (`lib/main.dart`) dan dashboard web (`lib/dashboard_web/main.dart`) |
+| `docs/` | Kontrak MQTT, checklist demo, diagram draw.io/SVG, modul belajar backend |
+| `HANDOFF.md` | Dokumentasi teknis lengkap dan runbook operasional |
 
 ---
 
-## 3. Struktur folder lengkap
+## 1. Setup cloud
 
-```text
-aeroguard-iot/
-│
-├── README.md                     ← dokumen ini
-├── AGENTS.md                     ← ringkasan serah-terima teknis
-├── firebase.json                 ← konfigurasi Firebase project
-├── .firebaserc                   ← project default: aeroguard-iot-pbl
-│
-├── cloud/                        ── INFRASTRUKTUR (Docker)
-│   ├── docker-compose.yml        ← stack aktif: Node A/B/C, backup, tunnel
-│   ├── .env.example              ← template kredensial (salin jadi .env)
-│   ├── firebase-service-account.example.json
-│   │
-│   ├── node-a-backend/           ── Node A · REST API + MQTT ingest
-│   │   ├── Dockerfile            ← multi-stage: build TS → runtime node
-│   │   ├── package.json
-│   │   ├── tsconfig.json
-│   │   ├── version.json          ← versi + changelog untuk auto-update APK
-│   │   └── src/
-│   │       ├── index.ts          ← entry point, routing, MQTT subscriber
-│   │       ├── db.ts             ← connection pool PostgreSQL
-│   │       ├── swagger.ts        ← definisi OpenAPI
-│   │       ├── auth/
-│   │       │   └── firebase.ts   ← verifikasi ID token + baca role
-│   │       ├── controllers/
-│   │       │   ├── auth.controller.ts        ← login, requireAuth, requireRole
-│   │       │   ├── telemetry.controller.ts   ← latest, history, summary, CSV
-│   │       │   ├── app.controller.ts         ← versi & download APK
-│   │       │   └── admin.controller.ts       ← daftar user, ubah role
-│   │       └── services/
-│   │           ├── analytics.service.ts      ← moving average, rate-of-rise
-│   │           └── fcm.service.ts            ← push notifikasi (opsional)
-│   │
-│   ├── node-b-database/
-│   │   └── init.sql              ← skema telemetry_logs & incident_events
-│   │
-│   ├── node-c-mqtt-backup/       ── Node C · broker lama + backup
-│   │   ├── mosquitto/config/mosquitto.conf   ← konfigurasi Mosquitto (cadangan)
-│   │   └── backup-service/
-│   │       ├── Dockerfile
-│   │       ├── backup_cron.sh    ← pg_dump harian 02:00, retensi 7 hari
-│   │       └── restore.sh        ← pemulihan dari file .sql.gz
-│   │
-│   ├── portainer/
-│   │   └── docker-compose.yml    ← GUI kelola Docker (dipisah dari stack utama)
-│   │
-│   ├── tunnel/
-│   │   ├── config.yml            ← contoh Cloudflare Tunnel (locally-managed)
-│   │   └── ngrok.yml             ← contoh ngrok (sudah pensiun)
-│   │
-│   ├── deploy/                   ── skrip bantu
-│   │   ├── simulate_sensors.py   ← simulator sensor untuk demo
-│   │   ├── set_custom_claims.mjs ← CLI ubah role via service account
-│   │   ├── verify_stack.sh       ← smoke test stack
-│   │   ├── setup_ssh_key.sh
-│   │   ├── package.json
-│   │   └── package-lock.json
-│   │
-│   └── distributed/              ── varian multi-VM (arsip, tidak dipakai)
-│       ├── vm1-backend/
-│       ├── vm2-database/
-│       └── vm3-broker-backup/
-│
-├── hardware/                     ── PERANGKAT TEPI
-│   ├── node1_esp32_sensor/
-│   │   ├── platformio.ini        ← board esp32dev, lib PubSubClient + ArduinoJson
-│   │   └── src/main.cpp          ← baca MQ-2/MQ-135, klasifikasi, publish
-│   │
-│   ├── node2_esp32_actuator/
-│   │   ├── platformio.ini        ← board esp32dev, + DHT sensor library
-│   │   └── src/main.cpp          ← DHT22, relay kipas, relay pompa, buzzer
-│   │
-│   ├── wokwi_full_system/
-│   │   ├── sketch.ino            ← simulasi gabungan kedua node
-│   │   └── diagram.json
-│   │
-│   ├── pcb/
-│   │   ├── README_PCB.md         ← panduan desain PCB
-│   │   ├── generate_schematic.py
-│   │   └── schematic_pinout.png
-│   │
-│   ├── kicad_pcb/                ← proyek KiCad (.kicad_pcb, .kicad_sch, gerber)
-│   │   └── 3dmodels/
-│   │
-│   └── casing_cad/
-│       └── README_CASING.md      ← parameter cetak 3D (PETG, infill, toleransi)
-│
-├── mobile_flutter/               ── APLIKASI (Android + Web)
-│   ├── pubspec.yaml
-│   ├── analysis_options.yaml
-│   ├── android/                  ← konfigurasi Android (google-services.json)
-│   ├── web/                      ← template web bawaan Flutter
-│   ├── web_dashboard/
-│   │   ├── index.html            ← template dashboard (dipakai saat build)
-│   │   └── app/index.html        ← halaman kecil untuk mengambil token akses
-│   └── lib/
-│       ├── main.dart             ← ENTRY POINT APLIKASI MOBILE
-│       ├── dashboard_web/
-│       │   └── main.dart         ← ENTRY POINT DASHBOARD WEB (terpisah)
-│       ├── core/
-│       │   ├── auth/auth_service.dart        ← Firebase Auth + Google Sign-In
-│       │   ├── config/
-│       │   │   ├── app_config.dart           ← host/port/topik/threshold
-│       │   │   └── firebase_options.dart
-│       │   ├── models/telemetry.dart
-│       │   ├── network/
-│       │   │   ├── api_client.dart           ← REST ke Node A
-│       │   │   ├── mqtt_service.dart         ← subscribe & publish MQTT
-│       │   │   ├── mqtt_client_factory.dart
-│       │   │   ├── mqtt_client_factory_io.dart    ← Android: TCP/WS
-│       │   │   └── mqtt_client_factory_web.dart   ← Web: WebSocket /mqtt
-│       │   ├── services/
-│       │   │   ├── notification_service.dart
-│       │   │   └── local_storage.dart
-│       │   ├── state/
-│       │   │   ├── app_state.dart            ← satu sumber kebenaran
-│       │   │   └── app_scope.dart
-│       │   └── theme/aeroguard_theme.dart    ← Material 3 + warna keselamatan
-│       ├── features/
-│       │   ├── dashboard/                    ← gauge asap, CO, suhu, ringkasan
-│       │   ├── history/                      ← grafik riwayat + ekspor CSV
-│       │   ├── alert/                        ← SOS & peringatan
-│       │   ├── floorplan_3d/                 ← denah isometrik 2.5D
-│       │   ├── profile/
-│       │   ├── settings_mqtt/                ← atur broker & REST URL
-│       │   ├── auth/presentation/login_screen.dart
-│       │   └── main_navigation_scaffold.dart
-│       └── shared/widgets/                   ← komponen UI bersama
-│
-├── docs/                         ── DOKUMENTASI
-│   ├── SETUP_VM.md               ← langkah install VM/VPS dari nol
-│   ├── MQTT_CONTRACT.md          ← sumber kebenaran topik & payload
-│   ├── AUTH_FIREBASE.md          ← setup Firebase & role
-│   ├── DEMO_CHECKLIST.md         ← urutan demo saat sidang
-│   ├── WOKWI_SIMULATION.md
-│   ├── AeroGuard_Alur_Kerja_Aplikasi.docx
-│   ├── AeroGuard_Alur_Kerja_Simple_Diagrams.docx
-│   ├── AeroGuard_Komunikasi_App_ke_Server.docx
-│   └── diagrams/
-│       ├── README_DRAWIO.md
-│       ├── PENJELASAN_ARSITEKTUR_SIMPLE.md
-│       ├── aeroguard_final.drawio            ← alur sistem final
-│       ├── aeroguard_arsitektur.drawio
-│       ├── aeroguard_dfd.drawio
-│       ├── aeroguard_use_case.drawio
-│       ├── aeroguard_simple_arsitektur.drawio
-│       ├── aeroguard_simple_arsitektur_LENGKAP.drawio
-│       ├── aeroguard_simple_arsitektur_revisi_1.drawio
-│       └── aeroguard_simple_dfd.drawio
-│
-├── web_dashboard/
-│   └── index.html                ← sisa versi lama (HTML/CSS/JS murni, tidak dipakai)
-│
-├── Wokwi/                        ── proyek Wokwi per perangkat
-│   ├── Device 1 AeroGuard/
-│   └── Device 2 AeroGuard/
-│
-├── 3d_model/                     ← model Blender & glTF denah ruangan
-│   ├── concept 1.blend
-│   ├── comcept 2.blend
-│   └── floorplan_room.glb
-│
-└── mcp-servers/
-    └── kicad-mcp/                ← tooling MCP untuk KiCad (tidak terkait runtime)
+### Prasyarat
+
+- Server Linux (atau Windows dengan Docker Desktop) yang sudah terpasang **Docker** dan **Docker Compose v2**.
+- Port terbuka: `3000` (REST API), `1883` (MQTT TCP), `8083` (MQTT WebSocket), `18083` (dashboard EMQX),
+  MySQL `3306` dan phpMyAdmin `8081` sengaja hanya terikat ke `127.0.0.1` (akses lewat SSH tunnel).
+- Python 3 (tanpa library tambahan) untuk skrip `deploy/setup_mqtt_auth.py`.
+
+### Langkah
+
+```bash
+git clone <url-repo> aeroguard-iot
+cd aeroguard-iot/cloud
+
+# 1. Buat file konfigurasi rahasia
+cp .env.example .env
+nano .env            # isi semua nilai ISI_..., lalu:
+chmod 600 .env
 ```
 
+Isi minimal `.env`:
+
+| Variabel | Keterangan |
+|---|---|
+| `DB_USER`, `DB_PASS`, `DB_NAME` | Akun MySQL. `DB_PASS` juga menjadi password root MySQL. |
+| `JWT_SECRET` | String acak **minimal 16 karakter**. Kurang dari itu backend menolak login. |
+| `JWT_TTL_HOURS` | Masa berlaku token (bawaan 168 jam = 7 hari). |
+| `ADMIN_EMAILS` | Email (pisah koma) yang otomatis menjadi **admin** saat mendaftar. Email lain menjadi **viewer**. |
+| `EMQX_DASH_USER`, `EMQX_DASH_PASS` | Login dashboard EMQX di port 18083. |
+| `MQTT_BACKEND_PASS`, `MQTT_SENSOR_PASS`, `MQTT_ACTUATOR_PASS` | Password akun MQTT untuk backend, Device 1, Device 2. |
+
+Gunakan huruf dan angka saja untuk password (hindari `$ # " ' \` `).
+
+```bash
+# 2. Build dan jalankan stack
+docker compose build backend-ingest
+docker compose up -d
+
+# 3. Cek semua container berjalan
+docker compose ps
+
+# 4. Cek kesehatan backend
+curl http://localhost:3000/api/v1/health
+
+# 5. (Setelah firmware dan aplikasi siap) aktifkan login MQTT di EMQX
+python3 deploy/setup_mqtt_auth.py
+
+# 6. (Opsional) verifikasi seluruh stack
+bash deploy/verify_stack.sh
+```
+
+Catatan:
+
+- `mosquitto-legacy` (broker cadangan) dan `cloudflared-tunnel` ada di file tetapi memakai `profiles`,
+  jadi tidak ikut `docker compose up -d`. Jalankan dengan `--profile legacy` / `--profile tunnel` bila perlu.
+- Tabel database dibuat otomatis dari `node-b-database/init.sql` dan `001_users.sql` saat volume MySQL
+  pertama kali dibuat. Bila volume sudah ada, skrip ini tidak dijalankan ulang.
+- Push notification butuh `cloud/firebase-service-account.json`. Tanpa file itu backend tetap jalan,
+  hanya `push: disabled` di health.
+- `.env` dan `firebase-service-account.json` sudah di `.gitignore`. Jangan di-commit.
+
+Alamat setelah stack berjalan:
+
+| Layanan | URL |
+|---|---|
+| REST API | `http://<host>:3000/api/v1/...` |
+| Swagger UI (uji API lewat browser) | `http://<host>:3000/docs` |
+| Dashboard EMQX | `http://<host>:18083` |
+| phpMyAdmin (auto-login) | `ssh -N -L 8081:localhost:8081 <user>@<host>`, lalu `http://localhost:8081` |
+| MySQL (HeidiSQL/DBeaver) | koneksi **SSH tunnel** ke `<host>`, lalu `127.0.0.1:3306` |
+
 ---
 
-## 4. Kontrak MQTT
+## 2. Uji REST API
 
-Sumber kebenaran lengkap: `docs/MQTT_CONTRACT.md`.
+Semua contoh memakai `BASE=http://localhost:3000`. Ganti dengan IP server atau domain publik bila menguji dari luar.
 
-| Topik | Arah | Frekuensi |
-|---|---|---|
-| `aeroguard/room/smoke` | Node 1 → broker | 2 detik |
-| `aeroguard/room/climate` | Node 2 → broker | 3 detik |
-| `aeroguard/room/control/fan` | app/backend → Node 2 | sesuai perintah |
-| `aeroguard/room/control/siren` | app/backend → Node 2 | sesuai perintah |
-| `aeroguard/room/status` | Node 2 (LWT) | saat connect/disconnect |
+Cara paling mudah tanpa terminal: buka **`http://<host>:3000/docs`** (Swagger UI), pilih endpoint,
+klik **Try it out**, isi body, lalu **Execute**. Untuk endpoint yang butuh login, klik **Authorize** dan tempel token.
 
-Contoh payload:
+Di bawah ini contoh dengan `curl` (Linux/macOS/Git Bash) dan PowerShell.
+
+### Format umum
+
+- Body request dan respons berupa JSON.
+- Endpoint yang butuh login memakai header `Authorization: Bearer <token>`.
+- Error selalu berbentuk `{ "message": "..." }` (endpoint telemetri memakai `{ "error": "..." }`).
+
+| Kode | Arti |
+|---|---|
+| 200 / 201 | Berhasil (201 untuk data baru dibuat) |
+| 400 | Input tidak valid (email salah format, password lemah, dll.) |
+| 401 | Belum login, token salah/kedaluwarsa, atau email/password salah |
+| 403 | Login berhasil tetapi peran tidak cukup (viewer mengakses endpoint admin), atau akun dinonaktifkan |
+| 409 | Konflik (email sudah terdaftar, proses backup lain sedang berjalan) |
+| 500 | Kesalahan server/database |
+
+### 2.1 Health check (publik)
+
+```bash
+curl $BASE/api/v1/health
+```
 
 ```json
-// aeroguard/room/smoke
-{"node_id":"ESP32-SENS-01","smoke_adc":142,"co_adc":38,"status":"AMAN",
- "preheated":true,"uptime_sec":1240,"timestamp":1729420000}
-
-// aeroguard/room/climate
-{"node_id":"ESP32-ACT-01","temperature":28.4,"humidity":62.0,
- "fan_state":false,"siren_state":false,"timestamp":1729420000}
-
-// aeroguard/room/control/fan
-{"target":"exhaust_fan","action":"ON","source":"flutter_admin"}
-
-// aeroguard/room/control/siren
-{"action":"TEST","duration_sec":3}
+{ "status": "ok", "database": "up", "mqtt": "connected", "push": "enabled", "uptime_sec": 3600 }
 ```
 
-Ambang status (dihitung di firmware, bukan di server):
+`status` menjadi `degraded` bila database tidak bisa dihubungi.
 
-| Besaran | WASPADA | BAHAYA |
-|---|---:|---:|
-| MQ-2 asap | ≥ 200 ADC | ≥ 300 ADC |
-| MQ-135 gas | ≥ 100 ADC | ≥ 200 ADC |
-| Suhu | ≥ 35 °C | ≥ 50 °C |
+### 2.2 Register
 
-Port broker: **1883** TCP, **8083** WebSocket dengan path **`/mqtt`**, **8084** WSS.
-Path `/mqtt` wajib sama di Mosquitto maupun EMQX — jangan diubah.
-
----
-
-## 5. REST API
-
-Base: `https://api.chizuui.com` (production) atau `http://<server-ip>:3000`.
-Dokumentasi interaktif: `/docs`.
-
-| Method | Path | Auth | Keterangan |
-|---|---|---|---|
-| GET | `/api/v1/health` | publik | status DB, MQTT, uptime |
-| GET | `/api/v1/app/version` | publik | versi + changelog + URL APK |
-| GET | `/api/v1/app/download` | publik | stream berkas APK |
-| POST | `/api/v1/auth/login` | publik | tukar Firebase ID token |
-| GET | `/api/v1/auth/me` | Bearer | profil + role dari token |
-| GET | `/api/v1/telemetry/latest` | Bearer | satu baris terbaru |
-| GET | `/api/v1/telemetry/history` | Bearer | `?range=24h&limit=300` |
-| GET | `/api/v1/telemetry/summary` | Bearer | puncak, rata-rata, insiden |
-| GET | `/api/v1/telemetry/export-csv` | Bearer | `?range=24h` → `text/csv` |
-| GET | `/api/v1/admin/users` | Bearer + admin | daftar akun Firebase |
-| PATCH | `/api/v1/admin/users/:uid/role` | Bearer + admin | ubah role |
-| POST | `/api/v1/devices/fan` | Bearer + admin | `{action: ON\|OFF\|AUTO}` |
-| POST | `/api/v1/devices/siren` | Bearer + admin | `{action: TEST, duration_sec}` |
-
-Nilai `range`: `1h`, `6h`, `24h`, `7d`, `30d`.
-
-Contoh cepat:
+Aturan: email valid, password **minimal 8 karakter dan memuat huruf serta angka**. `name` opsional
+(bila kosong diambil dari bagian depan email).
 
 ```bash
-curl https://api.chizuui.com/api/v1/health
-curl "https://api.chizuui.com/api/v1/telemetry/history?range=24h&limit=10" \
-     -H "Authorization: Bearer <ID_TOKEN>"
+curl -X POST $BASE/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"budi@contoh.com","password":"rahasia123","name":"Budi"}'
 ```
 
----
+PowerShell:
 
-## 6. Autentikasi & role
-
-Firebase project **`aeroguard-iot-pbl`**. Provider: email/password dan Google.
-
-```mermaid
-sequenceDiagram
-    participant U as Pengguna
-    participant F as Firebase Auth
-    participant A as Node A
-    U->>F: login (email/password atau Google)
-    F-->>U: ID token JWT (±1 jam)
-    U->>A: POST /auth/login {idToken}
-    A->>F: verifikasi tanda tangan (firebase-admin)
-    A-->>U: profil + role (admin/viewer)
-    U->>A: request berikutnya (Bearer token)
+```powershell
+$BASE = "http://localhost:3000"
+Invoke-RestMethod -Method Post -Uri "$BASE/api/v1/auth/register" -ContentType "application/json" `
+  -Body '{"email":"budi@contoh.com","password":"rahasia123","name":"Budi"}'
 ```
 
-Urutan penentuan role:
+Respons sukses (`201 Created`):
 
-1. Custom claim `role === 'admin'` di token → **admin**
-2. Email terdaftar di env `ADMIN_EMAILS` → **admin**
-3. Selain itu → **viewer** (default aman, hanya baca)
-
-Role diubah lewat tombol **Kelola user** di dashboard web (hanya tampil untuk
-akun admin). Pengguna harus logout/login ulang karena token lama masih membawa
-claim lama.
-
-Prasyarat untuk mengelola role: file service account Firebase di
-`cloud/firebase-service-account.json` (unduh dari Firebase Console → Project
-settings → Service accounts → Generate new private key). File ini sudah ada di
-`.gitignore` — **jangan pernah di-commit**.
-
----
-
-## 7. Wiring hardware
-
-**Node 1 — ESP32 WROOM-32D 38-pin (sensor)**
-
-| Komponen | Pin modul | GPIO |
-|---|---|---|
-| MQ-2 (asap) | AOUT | **34** (ADC1), pembagi 10k/10k |
-| MQ-135 (gas/CO) | AOUT | **35** (ADC1), pembagi 10k/10k |
-| DHT22 | DATA | **4** (pull-up 10k) |
-| RGB LED | R / G / B | **25 / 26 / 27** (220 Ω) |
-
-**Node 2 — ESP32 WROOM-32D 38-pin (aktuator)**
-
-| Komponen | Pin modul | GPIO |
-|---|---|---|
-| DHT22 | DATA | **4** (pull-up 10k) |
-| Relay kipas | IN | **5** (modul active-LOW) |
-| Relay pompa | IN | **18** |
-| Buzzer aktif | + | **16** |
-
-> **Peringatan daya:** heater MQ-2/MQ-135 dan koil relay **wajib** memakai
-> adaptor 5 V 2 A terpisah dengan GND bersama. Jangan mengambil daya dari pin
-> 5 V USB MCU — brownout dan pembacaan ADC melayang.
-
-Detail: `hardware/pcb/README_PCB.md`, `hardware/casing_cad/README_CASING.md`.
-
----
-
-## 8. Cara menjalankan — backend (Docker)
-
-### 8.1 Prasyarat VM
-
-Ubuntu 22.04/24.04, minimal 2 GB RAM, 20 GB disk. Apache2 untuk web statis.
-
-```bash
-# Docker Engine + Compose plugin
-sudo apt-get update
-sudo apt-get install -y ca-certificates curl gnupg lsb-release
-sudo install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
-  | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-sudo chmod a+r /etc/apt/keyrings/docker.gpg
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
-https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" \
-  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-sudo apt-get update
-sudo apt-get install -y docker-ce docker-ce-cli containerd.io \
-                        docker-buildx-plugin docker-compose-plugin
-sudo usermod -aG docker $USER
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwi...",
+  "user": { "id": 3, "email": "budi@contoh.com", "name": "Budi", "role": "viewer" }
+}
 ```
 
-### 8.2 Siapkan berkas konfigurasi
+`role` menjadi `"admin"` bila email tercantum di `ADMIN_EMAILS` pada `.env`. Register langsung
+mengembalikan token, jadi tidak perlu login lagi.
 
-```bash
-cd cloud
-cp .env.example .env
-nano .env          # isi DB_PASS, FIREBASE_PROJECT_ID, ADMIN_EMAILS
-```
+Respons gagal:
 
-Berkas yang **tidak** boleh di-commit (semua sudah di `.gitignore`):
-
-- `cloud/.env`
-- `cloud/firebase-service-account.json`
-
-### 8.3 Nyalakan stack
-
-```bash
-docker compose up -d
-docker compose ps
-```
-
-Container yang muncul:
-
-| Container | Port | Fungsi |
-|---|---|---|
-| `aeroguard_node_a_backend` | 3000 | Express API |
-| `aeroguard_node_b_db` | 5432 | PostgreSQL 15 |
-| `aeroguard_node_c_mqtt` | 1883, 8083, 18083 | EMQX |
-| `aeroguard_node_c_backup` | — | cron `pg_dump` 02:00 |
-
-### 8.4 Verifikasi
-
-```bash
-curl http://localhost:3000/api/v1/health
-# {"status":"ok","database":"up","mqtt":"connected",...}
-
-curl -o /dev/null -w '%{http_code}\n' http://localhost:3000/docs/   # 200
-```
-
-### 8.5 Buka firewall
-
-```bash
-sudo ufw allow OpenSSH
-sudo ufw allow 80/tcp
-sudo ufw allow 3000/tcp
-sudo ufw allow 1883/tcp
-sudo ufw allow 5432/tcp
-sudo ufw allow 9000/tcp     # Portainer
-sudo ufw allow 18083/tcp    # dashboard EMQX
-sudo ufw enable
-```
-
-Di cloud (Azure/AWS), port yang sama juga harus dibuka di **NSG / security group**.
-
-### 8.6 Portainer (opsional, GUI kelola Docker)
-
-```bash
-cd cloud/portainer
-docker volume create portainer_data
-docker compose up -d
-```
-
-Buka `http://<ip>:9000`, buat akun admin saat pertama kali. Ada batas 5 menit
-untuk menyelesaikan setup; kalau lewat, container di-restart untuk membuka kunci.
-
----
-
-## 9. Cara menjalankan — firmware ESP32
-
-### 9.1 Prasyarat
-
-- VS Code + ekstensi **PlatformIO**
-- Dua board ESP32 WROOM-32D 38-pin
-- Adaptor 5 V 2 A untuk sensor gas + relay
-
-### 9.2 Isi kredensial
-
-Edit `hardware/node1_esp32_sensor/src/main.cpp` (baris ~20–28):
-
-```cpp
-const char* WIFI_SSID     = "nama-wifi";
-const char* WIFI_PASSWORD = "password-wifi";
-const char* MQTT_HOST     = "<server-ip>";   // IP publik VM
-const uint16_t MQTT_PORT  = 1883;
-```
-
-Lakukan hal yang sama di `hardware/node2_esp32_actuator/src/main.cpp`.
-
-> Node 2 (ESP8266/ESP32) memakai **TCP polos** karena modul tidak memuat
-> sertifikat TLS. Jadi harus lewat IP publik `<server-ip>:1883`, bukan
-> `mqtt.chizuui.com:443`.
-
-### 9.3 Build & upload
-
-```bash
-cd hardware/node1_esp32_sensor
-pio run -t upload
-pio device monitor        # 115200 baud
-```
-
-Ulangi untuk `hardware/node2_esp32_actuator`.
-
-### 9.4 Uji tanpa perangkat (Wokwi)
-
-Buka `hardware/wokwi_full_system/sketch.ino` di [wokwi.com](https://wokwi.com),
-sesuaikan `MQTT_HOST`, lalu jalankan. Detail: `docs/WOKWI_SIMULATION.md`.
-
----
-
-## 10. Cara menjalankan — aplikasi Flutter
-
-### 10.1 Prasyarat
-
-Flutter 3.4x, Android SDK. Cek dengan `flutter doctor`.
-
-### 10.2 Ambil dependensi
-
-```bash
-cd mobile_flutter
-flutter pub get
-```
-
-### 10.3 Jalankan
-
-```bash
-flutter run -d chrome                 # versi web
-flutter run -d <device-id>            # Android
-flutter devices                       # daftar perangkat
-```
-
-### 10.4 Konfigurasi server
-
-Aplikasi start dalam **Mode Demo** (data disimulasikan). Untuk data nyata:
-
-1. Tab **Perangkat** → matikan **Mode Demo**
-2. Isi host broker: `<server-ip>`, port `1883`
-3. Isi REST URL: `http://<server-ip>:3000` (atau `https://api.chizuui.com`)
-4. Klik **Simpan Konfigurasi** (tersimpan di `shared_preferences`)
-
-Nilai default ada di `lib/core/config/app_config.dart`.
-
-### 10.5 Build APK
-
-```bash
-flutter build apk --release
-# hasil: build/app/outputs/flutter-apk/app-release.apk
-```
-
-Saat ini APK terbaru tersedia di `http://<server-ip>/apk/aeroguard-latest.apk`.
-
----
-
-## 11. Cara menjalankan — dashboard web
-
-Dashboard web adalah **entry point terpisah** di `lib/dashboard_web/main.dart`.
-Aplikasi mobile tidak tersentuh.
-
-### 11.1 Mode pengembangan
-
-```bash
-cd mobile_flutter
-flutter run -d chrome -t lib/dashboard_web/main.dart
-```
-
-### 11.2 Build rilis
-
-```bash
-cd mobile_flutter
-flutter build web --release -t lib/dashboard_web/main.dart --no-web-resources-cdn
-```
-
-`flutter build web` menimpa `index.html` dengan template aplikasi. Ganti dulu:
-
-```bash
-python - <<'PY'
-src = open('web_dashboard/index.html', encoding='utf-8').read().replace('$FLUTTER_BASE_HREF', '/')
-open('build/web/index.html', 'w', encoding='utf-8').write(src)
-PY
-```
-
-### 11.3 Pasang di server
-
-```bash
-scp build/web/main.dart.js build/web/index.html user@host:/tmp/
-ssh user@host "sudo cp /tmp/main.dart.js /tmp/index.html /var/www/html/ && \
-               sudo chown www-data:www-data /var/www/html/main.dart.js /var/www/html/index.html"
-```
-
-Kalau ada perubahan aset (ikon/font), salin seluruh `build/web/*` dan bersihkan
-dulu `assets/`, `canvaskit/`, `flutter*.js` lama di `/var/www/html`.
-
-### 11.4 Akses produksi
-
-| URL | Isi |
+| Kode | Contoh `message` |
 |---|---|
-| `https://panel.chizuui.com/` | Dashboard monitoring |
-| `https://panel.chizuui.com/app/` | Halaman ambil token akses |
-| `https://api.chizuui.com/docs/` | Swagger API |
-| `https://dashboard.chizuui.com/` | Portainer |
+| 400 | `Format email tidak valid.` / `Kata sandi minimal 8 karakter.` / `Kata sandi harus memuat angka.` |
+| 409 | `Email ini sudah terdaftar. Silakan masuk.` |
 
-Kartu sensor tampil tanpa login (MQTT langsung). Riwayat, grafik, tabel, dan
-ekspor CSV butuh token — ambil lewat halaman `/app/` lalu klik **Buka dashboard**.
-Token berlaku ±1 jam.
-
----
-
-## 12. Data dummy untuk demo
-
-Simulator mengirim payload persis seperti firmware asli.
+### 2.3 Login
 
 ```bash
-pip install paho-mqtt
-python cloud/deploy/simulate_sensors.py
+curl -X POST $BASE/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"budi@contoh.com","password":"rahasia123"}'
 ```
 
-| Skenario | Perintah | Efek |
-|---|---|---|
-| Dinamis (default) | `--scenario random` | Naik-turun, sesekali melonjak |
-| Normal | `--scenario normal` | AMAN, asap ~150, suhu ~30 °C |
-| Waspada | `--scenario warning` | WASPADA, asap ~240, suhu ~38 °C |
-| Kebakaran | `--scenario danger` | BAHAYA, asap ~450, suhu > 55 °C |
+PowerShell (sekaligus menyimpan token ke variabel):
 
-Opsi lain:
-
-```bash
-# interval 1 detik
-python cloud/deploy/simulate_sensors.py --scenario danger --interval 1
-
-# lewat TCP lokal (tanpa TLS)
-python cloud/deploy/simulate_sensors.py --host <server-ip> --port 1883 --scenario normal
+```powershell
+$res = Invoke-RestMethod -Method Post -Uri "$BASE/api/v1/auth/login" -ContentType "application/json" `
+  -Body '{"email":"budi@contoh.com","password":"rahasia123"}'
+$TOKEN = $res.token
+$res.user
 ```
 
-Hentikan dengan **Ctrl + C**.
+Respons sukses (`200 OK`):
 
----
-
-## 13. Tunnel & domain publik
-
-Tunnel memakai **Cloudflare Tunnel** dengan mode *dashboard-managed* (konfigurasi
-diatur di Cloudflare Zero Trust, bukan file lokal).
-
-### 13.1 Pasang cloudflared di server
-
-```bash
-# token diambil dari Zero Trust → Networks → Tunnels → nama tunnel
-sudo mkdir -p /etc/cloudflared
-echo "<TUNNEL_TOKEN>" | sudo tee /etc/cloudflared/token > /dev/null
-sudo chmod 600 /etc/cloudflared/token
-
-sudo tee /etc/systemd/system/cloudflared.service > /dev/null <<'EOF'
-[Unit]
-Description=Cloudflare Tunnel client
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=simple
-ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --protocol http2 run --token-file /etc/cloudflared/token
-Restart=on-failure
-RestartSec=5s
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-sudo systemctl daemon-reload
-sudo systemctl enable --now cloudflared
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwi...",
+  "user": { "id": 3, "email": "budi@contoh.com", "name": "Budi", "role": "viewer" }
+}
 ```
 
-### 13.2 Daftar hostname yang dipakai
+Respons gagal:
 
-| Hostname | Target | Keterangan |
-|---|---|---|
-| `api.<domain>` | `http://localhost:3000` | REST API |
-| `mqtt.<domain>` | `http://localhost:8083` | **wajib**, WebSocket MQTT untuk web |
-| `panel.<domain>` | `http://localhost:80` | dashboard web |
-| `dashboard.<domain>` | `http://localhost:9000` | Portainer |
-| `emqx.<domain>` | `http://localhost:18083` | dashboard EMQX |
-
-Semua memakai **Type: HTTP**. Memilih HTTPS pada port yang melayani HTTP
-menghasilkan **502 Bad Gateway**.
-
-### 13.3 Catatan
-
-- **ngrok sudah tidak dipakai.** Port 1883 terbuka langsung di NSG, jadi ESP32
-  dan aplikasi Android menembak IP publik tanpa perantara.
-- Jangan mengarahkan `mqtt.<domain>` ke port 18083 — dashboard web akan mati.
-- Sebaiknya lindungi `dashboard.<domain>` dan `emqx.<domain>` dengan Cloudflare
-  Access agar tidak terbuka untuk publik.
-
----
-
-## 14. Database & backup
-
-### 14.1 Skema
-
-`cloud/node-b-database/init.sql` membuat dua tabel di schema `public`:
-
-| Tabel | Isi |
+| Kode | `message` |
 |---|---|
-| `telemetry_logs` | `node_id`, `smoke_adc`, `co_adc`, `temperature`, `humidity`, `status`, `recorded_at` |
-| `incident_events` | `event_type`, `severity`, `description`, `created_at` |
+| 400 | `Email dan kata sandi wajib diisi.` |
+| 401 | `Email atau kata sandi salah.` |
+| 403 | `Akun ini dinonaktifkan administrator.` |
 
-### 14.2 Akses manual (HeidiSQL / pgAdmin / psql)
+Isi token: JWT HS256 dengan klaim `sub` (id user), `email`, `role`, `iat`, `exp`, dan `acl` (izin MQTT).
+Token yang sama dipakai aplikasi sebagai **password MQTT** ke EMQX. Isi token bisa dilihat di
+[jwt.io](https://jwt.io) (jangan tempel token produksi ke situs pihak ketiga).
 
-| Field | Nilai |
-|---|---|
-| Network type | **PostgreSQL** (bukan MySQL) |
-| Host | `<server-ip>` |
-| Port | `5432` |
-| User | `aeroguard_user` |
-| Password | lihat `cloud/.env` (`DB_PASS`) |
-| Database | **`aeroguard_db`** |
-
-Kalau daftar tabel terlihat kosong, kamu sedang terhubung ke database `postgres`.
-Isi field **Databases** dengan `aeroguard_db`, lalu buka folder `public`.
-
-Lewat terminal:
+Simpan token untuk contoh berikutnya (bash):
 
 ```bash
-docker exec -it aeroguard_node_b_db psql -U aeroguard_user -d aeroguard_db
+TOKEN=$(curl -s -X POST $BASE/api/v1/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"budi@contoh.com","password":"rahasia123"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
 ```
 
-### 14.3 Backup
-
-Container `aeroguard_node_c_backup` menjalankan cron tiap **02:00** (WIB):
-
-```
-pg_dump -h node-b-database -U aeroguard_user aeroguard_db | gzip > /backups/aeroguard_db_<timestamp>.sql.gz
-```
-
-Retensi 7 hari. Pemulihan:
+### 2.4 Profil dan ganti password (butuh login)
 
 ```bash
-docker exec -it aeroguard_node_c_backup /restore.sh /backups/<file>.sql.gz
+curl $BASE/api/v1/auth/me -H "Authorization: Bearer $TOKEN"
 ```
 
----
+```json
+{ "id": 3, "email": "budi@contoh.com", "name": "Budi", "role": "viewer" }
+```
 
-## 15. Auto-update APK
-
-Endpoint publik untuk mendistribusikan versi baru:
+Tanpa token atau token salah: `401` `{ "message": "Sesi tidak valid, silakan masuk kembali" }`.
+Token kedaluwarsa: `401` `{ "message": "Sesi kedaluwarsa, silakan masuk kembali" }`.
 
 ```bash
-curl https://api.chizuui.com/api/v1/app/version
+curl -X POST $BASE/api/v1/auth/password -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"current_password":"rahasia123","new_password":"rahasiaBaru456"}'
+# -> { "ok": true }   atau 401 { "message": "Kata sandi saat ini salah." }
+```
+
+PowerShell untuk endpoint yang butuh login:
+
+```powershell
+$H = @{ Authorization = "Bearer $TOKEN" }
+Invoke-RestMethod -Uri "$BASE/api/v1/auth/me" -Headers $H
+```
+
+### 2.5 Telemetri (butuh login, admin atau viewer)
+
+Parameter `range`: `1h`, `6h`, `24h` (bawaan), `7d`, `30d`.
+
+```bash
+# Data terakhir
+curl $BASE/api/v1/telemetry/latest -H "Authorization: Bearer $TOKEN"
 ```
 
 ```json
 {
-  "latest_version": "v2.5.0",
-  "version_code": 25,
-  "min_supported_version": "v2.0.0",
-  "force_update": false,
-  "release_date": "2026-11-08",
-  "download_url": "https://api.chizuui.com/api/v1/app/download",
-  "file_size_mb": 60.6,
-  "changelog": [
-    "Label ambang bahaya di grafik riwayat diperjelas",
-    "Fitur ekspor berkas telemetri ke format CSV",
-    "Peningkatan akurasi skala nilai sensor"
-  ]
+  "node_id": "ESP32-SENS-01", "smoke_adc": 120, "flame_pct": 0,
+  "temperature": 28.4, "humidity": 61.2, "status": "AMAN",
+  "recorded_at": "2026-12-06T08:15:02.000Z"
 }
 ```
 
-### 15.1 Merilis versi baru
-
-1. Build APK baru dan salin ke server:
-
-   ```bash
-   cp build/app/outputs/flutter-apk/app-release.apk aeroguard-latest.apk
-   scp aeroguard-latest.apk user@host:/var/www/html/apk/
-   ssh user@host "sudo chown www-data:www-data /var/www/html/apk/aeroguard-latest.apk"
-   ```
-
-2. Perbarui `cloud/node-a-backend/version.json` (versi + changelog). File ini
-   di-mount ke container, jadi **tanpa rebuild**.
-
-3. Cek hasilnya lewat `/api/v1/app/version`.
-
-> Sisi Flutter untuk dialog pembaruan (versi + changelog + unduh) **belum
-> dibuat**. Rencananya memakai `package_info_plus` + `open_filex`.
-
----
-
-## 16. Status implementasi
-
-| Bagian | Status |
-|---|---|
-| Firmware Node 1 & Node 2 | Kode lengkap; **`MQTT_HOST` masih placeholder**, belum di-flash ke perangkat fisik |
-| Wokwi simulasi | Siap pakai |
-| Backend REST + MQTT ingest | Berjalan di production |
-| Analitik (moving average, rate-of-rise) | Berjalan, insiden tercatat otomatis |
-| Autentikasi Firebase | Berjalan (email/password + Google) |
-| Kelola role admin/viewer | Berjalan, bisa dari dashboard web |
-| Ekspor CSV | Berjalan, dari aplikasi dan dashboard |
-| Aplikasi Flutter (6 layar) | Selesai; `flutter analyze` menyisakan 1 warning lama di `profile_dialog.dart` |
-| Dashboard web monitoring | Berjalan, dark mode, grafik interaktif, ekspor CSV |
-| EMQX + dashboard broker | Berjalan (menggantikan Mosquitto; Mosquitto disimpan sebagai cadangan) |
-| PostgreSQL + backup harian | Berjalan |
-| Cloudflare Tunnel | Berjalan untuk 5 subdomain |
-| ngrok | Dinonaktifkan |
-| Portainer | Berjalan |
-| Push notification FCM | Endpoint siap, service account sudah ada; klien baru notifikasi lokal |
-| Auto-update APK di aplikasi | Endpoint siap, sisi Flutter belum |
-| PCB & casing 3D | Desain dan panduan siap, belum dicetak |
-
----
-
-## 17. Troubleshooting
-
-| Gejala | Penyebab umum | Solusi |
-|---|---|---|
-| `502 Bad Gateway` di browser | Rute tunnel memakai `HTTPS` untuk port yang melayani HTTP | Ubah Service Type ke **HTTP** |
-| Dashboard kosong/hitam di bawah top bar | Layout crash karena `Expanded` di dalam `SingleChildScrollView` | Pakai `SizedBox` dengan tinggi eksplisit |
-| Kartu sensor tidak terisi | WebSocket MQTT gagal | Cek indikator `MQTT` di kanan atas; pastikan `mqtt.<domain>` mengarah ke port 8083 |
-| Grafik/tabel kosong, tertulis "perlu token" | Token tidak ada atau kedaluwarsa (1 jam) | Ambil ulang lewat `/app/` |
-| Tooltip grafik tidak muncul | `getTooltipItems` mengembalikan jumlah item berbeda dengan `touchedSpots` | Kembalikan `null` untuk baris kedua |
-| Teks sumbu kanan bertumpuk | Dua sumbu Y dengan interval berbeda | Sumbu kanan dimatikan, nilai detail lewat tooltip |
-| Tabel kosong di HeidiSQL | Terhubung ke database `postgres` | Isi *Databases* dengan `aeroguard_db`, buka schema `public` |
-| Portainer `unhealthy` | Image from-scratch tanpa shell/wget | Healthcheck sudah dihapus; status `running` cukup |
-| ESP32 gagal konek | `MQTT_HOST` masih `YOUR_VPS_IP` | Isi `<server-ip>`, port `1883` |
-| `flutter` error `shared.sh` | Path repo mengandung `{` | Jalankan `flutter.bat` langsung dari folder SDK |
-| `web_dashboard/index.html` root | Sisa versi lama, tidak dipakai | Boleh dihapus |
-| Backend gagal build (`error TS`) | Tipe/huruf besar-kecil salah | Cek log: `docker compose build node-a-backend` |
-
-Perintah diagnosis cepat di server:
+(`null` bila tabel masih kosong.)
 
 ```bash
-docker compose ps
-docker compose logs --tail 50 node-a-backend
-docker exec -i aeroguard_node_b_db psql -U aeroguard_user -d aeroguard_db \
-  -c "SELECT count(*) FROM telemetry_logs;"
-sudo journalctl -u cloudflared -n 30 --no-pager
-curl -s http://localhost:3000/api/v1/health
+# Riwayat (limit 1-2000, bawaan 200)
+curl "$BASE/api/v1/telemetry/history?range=24h&limit=100" -H "Authorization: Bearer $TOKEN"
+# -> { "range": "24h", "count": 100, "data": [ { "id": ..., "smoke_adc": ..., "status": "AMAN", "recorded_at": "..." }, ... ] }
+
+# Ringkasan + 10 insiden terakhir
+curl "$BASE/api/v1/telemetry/summary?range=7d" -H "Authorization: Bearer $TOKEN"
+# -> { "range": "7d", "peak_smoke": 640, "avg_smoke": 118, "avg_temperature": 28.9,
+#      "sample_count": 30211, "incidents": [ { "event_type": "...", "severity": "...", ... } ] }
+
+# Ekspor CSV ke file
+curl -o telemetri.csv "$BASE/api/v1/telemetry/export-csv?range=24h" -H "Authorization: Bearer $TOKEN"
+# Isi: Timestamp,Smoke_ADC,Flame_Pct,Temperature_C,Humidity_Pct,Status
 ```
+
+### 2.6 Kontrol perangkat (khusus admin)
+
+Endpoint ini mem-publish perintah MQTT ke Device 2/Device 1. Akun **viewer** mendapat
+`403` `{ "message": "Akses ditolak. Endpoint ini butuh peran \"admin\"." }`.
+
+```bash
+# Kipas: ON / OFF / AUTO
+curl -X POST $BASE/api/v1/devices/fan -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"action":"ON"}'
+# -> { "published": true, "action": "ON" }
+
+# Sirine: ON / OFF / TEST (duration_sec untuk TEST, bawaan 3)
+curl -X POST $BASE/api/v1/devices/siren -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"action":"TEST","duration_sec":3}'
+# -> { "published": true, "action": "TEST", "duration_sec": 3 }
+
+# Kalibrasi ulang baseline sensor Device 1 (lakukan di udara bersih)
+curl -X POST $BASE/api/v1/devices/calibrate -H "Authorization: Bearer $TOKEN"
+# -> { "published": true, "action": "CALIBRATE" }
+```
+
+`published: true` hanya berarti pesan terkirim ke broker. Pastikan perangkat benar-benar bereaksi
+dengan melihat Serial Monitor atau field `fan_state` / `siren_state` di topik `climate`.
+
+`ON`/`OFF` mengaktifkan *manual override*. Kirim `AUTO` agar kipas kembali mengikuti status sensor.
+
+### 2.7 Kelola pengguna (khusus admin)
+
+```bash
+# Daftar pengguna
+curl $BASE/api/v1/admin/users -H "Authorization: Bearer $TOKEN"
+# -> { "count": 2, "users": [ { "id": 1, "uid": "1", "email": "...", "name": "...", "role": "admin",
+#      "disabled": 0, "created": "...", "lastSignIn": "..." } ] }
+
+# Buat akun baru
+curl -X POST $BASE/api/v1/admin/users -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"email":"sinta@contoh.com","password":"sinta12345","name":"Sinta","role":"viewer"}'
+# -> 201 { "uid": "4", "id": 4, "email": "sinta@contoh.com", "name": "Sinta", "role": "viewer" }
+
+# Ubah peran
+curl -X PATCH $BASE/api/v1/admin/users/4/role -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"role":"admin"}'
+
+# Nonaktifkan / aktifkan akun
+curl -X PATCH $BASE/api/v1/admin/users/4/status -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"disabled":true}'
+# -> { "uid": "4", "disabled": true }
+
+# Reset password pengguna lain
+curl -X POST $BASE/api/v1/admin/users/4/password -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"password":"passwordBaru1"}'
+# -> { "ok": true }
+
+# Hapus pengguna
+curl -X DELETE $BASE/api/v1/admin/users/4 -H "Authorization: Bearer $TOKEN"
+# -> { "deleted": true, "uid": "4" }
+```
+
+Admin tidak bisa menurunkan, menonaktifkan, atau menghapus akunnya sendiri (respons `409`).
+
+### 2.8 Backup dan restore database (khusus admin)
+
+```bash
+# Daftar backup
+curl $BASE/api/v1/admin/backups -H "Authorization: Bearer $TOKEN"
+# -> { "schedule": "Otomatis setiap hari 02:00 UTC (09:00 WIB)", "retentionDays": 7, "busy": false,
+#      "backups": [ { "name": "...sql.gz", "kind": "manual", "size": 12345, "created": "..." } ] }
+
+# Backup manual
+curl -X POST $BASE/api/v1/admin/backups -H "Authorization: Bearer $TOKEN"
+# -> { "name": "<nama-file-backup>" }
+
+# Restore: body.confirm WAJIB sama persis dengan nama file (pengaman salah klik)
+curl -X POST $BASE/api/v1/admin/backups/<nama-file>/restore -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"confirm":"<nama-file>"}'
+```
+
+Restore otomatis membuat backup pengaman kondisi sebelumnya. Restore **menimpa seluruh data**,
+jadi jangan lakukan di server produksi tanpa alasan jelas.
+
+### 2.9 Versi aplikasi (publik)
+
+```bash
+curl $BASE/api/v1/app/version     # info versi terbaru + changelog (dipakai fitur OTA)
+curl -OJ $BASE/api/v1/app/download   # unduh APK terbaru
+```
+
+### Uji cepat alur lengkap
+
+1. Register akun viewer, lalu panggil `/auth/me` → `role: "viewer"`.
+2. Panggil `/devices/fan` dengan token viewer → harus `403`.
+3. Register memakai email dari `ADMIN_EMAILS` → `role: "admin"`; `/devices/fan` → `published: true`.
+4. Panggil `/telemetry/latest` tanpa header `Authorization` → harus `401`.
 
 ---
 
-## Lisensi & kredit
+## 3. Setup hardware
 
-Proyek mata kuliah **PBL Semester 3**. Stack: PlatformIO · Express + TypeScript ·
-PostgreSQL · EMQX · Flutter + Firebase · Cloudflare Tunnel · Docker · Apache.
+### 3.1 Komponen
+
+| Perangkat | Komponen | Pin ESP32 | Catatan |
+|---|---|---|---|
+| **Device 1** (sensor) | MQ-2 (AO) | GPIO34 | ADC1, aman dipakai bersama WiFi |
+| | Flame Sensor (AO) | GPIO35 | ADC1, active-LOW (tegangan turun saat ada api) |
+| | DHT22 (data) | GPIO4 | modul 3-pin sudah punya pull-up; sensor 4-pin mentah butuh pull-up 10 kΩ ke 3,3 V |
+| | LED merah / kuning / hijau | GPIO25 / 26 / 27 | dengan resistor seri 220 Ω |
+| **Device 2** (aktuator) | Relay kipas (IN) | GPIO14 | kipas di kontak NO atau NC, lihat 3.4 |
+| | Buzzer sirine | GPIO27 | |
+| | DHT22 (opsional) | GPIO4 | aktifkan dengan `#define HAS_DHT22 1` |
+
+Board: **ESP32 DevKitC V4 (WROOM-32D)**. Catu daya eksternal **5 V 2 A** untuk pemanas MQ-2 dan koil relay,
+dengan **GND bersama** ke ESP32. Keluaran analog MQ-2 dan Flame Sensor yang bekerja di 5 V harus lewat
+pembagi tegangan 10 kΩ (seri) + 20 kΩ (ke GND) sebelum masuk ADC ESP32 (maksimal 3,3 V); detailnya di `hardware/kicad_pcb/README_KICAD_PCB.md`.
+
+### 3.2 Siapkan Arduino IDE
+
+1. Pasang **Arduino IDE 2.x**.
+2. *File → Preferences → Additional boards manager URLs*, tambahkan:
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+3. *Tools → Board → Boards Manager*, cari **esp32** (Espressif Systems), pasang.
+4. *Tools → Manage Libraries*, pasang:
+   - **PubSubClient** (Nick O'Leary)
+   - **ArduinoJson** (Benoit Blanchon, v6 atau v7)
+   - **DHT sensor library** (Adafruit) + **Adafruit Unified Sensor**
+5. Pilih board **ESP32 Dev Module** dan port COM yang sesuai. Bila port tidak muncul, pasang driver
+   USB-serial (CP210x atau CH340, tergantung chip pada board).
+
+### 3.3 Konfigurasi dan unggah firmware
+
+| Perangkat | Sketsa |
+|---|---|
+| Device 1 | `hardware/device_1/AeroGuard_Sensor_MQTT.ino` |
+| Device 1 (kalibrasi, opsional) | `hardware/device_1/AeroGuard_Kalibrasi_MQTT/AeroGuard_Kalibrasi_MQTT.ino` |
+| Device 2 | `hardware/device_2/AeroGuard_Aktuator_MQTT/AeroGuard_Aktuator_MQTT.ino` |
+
+Arduino IDE mewajibkan nama folder sama dengan nama file `.ino`. Saat membuka
+`device_1/AeroGuard_Sensor_MQTT.ino`, IDE akan menawarkan membuat folder `AeroGuard_Sensor_MQTT`;
+setujui, lalu salin `mqtt_secrets.h` ke folder baru itu juga.
+
+Untuk tiap sketsa:
+
+1. Salin `mqtt_secrets.example.h` menjadi `mqtt_secrets.h` di folder yang sama dengan `.ino`, lalu isi:
+   ```cpp
+   #define MQTT_USER "esp32-sensor"      // Device 2: "esp32-actuator"
+   #define MQTT_PASS "isi sama dengan MQTT_SENSOR_PASS / MQTT_ACTUATOR_PASS di cloud/.env"
+   ```
+   `mqtt_secrets.h` sudah di `.gitignore`.
+2. Ubah konfigurasi jaringan di bagian atas sketsa:
+   - Device 1: `WIFI_SSID`, `WIFI_PASSWORD`, `MQTT_HOST` (IP server broker).
+   - Device 2: isi `WIFI_LIST` (boleh beberapa SSID, dipilih yang sinyalnya terkuat) dan `MQTT_HOST`.
+   - ESP32 hanya mendukung WiFi **2,4 GHz**.
+3. Klik **Upload**. Bila upload macet di `Connecting....`, tahan tombol **BOOT** sampai mulai menulis.
+4. Buka **Serial Monitor** pada **115200 baud** untuk melihat log koneksi WiFi, MQTT, dan pembacaan sensor.
+
+### 3.4 Perilaku dan kalibrasi
+
+- **Pemanasan:** MQ-2 butuh **60 detik** setelah menyala. Selama itu LED hijau berkedip pelan dan data
+  dikirim dengan `preheated: false` (backend tidak menyimpannya).
+- **Auto-baseline:** saat start, Device 1 merata-rata pembacaan udara bersih sebagai baseline. Nyalakan
+  perangkat di udara bersih. Kalibrasi ulang bisa dipicu dari aplikasi atau `POST /api/v1/devices/calibrate`.
+- **Ambang status** (ubah di bagian *KALIBRASI & THRESHOLD* sketsa Device 1):
+
+  | Sensor | WASPADA | BAHAYA |
+  |---|---|---|
+  | MQ-2 | ADC > baseline + 130 | ADC > baseline + 400 |
+  | Flame | intensitas ≥ 30 % | intensitas ≥ 60 % |
+
+  Nilai ini disetel untuk miniatur triplek. Ruangan sungguhan perlu kalibrasi ulang.
+- **Koreksi DHT22:** `DHT_TEMP_OFFSET` dan `DHT_HUM_OFFSET` bila pembacaan bias akibat panas MQ-2.
+- **LED Device 1:** hijau = AMAN, kuning = WASPADA, merah = BAHAYA, merah+kuning berkedip = `SENSOR_ERROR`,
+  hijau berkedip pelan = pemanasan atau offline.
+- **Device 2:** mode AUTO mengikuti status dari topik `smoke`. `RELAY_ACTIVE_LOW` menyesuaikan modul relay,
+  `FAN_OUTPUT_INVERTED = true` bila kipas dipasang di kontak NC (kipas menyala terbalik).
+- **Fail-safe:** bila MQTT putus > 15 detik saat status terakhir BAHAYA, Device 2 tetap menyalakan kipas dan sirine.
+
+### 3.5 Cek hardware terhubung
+
+1. Serial Monitor Device 1 menunjukkan WiFi dan MQTT terhubung, lalu baris pembacaan tiap 2 detik.
+2. Dashboard EMQX (`http://<host>:18083`) → *Clients*: `ESP32-SENS-01` dan `ESP32-ACT-01` berstatus connected.
+3. `GET /api/v1/telemetry/latest` menunjukkan `recorded_at` terbaru (setelah masa pemanasan).
+4. Uji api/asap: dekatkan api korek ke Flame Sensor atau semprot gas korek (tanpa menyalakan) ke MQ-2.
+   Status naik ke WASPADA/BAHAYA, LED berubah, kipas dan sirine Device 2 menyala.
+
+Topik dan isi payload MQTT lengkap: `docs/MQTT_CONTRACT.md`.
+
+| Topik (`aeroguard/room/...`) | Arah | Isi |
+|---|---|---|
+| `smoke` | Device 1 → broker | `smoke_adc`, `smoke_ppm`, `flame_pct`, `status`, `preheated` (tiap 2 s) |
+| `climate` | Device 1 dan 2 → broker | suhu, kelembapan; status kipas/sirine (tiap 3 s) |
+| `control/fan` | App/backend → Device 2 | `ON` / `OFF` / `AUTO` |
+| `control/siren` | App/backend → Device 2 | `ON` / `OFF` / `TEST` |
+| `control/calibrate` | App/backend → Device 1 | hitung ulang baseline |
+| `status` | Device 2 (LWT) | `{"node_id": "...", "online": true/false}` |
+
+---
+
+## 4. Aplikasi Flutter
+
+Prasyarat: Flutter SDK (stable), Android SDK untuk build APK.
+
+```bash
+cd mobile_flutter
+flutter pub get
+flutter analyze && flutter test
+
+# Android
+flutter build apk --release --target-platform android-arm64
+
+# Web dashboard
+flutter build web --release -t lib/dashboard_web/main.dart --no-web-resources-cdn   # lihat web_dashboard/README.md
+```
+
+Alamat broker dan REST dapat diganti saat build (`--dart-define=MQTT_HOST=... --dart-define=REST_URL=...`)
+atau lewat tab **Perangkat** di aplikasi. Login di aplikasi memakai akun yang sama dengan `/api/v1/auth/login`.
+
+---
+
+## 5. Uji tanpa perangkat
+
+Simulator mengirim data palsu ke broker dengan akun Device 1:
+
+```bash
+pip install paho-mqtt
+python cloud/deploy/simulate_sensors.py --scenario normal   # juga: warning, danger, random
+
+# Broker lokal (bawaan skrip: mqtt.chizuui.com:443 lewat WebSocket)
+python cloud/deploy/simulate_sensors.py --host localhost --port 1883 --scenario danger
+```
+
+Password diambil dari `MQTT_SENSOR_PASS` di `cloud/.env`, atau berikan lewat `--user esp32-sensor --password ...`.
+
+Setelah itu `GET /api/v1/telemetry/latest` dan dashboard aplikasi menampilkan data simulasi.
+
+---
+
+## Troubleshooting
+
+| Gejala | Penyebab umum |
+|---|---|
+| Container backend restart terus, log `JWT_SECRET wajib diisi` | `JWT_SECRET` kosong atau < 16 karakter di `.env` |
+| `docker compose up` gagal `... wajib diisi di .env` | Variabel wajib di `.env` belum diisi |
+| Health `database: down` | MySQL masih inisialisasi (tunggu ±30 detik) atau `DB_*` salah |
+| Health `mqtt: disconnected` | Broker belum siap, atau `MQTT_BACKEND_PASS` tidak sama dengan akun di EMQX (jalankan ulang `setup_mqtt_auth.py`) |
+| Register selalu `role: viewer` | Email tidak tercantum di `ADMIN_EMAILS`, atau akun sudah terlanjur dibuat sebelum `.env` diubah (ubah peran lewat `/admin/users/:uid/role`) |
+| ESP32 `rc=5` / not authorized di Serial Monitor | `mqtt_secrets.h` salah atau `setup_mqtt_auth.py` belum dijalankan |
+| ESP32 tidak terhubung WiFi | SSID 5 GHz, password salah, atau sinyal lemah |
+| Data tidak masuk database | Sensor masih pemanasan (`preheated: false`) atau container `backend-ingest` mati |
+
+## Dokumentasi lain
+
+- `HANDOFF.md`: arsitektur, endpoint, proses rilis OTA, perintah operasional, masalah terbuka.
+- `docs/MQTT_CONTRACT.md`: kontrak MQTT dan otorisasi.
+- `docs/DEMO_CHECKLIST.md`: urutan demo.
+- `docs/diagrams/`: diagram blok, flowchart, dan diagram I/O (draw.io dan SVG).
+- `docs/modul_backend/`: modul belajar backend (PDF dan DOCX).
+- `hardware/kicad_pcb/README_KICAD_PCB.md`: pemetaan pin PCB, rangkaian pembagi tegangan, dan hasil DRC.

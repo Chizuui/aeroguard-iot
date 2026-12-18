@@ -1,0 +1,99 @@
+<mxfile host="app.diagrams.net" agent="AeroGuard" version="24.0.0">
+  <diagram name="Diagram Blok Alat Device 1" id="blok-dev1">
+    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="500" pageHeight="500" background="#262626">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="led1" value="LED merah&#xa;GPIO 25" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="30" y="40" width="130" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="led2" value="LED kuning&#xa;GPIO 26" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="180" y="40" width="130" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="led3" value="LED putih&#xa;GPIO 27" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="330" y="40" width="130" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="esp" value="ESP32-WROOM-32D&#xa;(Device 1)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="170" y="170" width="160" height="170" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="mq2" value="MQ-2 (gas)&#xa;GPIO 34" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="20" y="190" width="110" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="flame" value="Flame sensor&#xa;GPIO 35" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="20" y="270" width="110" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="dht" value="DHT22&#xa;GPIO 4" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="360" y="230" width="110" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="wifi" value="WiFi → MQTT broker" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="360" y="110" width="110" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="pwr" value="Power adaptor 5 V" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="180" y="400" width="140" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="esp" target="led1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="esp" target="led2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="esp" target="led3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="mq2" target="esp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="flame" target="esp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="dht" target="esp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="esp" target="wifi"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="pwr" target="esp"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram name="Diagram Blok Alat Device 2" id="blok-dev2">
+    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="500" pageHeight="500" background="#262626">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="fan" value="Kipas Fan&#xa;(kontak NC)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="30" y="40" width="130" height="45" as="geometry"/>
+        </mxCell>
+        <mxCell id="buzzer" value="Buzzer Sirine&#xa;GPIO 27" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="330" y="40" width="130" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="relay" value="Modul Relay 1 Channel&#xa;GPIO 14 · active-LOW" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="30" y="120" width="180" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="esp2" value="ESP32-WROOM-32D&#xa;(Device 2)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="170" y="200" width="160" height="150" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="mqtt_in" value="MQTT ← broker&#xa;smoke · control/fan&#xa;control/siren" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="20" y="215" width="120" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="dht2" value="DHT22 (opsional)&#xa;HAS_DHT22 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=11;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="360" y="215" width="120" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="mqtt_out" value="MQTT → broker&#xa;climate · status" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="360" y="120" width="120" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="pwr2" value="Power adaptor 5 V&#xa;(relay: GND bersama)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontColor=#000000;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="170" y="390" width="160" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="b1" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="mqtt_in" target="esp2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="b2" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;dashed=1;" edge="1" parent="1" source="dht2" target="esp2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="b3" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="esp2" target="relay"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="b4" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="relay" target="fan"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="b5" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="esp2" target="buzzer"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="b6" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="esp2" target="mqtt_out"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="b7" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#e5e5e5;endArrow=block;" edge="1" parent="1" source="pwr2" target="esp2"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

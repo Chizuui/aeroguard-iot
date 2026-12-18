@@ -36,7 +36,7 @@ lib/
 │   ├── auth/presentation/login_screen.dart
 │   ├── dashboard/presentation/dashboard_screen.dart
 │   ├── alert/presentation/{alert_sos_screen,alert_sos_bottom_sheet}.dart
-│   ├── floorplan_3d/presentation/{floorplan_view_screen,widgets/isometric_room_painter}.dart
+│   ├── floorplan_3d/presentation/floorplan_view_screen.dart
 │   ├── history/presentation/history_analytics_screen.dart
 │   ├── settings_mqtt/presentation/device_settings_screen.dart
 │   └── main_navigation_scaffold.dart

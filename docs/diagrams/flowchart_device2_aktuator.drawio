@@ -1,0 +1,53 @@
+<mxfile host="app.diagrams.net" agent="AeroGuard" version="24.0.0">
+  <diagram name="Flowchart Device 2 Aktuator" id="fc-dev2">
+    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="400" pageHeight="680" background="#0f172a">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="start" value="Mulai (power on)" style="rounded=1;arcSize=50;fillColor=#1e293b;strokeColor=#475569;fontColor=#e2e8f0;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="120" y="56" width="160" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="conn" value="Self-test · WiFi · MQTT connect&#xa;MQTT: subscribe smoke, control/fan, control/siren" style="rounded=1;fillColor=#1e293b;strokeColor=#475569;fontColor=#e2e8f0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="124" width="280" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="recv" value="Terima pesan MQTT smoke&#xa;aeroguard/room/smoke → ambil status" style="rounded=1;fillColor=#1e293b;strokeColor=#475569;fontColor=#e2e8f0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="210" width="280" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="dec" value="Status?" style="rhombus;whiteSpace=wrap;fillColor=#1e293b;strokeColor=#f97316;fontColor=#e2e8f0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="110" y="286" width="180" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="aman" value="AMAN&#xa;kipas &amp; sirine OFF" style="rounded=1;fillColor=#1e293b;strokeColor=#22c55e;strokeWidth=2;fontColor=#e2e8f0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="20" y="380" width="110" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="waspada" value="WASPADA&#xa;sirine putus-putus" style="rounded=1;fillColor=#1e293b;strokeColor=#f59e0b;strokeWidth=2;fontColor=#e2e8f0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="145" y="380" width="110" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="bahaya" value="BAHAYA&#xa;kipas &amp; sirine ON" style="rounded=1;fillColor=#1e293b;strokeColor=#ef4444;strokeWidth=2;fontColor=#e2e8f0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="270" y="380" width="110" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="cmd" value="Terima perintah dari aplikasi&#xa;MQTT: control/fan · control/siren" style="rounded=1;fillColor=#1e293b;strokeColor=#475569;fontColor=#e2e8f0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="472" width="280" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="climate" value="Kirim status ke broker tiap 3 s&#xa;MQTT publish: aeroguard/room/climate" style="rounded=1;fillColor=#1e293b;strokeColor=#475569;fontColor=#e2e8f0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="542" width="280" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="fail" value="MQTT putus &gt; 15 s saat BAHAYA&#xa;kipas &amp; sirine tetap ON (lokal)" style="rounded=1;fillColor=#3f1d1d;strokeColor=#ef4444;fontColor=#fecaca;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="612" width="280" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="start" target="conn"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="conn" target="recv"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="recv" target="dec"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="dec" target="aman"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="dec" target="waspada"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="dec" target="bahaya"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="aman" target="cmd"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="waspada" target="cmd"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="bahaya" target="cmd"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;" edge="1" parent="1" source="cmd" target="climate"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;strokeColor=#94a3b8;endArrow=block;dashed=1;" edge="1" parent="1" source="climate" target="fail"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

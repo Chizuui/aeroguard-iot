@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/models/telemetry.dart';
 import '../../../core/state/app_scope.dart';
@@ -47,17 +47,19 @@ class AlertSosScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _PriorityBanner(level: state.level),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
                   _EmergencyIdentity(level: state.level),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 14),
                   _SummaryCard(live: live),
+                  const SizedBox(height: 14),
+                  const _EvacuationGuide(),
                   if (state.isSnoozed) ...[
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         children: [
@@ -80,8 +82,10 @@ class AlertSosScreen extends StatelessWidget {
               ),
             ),
           ),
+          // Garis pemisah: tombol darurat menetap, isi di atasnya bisa digulir.
+          const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -91,16 +95,9 @@ class AlertSosScreen extends StatelessWidget {
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(54),
                   ),
-                  onPressed: () => _showEvacuationGuide(context),
-                  icon: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.call, size: 18),
-                      SizedBox(width: 2),
-                      Icon(Icons.health_and_safety_outlined, size: 18),
-                    ],
-                  ),
-                  label: const Text('PANDUAN EVAKUASI & DAMKAR (113)'),
+                  onPressed: () => _callDamkar(context),
+                  icon: const Icon(Icons.call, size: 20),
+                  label: const Text('TELEPON DAMKAR SEKARANG (113)'),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton(
@@ -130,8 +127,8 @@ class AlertSosScreen extends StatelessWidget {
 
     if (asBottomSheet) {
       return Material(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        color: theme.colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         clipBehavior: Clip.antiAlias,
         child: content,
       );
@@ -140,38 +137,58 @@ class AlertSosScreen extends StatelessWidget {
     return Scaffold(body: SafeArea(child: content));
   }
 
-  void _showEvacuationGuide(BuildContext context) {
-    final safety = context.safety;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Panduan Evakuasi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            _GuideStep(number: '1', text: 'Tinggalkan ruangan melalui jalur terdekat, jangan gunakan lift.'),
-            _GuideStep(number: '2', text: 'Tutup hidung/mulut dengan kain lembap, merunduk di bawah asap.'),
-            _GuideStep(number: '3', text: 'Kumpul di titik aman lalu hubungi 113 untuk konfirmasi.'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              // Explicit user action only — the app never dials automatically.
-              Clipboard.setData(const ClipboardData(text: _damkarNumber));
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Nomor 113 disalin. Hubungi dari aplikasi telepon Anda.')),
-              );
-            },
-            style: TextButton.styleFrom(foregroundColor: safety.danger),
-            child: const Text('Salin nomor 113'),
+  /// Membuka aplikasi telepon dengan nomor damkar sudah terisi; panggilan
+  /// dimulai pengguna sendiri (tanpa izin CALL_PHONE, tidak menelepon otomatis).
+  Future<void> _callDamkar(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await launchUrl(Uri(scheme: 'tel', path: _damkarNumber));
+    if (!ok) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tidak bisa membuka aplikasi telepon. Hubungi $_damkarNumber secara manual.')),
+      );
+    }
+  }
+}
+
+/// Instruksi evakuasi singkat, ditampilkan langsung di bawah status peringatan.
+class _EvacuationGuide extends StatelessWidget {
+  const _EvacuationGuide();
+
+  static const _steps = [
+    'Tetap tenang, segera menjauh dari sumber api dan asap.',
+    'Jangan gunakan lift, turun lewat tangga darurat.',
+    'Merunduk di bawah asap, tutup hidung dan mulut dengan kain basah.',
+    'Sentuh gagang pintu dengan punggung tangan; jika panas, jangan dibuka.',
+    'Matikan listrik dan gas bila aman. Jangan kembali mengambil barang.',
+    'Kumpul di titik aman, pastikan semua orang keluar, lalu hubungi 113.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.health_and_safety_outlined, size: 20, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Panduan Evakuasi',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Mengerti'),
-          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < _steps.length; i++) _GuideStep(number: '${i + 1}', text: _steps[i]),
         ],
       ),
     );
@@ -223,7 +240,7 @@ class _PriorityBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: context.hazardContainer(level),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -263,16 +280,16 @@ class _EmergencyIdentity extends StatelessWidget {
         Semantics(
           label: 'Ikon peringatan kebakaran',
           child: Container(
-            width: 100,
-            height: 100,
+            width: 76,
+            height: 76,
             decoration: BoxDecoration(
               color: danger ? safety.dangerContainer : safety.warningContainer,
               shape: BoxShape.circle,
             ),
             child: Center(
               child: Container(
-                width: 72,
-                height: 72,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   color: danger ? safety.danger : safety.warning,
                   shape: BoxShape.circle,
@@ -280,17 +297,17 @@ class _EmergencyIdentity extends StatelessWidget {
                 child: const Icon(
                   Icons.local_fire_department,
                   color: Colors.white,
-                  size: 40,
+                  size: 30,
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         Text(
           danger ? 'PERINGATAN KEBAKARAN\nTERDETEKSI!' : 'PERINGATAN ${level.label.toUpperCase()}',
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineMedium?.copyWith(
+          style: theme.textTheme.headlineSmall?.copyWith(
             color: context.hazardColor(level),
             fontWeight: FontWeight.w800,
             height: 1.15,
@@ -301,10 +318,10 @@ class _EmergencyIdentity extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Text(
-            'Zona: Dapur & Ruang Utama',
+            'Zona: Ruang Utama',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -327,18 +344,19 @@ class _SummaryCard extends StatelessWidget {
     final safety = context.safety;
 
     final facts = [
-      'Asap Pekat (${live.smokePpm} PPM) & Suhu Tinggi (${live.temperature.toStringAsFixed(1)}°C) Terdeteksi',
+      live.dangerCause,
+      'Bacaan terakhir: ${live.readingsText}',
       live.fanOn
-          ? 'Exhaust Fan Diaktifkan Otomatis (100%)'
+          ? 'Exhaust fan aktif'
           : 'Exhaust Fan belum aktif — periksa relay Node 2',
-      live.sirenOn ? 'Sirine Buzzer 105dB Sedang Berbunyi' : 'Sirine siaga, dengarkan instruksi',
+      live.sirenOn ? 'Sirine buzzer sedang berbunyi' : 'Sirine siaga, dengarkan instruksi',
     ];
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: safety.dangerContainer.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

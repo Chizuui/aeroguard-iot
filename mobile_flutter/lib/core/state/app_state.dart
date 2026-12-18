@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show ThemeMode;
 import 'dart:async';
 import 'dart:math';
 
@@ -8,8 +9,9 @@ import '../config/app_config.dart';
 import '../models/telemetry.dart';
 import '../network/api_client.dart';
 import '../network/mqtt_service.dart';
+import '../services/alert_notifier.dart';
 import '../services/local_storage.dart';
-import '../services/notification_service.dart';
+import '../services/push_service.dart';
 
 /// Single source of truth for the whole app.
 ///
@@ -22,16 +24,21 @@ class AppState extends ChangeNotifier {
     MqttService? mqtt,
     LocalStorage? storage,
     AuthService? auth,
+    AlertNotifier? notifier,
   })  : api = api ?? ApiClient(),
         mqtt = mqtt ?? MqttService(),
         storage = storage ?? LocalStorage(),
-        auth = auth ?? AuthService();
+        auth = auth ?? AuthService(),
+        notifier = notifier ?? AlertNotifier() {
+    this.api.onUnauthorized = _expireSession;
+  }
 
 
   final ApiClient api;
   final MqttService mqtt;
   final LocalStorage storage;
   final AuthService auth;
+  final AlertNotifier notifier;
   LocalStorage get _storage => storage;
 
   // ---- Session -------------------------------------------------------------
@@ -40,7 +47,20 @@ class AppState extends ChangeNotifier {
   String _userEmail = '';
   String _userRole = 'viewer';
   String _userProvider = '';
+  String? _storedToken;
+  String? _storedEmail;
+  String? _storedName;
+  String? _storedRole;
   String? _userPhotoUrl;
+  bool _darkMode = false;
+  bool get darkMode => _darkMode;
+  ThemeMode get themeMode => _darkMode ? ThemeMode.dark : ThemeMode.light;
+
+  Future<void> setDarkMode(bool enabled) async {
+    _darkMode = enabled;
+    await _storage.setDarkMode(enabled);
+    notifyListeners();
+  }
 
   String get userName => _userName;
   String get userEmail => _userEmail;
@@ -49,7 +69,8 @@ class AppState extends ChangeNotifier {
   String get userRole => _userRole;
 
   /// Di Mode Demo tidak ada perangkat nyata, jadi batasan role tidak berlaku.
-  bool get isAdmin => _demoMode || _userRole == 'admin';
+  // Peran dari server saja: mode demo tidak boleh membuka kendali untuk viewer.
+  bool get isAdmin => _userRole == 'admin';
   String get userProvider => _userProvider;
   String? get userPhotoUrl => _userPhotoUrl;
   bool get isAuthenticated => _authenticated;
@@ -101,7 +122,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> snooze({Duration duration = const Duration(minutes: 5)}) async {
     _snoozeUntil = DateTime.now().add(duration);
-    await NotificationService.cancelEmergencyAlert();
     notifyListeners();
   }
 
@@ -112,37 +132,45 @@ class AppState extends ChangeNotifier {
   bool get sirenTesting => _sirenTesting;
 
   // ---- Device props --------------------------------------------------------
-  final List<DeviceNode> nodes = const [
-    DeviceNode(
-      id: 'node-1',
-      name: 'Node 1 — ESP32 DevKit V1',
-      role: 'Sensor & Hazard',
-      pins: 'MQ-2 (GPIO 34), MQ-135 (GPIO 35), RGB LED',
-      online: true,
-      rssi: -58,
-    ),
-    DeviceNode(
-      id: 'node-2',
-      name: 'Node 2 — ESP32 DevKit V1',
-      role: 'Environment & Actuation',
-      pins: 'DHT22 (GPIO 4), Relay Fan (GPIO 5), Buzzer (GPIO 16)',
-      online: true,
-      rssi: -62,
-    ),
-  ];
+  List<DeviceNode> get nodes => [
+        DeviceNode(
+          id: 'node-1',
+          name: 'Node 1 — ESP32-SENS-01',
+          role: 'Sensor Gas, Asap & Suhu',
+          pins: 'MQ-2 (GPIO 34), Flame Sensor (GPIO 35), DHT22 (GPIO 4), LED RGB',
+          online: _demoMode ? true : mqtt.node1Online,
+          rssi: 0,
+        ),
+        DeviceNode(
+          id: 'node-2',
+          name: 'Node 2 — ESP32-ACT-01',
+          role: 'Aktuator Kipas & Sirine',
+          pins: 'Relay Kipas (GPIO 14), Buzzer Sirine (GPIO 27)',
+          online: _demoMode ? true : mqtt.node2Online,
+          rssi: 0,
+        ),
+      ];
 
   // ---- Boot ----------------------------------------------------------------
   Future<void> boot() async {
     _settings = await _storage.load();
+    _darkMode = await _storage.isDarkMode();
     api.configure(baseUrl: _settings.restUrl);
+    auth.configure(baseUrl: _settings.restUrl);
+    await notifier.init();
 
-    // Restore Firebase Auth session if user was already logged in
+    // Pulihkan sesi JWT yang tersimpan (bila ada).
     try {
-      if (auth.currentUser != null) {
+      final saved = await storage.loadSession();
+      if (saved != null) {
+        _storedToken = saved.token;
+        _storedEmail = saved.email;
+        _storedName = saved.name;
+        _storedRole = saved.role;
         await restoreSession();
       }
     } catch (e) {
-      debugPrint('Sesi Firebase tidak dapat di-restore otomatis: $e');
+      debugPrint('Sesi tersimpan tidak dapat dipulihkan: $e');
     }
 
     _stateSub = mqtt.states.listen((state) {
@@ -190,15 +218,25 @@ class AppState extends ChangeNotifier {
 
     if (next == HazardLevel.danger) {
       if (previous != HazardLevel.danger) {
-        NotificationService.triggerEmergencyAlert(
-          title: 'PERINGATAN KEBAKARAN AeroGuard',
-          body: 'Asap ${snapshot.smokePpm} PPM • Suhu ${snapshot.temperature.toStringAsFixed(1)}°C',
-        );
+        debugPrint('[alert] BAHAYA: asap ${snapshot.smokePpm} PPM, '
+            'suhu ${snapshot.temperature.toStringAsFixed(1)} C');
+        // Demo berganti level terus-menerus; jangan membunyikan alarm sungguhan.
+        if (!_demoMode) {
+          unawaited(notifier.showDanger(
+            '${snapshot.dangerCause}. ${snapshot.readingsText}. '
+            'Buka aplikasi dan hubungi damkar (113).',
+          ));
+        }
       }
       _snoozeUntil = null;
     } else {
-      NotificationService.cancelEmergencyAlert();
       _snoozeUntil = null;
+      // Demo berganti level terus-menerus; jangan menampilkan notifikasi sungguhan.
+      if (next == HazardLevel.warning && previous != HazardLevel.warning && !_demoMode) {
+        unawaited(notifier.showWarning('${snapshot.readingsText}. Pantau kondisi ruangan.'));
+      } else if (next == HazardLevel.safe && previous != HazardLevel.safe) {
+        unawaited(notifier.clear());
+      }
     }
   }
 
@@ -212,8 +250,8 @@ class AppState extends ChangeNotifier {
     _demoTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       tick++;
       final wave = sin(tick / 9) * 0.5 + 0.5; // 0..1
-      final smoke = (70 + wave * 260 + rng.nextDouble() * 12).round();
-      final air = (30 + wave * 90 + rng.nextDouble() * 6).round();
+      final smoke = (6 + wave * 48 + rng.nextDouble() * 3).round(); // ppm, puncak > ambang bahaya 50
+      final air = wave > 0.85 ? (65 + rng.nextInt(25)) : rng.nextInt(12);
       final temp = 27.5 + wave * 6 + rng.nextDouble();
       final humidity = 60 - wave * 8 + rng.nextDouble();
 
@@ -255,6 +293,8 @@ class AppState extends ChangeNotifier {
       host: _settings.mqttHost,
       port: _settings.mqttPort,
       clientId: _settings.clientId,
+      username: _userEmail,
+      password: api.token,
     );
     _mqttState = ok ? BrokerState.connected : BrokerState.failed;
     notifyListeners();
@@ -268,7 +308,13 @@ class AppState extends ChangeNotifier {
   }) async {
     _mqttState = BrokerState.connecting;
     notifyListeners();
-    final ok = await mqtt.connect(host: host, port: port, clientId: clientId);
+    final ok = await mqtt.connect(
+      host: host,
+      port: port,
+      clientId: clientId,
+      username: _userEmail,
+      password: api.token,
+    );
     _mqttState = ok ? BrokerState.connected : BrokerState.failed;
     notifyListeners();
   }
@@ -277,6 +323,7 @@ class AppState extends ChangeNotifier {
     _settings = next;
     await _storage.save(next);
     api.configure(baseUrl: next.restUrl);
+    auth.configure(baseUrl: next.restUrl);
 
     _demoTimer?.cancel();
     if (next.demoMode) {
@@ -304,10 +351,17 @@ class AppState extends ChangeNotifier {
         'action': on ? 'ON' : 'OFF',
         'source': 'flutter_app',
       });
-      return ok ? 'Perintah fan terkirim ke broker' : 'Broker tidak merespons';
+      if (!ok) return 'Broker tidak merespons';
+      // Optimistis: sakelar langsung mengikuti perintah. Nilai sebenarnya tetap
+      // dikoreksi oleh `fan_state` dari perangkat pada pesan climate berikutnya.
+      _live = _live.copyWith(fanOn: on);
+      notifyListeners();
+      return 'Perintah fan terkirim ke broker';
     }
     try {
       await api.setFan(on ? 'ON' : 'OFF');
+      _live = _live.copyWith(fanOn: on);
+      notifyListeners();
       return 'Perintah fan dikirim via REST API';
     } on ApiException catch (e) {
       return e.message;
@@ -343,124 +397,158 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // ---- Auth (Firebase) ------------------------------------------------------
-  /// Login email/password lewat Firebase, lalu tukar ID token-nya ke Node A.
+  Future<String> triggerCalibrate() async {
+    if (!isAdmin) {
+      return 'Akses ditolak: kalibrasi sensor butuh peran admin.';
+    }
+    if (_demoMode) {
+      return 'Mode demo: perintah kalibrasi disimulasikan.';
+    }
+    if (mqtt.isConnected) {
+      final ok = mqtt.publishCommand('aeroguard/room/control/calibrate', {
+        'action': 'CALIBRATE',
+        'source': 'flutter_app',
+      });
+      return ok
+          ? 'Perintah kalibrasi ulang terkirim ke Node 1.'
+          : 'Broker tidak merespons';
+    }
+    return 'Broker MQTT belum terhubung.';
+  }
+
+  // ---- Auth (backend sendiri: email + kata sandi, JWT) ---------------------
   Future<String> login({required String email, required String password}) async {
-    final session = await auth.signInWithEmail(email: email, password: password);
-    return _adoptSession(session);
+    final result = await auth.signIn(email: email, password: password);
+    return _adoptSession(result.session, token: result.token);
   }
 
-  /// Daftar akun baru lewat Firebase Auth.
-  Future<String> register({required String email, required String password}) async {
-    final session = await auth.registerWithEmail(email: email, password: password);
-    return _adoptSession(session);
+  Future<String> register({
+    required String email,
+    required String password,
+    String? name,
+  }) async {
+    final result = await auth.register(email: email, password: password, name: name);
+    return _adoptSession(result.session, token: result.token);
   }
 
-  /// Login lewat Google (popup di web, Credential Manager di Android).
-  Future<String> loginWithGoogle() async {
-    final session = await auth.signInWithGoogle();
-    return _adoptSession(session);
-  }
-  /// Tautkan (bind) akun saat ini ke akun Google
-  Future<void> linkAccountWithGoogle() async {
-    final session = await auth.linkWithGoogle();
-    _userProvider = 'google.com';
-    if (session.displayName.isNotEmpty && _userName.isEmpty) {
-      _userName = session.displayName;
-    }
-    if (session.photoUrl != null && _userPhotoUrl == null) {
-      _userPhotoUrl = session.photoUrl;
-    }
-    notifyListeners();
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await api.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
   }
 
-  bool get isGoogleLinked => auth.isGoogleLinked;
+  // ---- Daftar pengguna (admin) ---------------------------------------------
+  Future<List<Map<String, dynamic>>> adminUsers() => api.adminUsers();
 
-  /// Verifikasi sesi tersimpan: tukar token Firebase terbaru ke Node A.
+  Future<void> setUserRole(String uid, String role) => api.setUserRole(uid, role);
+
+  /// Pulihkan sesi dari token yang tersimpan di perangkat.
+  ///
+  /// Token diverifikasi ke backend (`GET /auth/me`) supaya role dan status akun
+  /// yang terbaru selalu dipakai. Bila backend tidak terjangkau, sesi lokal
+  /// tetap dipakai dalam mode luring.
   Future<bool> restoreSession({bool bypassBiometric = false}) async {
-    final user = auth.currentUser;
-    if (user == null) return false;
+    final token = _storedToken;
+    if (token == null || token.isEmpty) return false;
 
-    // Jika pengguna mengaktifkan login fingerprint, jangan langsung set _authenticated = true
-    // Biarkan aplikasi menunggu pemindaian sidik jari fisik terlebih dahulu di layar login
     final isBio = await storage.isBiometricEnabled();
-    if (isBio && !bypassBiometric) {
-      return false;
-    }
+    if (isBio && !bypassBiometric) return false;
 
-    // Set identitas dari Firebase user
+    api.setToken(token);
     _authenticated = true;
-    _userEmail = user.email ?? '';
-    _userName = user.displayName?.isNotEmpty == true
-        ? user.displayName!
-        : (user.email?.split('@').first ?? 'Pengguna AeroGuard');
-    _userPhotoUrl = user.photoURL;
-    _userProvider = user.providerData.isNotEmpty
-        ? user.providerData.first.providerId
-        : 'firebase';
+    _userEmail = _storedEmail ?? '';
+    _userName = _storedName ?? _userEmail.split('@').first;
+    _userRole = _storedRole ?? 'viewer';
 
     try {
-      final idToken = await auth.idToken();
-      if (idToken != null) {
-        final result = await api.exchangeFirebaseToken(idToken);
-        if (result.name.isNotEmpty) _userName = result.name;
-        _userRole = result.role;
-      }
+      final profile = await api.me();
+      if (profile.name.isNotEmpty) _userName = profile.name;
+      _userRole = profile.role;
     } catch (e) {
-      debugPrint('Restore backend session gagal (offline / server unreachable): $e');
-      // Tetap authenticated secara lokal dengan info Firebase
+      debugPrint('Cek sesi ke server gagal (luring?): $e');
+      // 401 -> interceptor sudah mengakhiri sesi; jangan pura-pura masuk.
+      if (_storedToken == null) return false;
     }
 
+    unawaited(notifier.requestPermissions());
+    unawaited(PushService.subscribe());
     notifyListeners();
     return true;
   }
 
-  /// Update profil pengguna (nama tampilan dan/atau foto profil)
+  /// Simpan nama tampilan / foto profil secara lokal.
+  /// (Belum ada endpoint profil di backend; nilai disimpan di perangkat.)
   Future<void> updateProfile({String? displayName, String? photoUrl}) async {
-    final user = auth.currentUser;
-    if (user != null) {
-      if (displayName != null && displayName != user.displayName) {
-        await user.updateDisplayName(displayName);
-      }
-      if (photoUrl != null && photoUrl != user.photoURL) {
-        await user.updatePhotoURL(photoUrl);
-      }
-      await user.reload();
-    }
     if (displayName != null && displayName.isNotEmpty) {
       _userName = displayName;
+      _storedName = displayName;
     }
     if (photoUrl != null) {
       _userPhotoUrl = photoUrl;
     }
+    await _persistSession();
     notifyListeners();
   }
 
-  Future<String> _adoptSession(AuthSession session) async {
-    final idToken = await auth.idToken();
-    if (idToken == null) {
-      throw const AuthException('Login berhasil tetapi token Firebase kosong.');
-    }
-    final result = await api.exchangeFirebaseToken(idToken);
+  /// Simpan token + profil ke perangkat agar bisa masuk otomatis.
+  Future<void> _persistSession() async {
+    final token = _storedToken;
+    if (token == null || token.isEmpty) return;
+    await storage.saveSession(StoredSession(
+      token: token,
+      email: _storedEmail ?? _userEmail,
+      name: _storedName ?? _userName,
+      role: _storedRole ?? _userRole,
+    ));
+  }
+
+  Future<String> _adoptSession(AuthSession session, {required String token}) async {
+    api.setToken(token);
+    _storedToken = token;
     _authenticated = true;
-    _userName = result.name.isEmpty ? session.displayName : result.name;
+    _userName = session.displayName.isEmpty
+        ? session.email.split('@').first
+        : session.displayName;
     _userEmail = session.email;
-    _userRole = result.role;
-    _userProvider = session.provider;
+    _userRole = session.role;
     _userPhotoUrl = session.photoUrl;
+    _storedEmail = session.email;
+    _storedName = _userName;
+    _storedRole = session.role;
+    await _persistSession();
+    unawaited(notifier.requestPermissions());
+    unawaited(PushService.subscribe());
     notifyListeners();
     return _userName;
   }
 
-  void signInLocally({String email = 'teknisi@aeroguard.id', String name = 'Teknisi AeroGuard'}) {
-    _authenticated = true;
-    _userEmail = email;
-    _userName = name;
-    _userRole = 'admin';
-    notifyListeners();
+  /// Dipanggil layar mobile agar kembali ke login ketika sesi habis
+  /// (di web cukup `home` yang berganti karena `isAuthenticated` false).
+  VoidCallback? onSessionExpired;
+
+  /// Pesan untuk layar login setelah sesi dihentikan server (token kedaluwarsa).
+  String? sessionNotice;
+
+  /// Server menjawab 401: token kedaluwarsa / akun dinonaktifkan.
+  Future<void> _expireSession() async {
+    if (!_authenticated) return;
+    sessionNotice = 'Sesi berakhir. Silakan masuk kembali.';
+    await logout(keepBiometric: true);
+    onSessionExpired?.call();
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool keepBiometric = false}) async {
+    // Keluar manual = sidik jari tidak boleh membuka sesi lagi (tokennya sudah dihapus).
+    if (!keepBiometric) await storage.setBiometricEnabled(false);
+    _storedToken = null;
+    _storedEmail = null;
+    _storedName = null;
+    _storedRole = null;
+    await storage.clearSession();
     _authenticated = false;
     _userName = '';
     _userEmail = '';
@@ -468,6 +556,7 @@ class AppState extends ChangeNotifier {
     _userProvider = '';
     _userPhotoUrl = null;
     api.clearToken();
+    unawaited(PushService.unsubscribe());
     await auth.signOut();
     notifyListeners();
   }
@@ -502,5 +591,8 @@ class DeviceNode {
   final bool online;
   final int rssi;
 
-  String get signalLabel => online ? 'Online ($rssi dBm)' : 'Offline';
+  String get signalLabel {
+    if (!online) return 'Offline';
+    return rssi == 0 ? 'Online' : 'Online ($rssi dBm)';
+  }
 }

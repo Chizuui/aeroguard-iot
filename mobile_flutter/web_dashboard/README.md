@@ -1,55 +1,35 @@
-# Dashboard Monitoring Web (Flutter Web)
+# Dashboard web AeroGuard
 
-Dashboard **hanya untuk memantau**. Tidak ada login, tidak ada tombol kontrol
-aktuator. Aplikasi mobile (`lib/main.dart`) tidak tersentuh — dashboard ini punya
-entry point sendiri: `lib/dashboard_web/main.dart`.
+Dashboard monitoring web berasal dari **kode Flutter yang sama** dengan aplikasi Android
+(`lib/dashboard_web/main.dart` sebagai titik masuk), jadi tampilan, login, dan kontrol perangkat
+mengikuti aplikasi. File di folder ini hanya `index.html`, template halaman untuk `flutter build web`.
 
-## Menjalankan
+## Build dan deploy
 
 ```bash
 cd mobile_flutter
+flutter build web --release -t lib/dashboard_web/main.dart --no-web-resources-cdn
 
-# Mode pengembangan (hot reload)
-flutter run -d chrome -t lib/dashboard_web/main.dart
+# flutter build menimpa index.html dengan template aplikasi mobile; ganti dengan template dashboard
+python - <<'PY'
+src = open('web_dashboard/index.html', encoding='utf-8').read().replace('$FLUTTER_BASE_HREF', '/')
+open('build/web/index.html', 'w', encoding='utf-8').write(src)
+PY
 
-# Build rilis (hasil di build/web)
-flutter build web --release -t lib/dashboard_web/main.dart \
-  --dart-define=BACKEND_URL=http://<server-ip>:3000 \
-  --dart-define=MQTT_HOST=<server-ip> \
-  --dart-define=MQTT_WS_PORT=8083
+# salin ke server (Apache /var/www/html)
+scp build/web/main.dart.js build/web/index.html <user>@<server>:/tmp/
+ssh <user>@<server> "sudo cp /tmp/main.dart.js /tmp/index.html /var/www/html/"
 ```
 
-Alamat server bisa diganti lewat `--dart-define` tanpa mengubah kode; nilai
-default-nya `your-server-host`; isi lewat `--dart-define` atau tab Perangkat di aplikasi.
+Jika ada perubahan aset (ikon/font), salin seluruh `build/web/`. Setelah deploy, muat ulang dengan Ctrl + F5.
 
 ## Sumber data
 
-| Bagian dashboard | Sumber |
+| Bagian | Sumber |
 |---|---|
-| AMAN / WASPADA / BAHAYA, kotak asap, gas, suhu, kelembapan, kipas, sirine | MQTT **WebSocket** `ws://<server-ip>:8083` (atau `wss://mqtt.<domain>:443`), topik `aeroguard/room/smoke` + `aeroguard/room/climate` |
-| Ringkasan (puncak, rata-rata, jumlah sampel, kejadian) | REST `GET /api/v1/telemetry/summary?range=…` |
-| Grafik & tabel | REST `GET /api/v1/telemetry/history?range=…&limit=300` |
+| Status dan pembacaan sensor, kipas, sirine | MQTT over WebSocket (`wss://mqtt.<domain>:443`, path `/mqtt`), login memakai token JWT pengguna |
+| Ringkasan, grafik, tabel riwayat, ekspor CSV | REST `/api/v1/telemetry/*` (Bearer token) |
+| Kontrol kipas/sirine/kalibrasi | MQTT atau REST; hanya peran **admin** |
 
-Endpoint riwayat dan ringkasan dilindungi Bearer (Firebase ID token). Dashboard
-hanya monitoring, jadi token dimasukkan **sekali** dan disimpan di localStorage:
-
-1. Login aplikasi mobile → salin ID token (atau ambil dari Firebase).
-2. Buka `http://<server-ip>/#token=<ID_TOKEN>` sekali. Token langsung disimpan
-   dan parameter `#token` dibersihkan dari URL.
-3. Bisa juga lewat tombol **Masukkan token** di kanan atas; tombol **Hapus token**
-   ada di dialog yang sama.
-
-Tanpa token, kartu sensor (MQTT) tetap live; ringkasan, grafik, dan tabel
-menampilkan status **"perlu token"**.
-
-Riwayat **tidak** diambil dari MQTT: MQTT hanya membawa kondisi saat ini,
-sedangkan data lampau dibaca dari PostgreSQL lewat backend.
-
-## Catatan teknis
-
-- `http: ^1.2.2` ditambahkan ke `pubspec.yaml` karena `mqtt_client` versi web
-  memakai `package:http` untuk WebSocket. Tidak ada dependensi mobile yang berubah.
-- `web_dashboard/index.html` dipakai sebagai template (`--base-href`) supaya
-  `web/index.html` milik aplikasi mobile tidak ikut berubah.
-- Backend sudah mengirim header CORS (`cors()`), jadi browser di laptop lain
-  boleh memanggil `:3000` secara langsung.
+Riwayat tidak diambil dari MQTT (MQTT hanya membawa kondisi saat ini); data lampau dibaca dari
+MySQL lewat backend.

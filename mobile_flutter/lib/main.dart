@@ -1,36 +1,39 @@
-import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'core/config/firebase_options.dart';
-import 'core/services/notification_service.dart';
 import 'core/state/app_scope.dart';
+import 'core/services/push_service.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/aeroguard_theme.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/main_navigation_scaffold.dart';
 
+final _navigatorKey = GlobalKey<NavigatorState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-  // Firebase Auth adalah sumber identitas — tanpa ini login tidak bisa jalan.
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Orientasi portrait hanya relevan di perangkat; browser tidak mendukung
+  // setPreferredOrientations dan akan melempar error bila dipanggil.
+  if (!kIsWeb) {
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  }
+
+  await PushService.init(); // FCM: handler latar harus terdaftar sebelum runApp
 
   final state = AppState();
 
-  // Tampilkan splash / UI langsung seketika (Instant Launch)
+  // Sesi habis di layar mana pun -> kembali ke login (pesan dibaca LoginScreen).
+  state.onSessionExpired = () => _navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+
+  // Tampilkan UI seketika; inisialisasi sesi & notifikasi berjalan di latar.
   runApp(AeroGuardApp(state: state));
 
-  // Inisialisasi background secara asynchronous (Non-blocking)
-  state.auth.initialize().then((_) async {
-    try {
-      await NotificationService.initialize();
-    } catch (err) {
-      debugPrint('Notifikasi tidak tersedia: $err');
-    }
-    await state.boot();
-  });
+  state.boot();
 }
 
 class AeroGuardApp extends StatelessWidget {
@@ -42,17 +45,19 @@ class AeroGuardApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       state: state,
-      child: MaterialApp(
-        theme: AeroGuardTheme.light,
-        themeMode: ThemeMode.light,
-        home: AnimatedBuilder(
-          animation: state,
-          builder: (context, _) {
-            return state.isAuthenticated
+      child: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) {
+          return MaterialApp(
+            navigatorKey: _navigatorKey,
+            theme: AeroGuardTheme.light,
+            darkTheme: AeroGuardTheme.dark,
+            themeMode: state.themeMode,
+            home: state.isAuthenticated
                 ? MainNavigationScaffold(greeting: state.userName)
-                : const LoginScreen();
-          },
-        ),
+                : const LoginScreen(),
+          );
+        },
       ),
     );
   }

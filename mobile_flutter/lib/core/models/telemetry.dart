@@ -19,6 +19,7 @@ enum HazardLevel {
         return HazardLevel.danger;
       case 'WASPADA':
       case 'WARNING':
+      case 'SENSOR_ERROR': // sensor Device 1 lepas/rusak: jangan tampil AMAN
         return HazardLevel.warning;
       default:
         return HazardLevel.safe;
@@ -93,6 +94,25 @@ class TelemetrySnapshot {
     return HazardLevel.safe;
   }
 
+  /// Suhu 0 berarti paket climate belum diterima (topiknya terpisah dari asap).
+  String get temperatureText =>
+      temperature > 0 ? '${temperature.toStringAsFixed(1)}°C' : 'belum ada data';
+
+  /// Ringkasan angka apa adanya, dipakai notifikasi dan banner alarm.
+  String get readingsText => 'Asap $smokePpm PPM • api $airAqi% • suhu $temperatureText';
+
+  /// Hanya menyebut sensor yang benar-benar melewati ambang bahaya. Status
+  /// BAHAYA bisa datang dari node sensor walau angka terakhir sudah turun,
+  /// jadi teksnya tidak boleh mengarang "asap pekat" / "suhu tinggi".
+  String get dangerCause {
+    final causes = [
+      if (airAqi >= AppConfig.airDanger) 'Api terdeteksi ($airAqi%)',
+      if (smokePpm >= AppConfig.smokeDanger) 'Asap pekat ($smokePpm PPM)',
+      if (temperature >= AppConfig.tempDanger) 'Suhu tinggi ($temperatureText)',
+    ];
+    return causes.isEmpty ? 'Node sensor melaporkan status BAHAYA' : causes.join(', ');
+  }
+
   bool get isStale {
     final at = receivedAt;
     if (at == null) return true;
@@ -115,7 +135,7 @@ class TelemetryPoint {
   factory TelemetryPoint.fromJson(Map<String, dynamic> json) {
     return TelemetryPoint(
       time: DateTime.tryParse('${json['recorded_at'] ?? ''}')?.toLocal() ?? DateTime.now(),
-      smoke: _toDouble(json['smoke_adc']),
+      smoke: _toDouble(json['smoke_ppm']),
       temperature: _toDouble(json['temperature']),
     );
   }
@@ -129,8 +149,12 @@ class IncidentLog {
     required this.detail,
     required this.time,
     required this.severity,
+    this.fanTriggered = false,
+    this.sirenTriggered = false,
   });
 
+  final bool fanTriggered;
+  final bool sirenTriggered;
   final String title;
   final String detail;
   final DateTime time;
@@ -143,6 +167,9 @@ class IncidentLog {
       detail: (json['description'] ?? '').toString(),
       time: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal() ?? DateTime.now(),
       severity: HazardLevel.fromStatus(severity == 'CRITICAL' ? 'BAHAYA' : severity),
+      // MySQL mengirim TINYINT sebagai 0/1.
+      fanTriggered: json['fan_triggered'] == 1 || json['fan_triggered'] == true,
+      sirenTriggered: json['siren_triggered'] == 1 || json['siren_triggered'] == true,
     );
   }
 }

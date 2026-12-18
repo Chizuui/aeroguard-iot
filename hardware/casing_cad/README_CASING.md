@@ -30,6 +30,6 @@
 5. Print uji bagian tutup terlebih dahulu untuk memverifikasi toleransi snap-fit (±0.3 mm).
 
 ## 5. Catatan Pemasangan
-- Jauhkan kabel 5 V dari jalur analog MQ-2/MQ-135; gunakan twisted pair + ferrite bead bila perlu.
+- Jauhkan kabel 5 V dari jalur analog MQ-2 dan Flame Sensor; gunakan twisted pair + ferrite bead bila perlu.
 - Rekatkan sensor DHT22 di dinding luar ruang sensor agar tidak terpengaruh panas heater MQ.
 - Beri jarak minimal 10 mm antara PCB dan dinding casing untuk aliran udara.

@@ -3,7 +3,9 @@ import { pool } from '../db';
 export type SmokeReading = {
   node_id: string;
   smoke_adc: number;
-  co_adc: number;
+  /** Estimasi ppm dari Device 1; null bila firmware lama tidak mengirimnya. */
+  smoke_ppm: number | null;
+  flame_pct: number;
   status: string;
 };
 
@@ -46,9 +48,9 @@ export async function ingestSmoke(reading: SmokeReading, temperature: number, hu
 
   await pool.query(
     `INSERT INTO telemetry_logs
-       (node_id, smoke_adc, co_adc, temperature, humidity, status)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [reading.node_id, smoothedSmoke, reading.co_adc, temperature, humidity, reading.status],
+       (node_id, smoke_adc, smoke_ppm, flame_pct, temperature, humidity, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [reading.node_id, smoothedSmoke, reading.smoke_ppm, reading.flame_pct, temperature, humidity, reading.status],
   );
 
   if (reading.status === 'BAHAYA') {
@@ -67,18 +69,18 @@ export async function logIncident(
   sirenTriggered: boolean,
 ) {
   // Debounce: skip if the same event type fired in the last 30 seconds.
-  const recent = await pool.query(
+  const [recent] = await pool.query<any[]>(
     `SELECT 1 FROM incident_events
-      WHERE event_type = $1 AND created_at > NOW() - INTERVAL '30 seconds'
+      WHERE event_type = ? AND created_at > DATE_SUB(NOW(), INTERVAL 30 SECOND)
       LIMIT 1`,
     [eventType],
   );
-  if (recent.rowCount) return;
+  if (recent.length > 0) return;
 
   await pool.query(
     `INSERT INTO incident_events (event_type, severity, description, fan_triggered, siren_triggered)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [eventType, severity, description, severity === 'CRITICAL', sirenTriggered],
+     VALUES (?, ?, ?, ?, ?)`,
+    [eventType, severity, description, severity === 'CRITICAL' ? 1 : 0, sirenTriggered ? 1 : 0],
   );
 }
 
@@ -95,50 +97,71 @@ export async function checkRateOfRise(temperature: number) {
   return rate;
 }
 
-export function rangeToInterval(range: string): string {
+export function rangeToHours(range: string): number {
   switch (range) {
+    case '1h':
+      return 1;
+    case '6h':
+      return 6;
     case '7d':
-      return '7 days';
+      return 24 * 7;
     case '30d':
-      return '30 days';
+      return 24 * 30;
     default:
-      return '24 hours';
+      return 24;
   }
 }
 
+/**
+ * Riwayat untuk grafik: seluruh rentang dibagi ke `limit` ember waktu yang
+ * sama panjang. Asap/api diambil nilai puncak (lonjakan tidak hilang),
+ * suhu/kelembapan dirata-rata, status mengikuti sampel dengan asap tertinggi.
+ */
 export async function history(range: string, limit: number) {
-  const result = await pool.query(
-    `SELECT id, node_id, smoke_adc, co_adc, temperature, humidity, status, recorded_at
+  const hours = rangeToHours(range);
+  const bucketSec = Math.max(1, Math.ceil((hours * 3600) / limit));
+  const [rows] = await pool.query<any[]>(
+    `SELECT MIN(id) AS id,
+            MAX(node_id) AS node_id,
+            MAX(smoke_adc) AS smoke_adc,
+            MAX(smoke_ppm) AS smoke_ppm,
+            MAX(flame_pct) AS flame_pct,
+            ROUND(AVG(temperature), 1) AS temperature,
+            ROUND(AVG(humidity), 1) AS humidity,
+            SUBSTRING_INDEX(GROUP_CONCAT(status ORDER BY smoke_ppm DESC), ',', 1) AS status,
+            MIN(recorded_at) AS recorded_at
        FROM telemetry_logs
-      WHERE recorded_at > NOW() - $1::interval
-      ORDER BY recorded_at DESC
-      LIMIT $2`,
-    [rangeToInterval(range), limit],
+      WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
+        AND smoke_ppm IS NOT NULL
+      GROUP BY FLOOR(UNIX_TIMESTAMP(recorded_at) / ?)
+      ORDER BY MIN(recorded_at) ASC`,
+    [hours, bucketSec],
   );
-  return result.rows.reverse();
+  return rows;
 }
 
 export async function summary(range: string) {
-  const result = await pool.query(
+  const [rows] = await pool.query<any[]>(
     `SELECT
-       COALESCE(MAX(smoke_adc), 0)        AS peak_smoke,
-       COALESCE(ROUND(AVG(smoke_adc)), 0) AS avg_smoke,
-       COALESCE(ROUND(AVG(temperature)::numeric, 1), 0) AS avg_temperature,
+       COALESCE(MAX(smoke_ppm), 0)        AS peak_smoke,
+       COALESCE(ROUND(AVG(smoke_ppm)), 0) AS avg_smoke,
+       COALESCE(ROUND(AVG(temperature), 1), 0) AS avg_temperature,
        COUNT(*)                            AS sample_count
      FROM telemetry_logs
-     WHERE recorded_at > NOW() - $1::interval`,
-    [rangeToInterval(range)],
+     WHERE recorded_at > DATE_SUB(NOW(), INTERVAL ? HOUR)
+       AND smoke_ppm IS NOT NULL`,
+    [rangeToHours(range)],
   );
-  return result.rows[0];
+  return rows[0];
 }
 
 export async function recentIncidents(limit = 5) {
-  const result = await pool.query(
+  const [rows] = await pool.query<any[]>(
     `SELECT id, event_type, severity, description, fan_triggered, siren_triggered, created_at
        FROM incident_events
       ORDER BY created_at DESC
-      LIMIT $1`,
+      LIMIT ?`,
     [limit],
   );
-  return result.rows;
+  return rows;
 }

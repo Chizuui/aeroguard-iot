@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
@@ -12,6 +14,11 @@ class LocalStorage {
   static const _kRestUrl = 'rest_api_url';
   static const _kDemoMode = 'demo_mode';
   static const _kBiometricEnabled = 'biometric_enabled';
+  static const _kDarkMode = 'dark_mode';
+  static const _kToken = 'auth_token';
+  static const _kEmail = 'auth_email';
+  static const _kName = 'auth_name';
+  static const _kRole = 'auth_role';
 
   Future<ConnectionSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -26,15 +33,64 @@ class LocalStorage {
         ? AppConfig.defaultMqttHost
         : savedHost;
 
+    var clientId = prefs.getString(_kClientId) ?? '';
+    if (clientId.isEmpty || clientId == AppConfig.defaultClientId) {
+      final suffix = Random().nextInt(0xFFFF).toRadixString(16).padLeft(4, '0');
+      clientId = 'aeroguard-hp-$suffix';
+      await prefs.setString(_kClientId, clientId);
+    }
+
     return ConnectionSettings(
       mqttHost: mqttHost,
       mqttPort: int.tryParse(prefs.getString(_kMqttPort) ?? '') ?? AppConfig.defaultMqttPort,
-      clientId: prefs.getString(_kClientId)?.isNotEmpty == true ? prefs.getString(_kClientId)! : AppConfig.defaultClientId,
+      clientId: clientId,
       restUrl: restUrl,
-      demoMode: prefs.getBool(_kDemoMode) ?? true,
+      demoMode: prefs.getBool(_kDemoMode) ?? false,
     );
   }
 
+  /// Sesi tersimpan: dipakai untuk masuk otomatis saat aplikasi dibuka.
+  /// Token adalah JWT bertanda tangan; disimpan di SharedPreferences
+  /// (= localStorage di web). Ini setara cara kerja token akses pada umumnya,
+  /// bukan password pengguna.
+  Future<StoredSession?> loadSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(_kToken);
+    if (token == null || token.isEmpty) return null;
+    return StoredSession(
+      token: token,
+      email: prefs.getString(_kEmail) ?? '',
+      name: prefs.getString(_kName) ?? '',
+      role: prefs.getString(_kRole) ?? 'viewer',
+    );
+  }
+
+  Future<void> saveSession(StoredSession session) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kToken, session.token);
+    await prefs.setString(_kEmail, session.email);
+    await prefs.setString(_kName, session.name);
+    await prefs.setString(_kRole, session.role);
+  }
+
+  Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kToken);
+    await prefs.remove(_kEmail);
+    await prefs.remove(_kName);
+    await prefs.remove(_kRole);
+  }
+
+
+  Future<bool> isDarkMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kDarkMode) ?? false;
+  }
+
+  Future<void> setDarkMode(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kDarkMode, enabled);
+  }
   Future<bool> isBiometricEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_kBiometricEnabled) ?? false;
@@ -53,6 +109,20 @@ class LocalStorage {
     await prefs.setString(_kRestUrl, settings.restUrl);
     await prefs.setBool(_kDemoMode, settings.demoMode);
   }
+}
+
+class StoredSession {
+  const StoredSession({
+    required this.token,
+    required this.email,
+    required this.name,
+    required this.role,
+  });
+
+  final String token;
+  final String email;
+  final String name;
+  final String role;
 }
 
 class ConnectionSettings {

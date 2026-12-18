@@ -25,7 +25,7 @@ export const swaggerDocument = {
         type: "http",
         scheme: "bearer",
         bearerFormat: "JWT",
-        description: "Masukkan Firebase ID Token JWT (didapat dari respon login /api/v1/auth/login)"
+        description: "Masukkan access token dari POST /api/v1/auth/login (format JWT Bearer)"
       }
     }
   },
@@ -34,7 +34,7 @@ export const swaggerDocument = {
       get: {
         tags: ["System Health"],
         summary: "Periksa status kesehatan seluruh node cluster",
-        description: "Mengembalikan status database PostgreSQL (Node B), koneksi MQTT Broker (Node C), push notification, dan uptime server.",
+        description: "Mengembalikan status database MySQL (Node B), koneksi MQTT Broker (Node C), push notification, dan uptime server.",
         responses: {
           200: {
             description: "Server dan dependensi beroperasi normal",
@@ -106,24 +106,49 @@ export const swaggerDocument = {
         }
       }
     },
-    "/api/v1/auth/login": {
+    "/api/v1/auth/register": {
       post: {
         tags: ["Authentication"],
-        summary: "Tukar Firebase ID Token dengan sesi backend & role pengguna",
-        description: "Memvalidasi tanda tangan kriptografis token Firebase dan mengembalikan data pengguna serta peran (admin/viewer).",
+        summary: "Daftarkan akun baru (email + kata sandi)",
+        description: "Menyimpan pengguna baru di tabel `users`. Email yang terdaftar di ADMIN_EMAILS otomatis menjadi admin; selain itu viewer.",
         requestBody: {
           required: true,
           content: {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["idToken"],
+                required: ["email", "password"],
                 properties: {
-                  idToken: {
-                    type: "string",
-                    description: "Firebase ID Token JWT resmi",
-                    example: "eyJhbGciOiJSUzI1NiIs..."
-                  }
+                  email: { type: "string", example: "teknisi@aeroguard.id" },
+                  password: { type: "string", example: "Rahasia123", description: "Minimal 8 karakter, memuat huruf dan angka" },
+                  name: { type: "string", example: "Teknisi AeroGuard" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          201: { description: "Akun dibuat, mengembalikan access token" },
+          400: { description: "Email atau kata sandi tidak valid" },
+          409: { description: "Email sudah terdaftar" }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      post: {
+        tags: ["Authentication"],
+        summary: "Masuk dengan email dan kata sandi",
+        description: "Memverifikasi kata sandi (bcrypt) lalu mengembalikan access token JWT yang berlaku 12 jam.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["email", "password"],
+                properties: {
+                  email: { type: "string", example: "teknisi@aeroguard.id" },
+                  password: { type: "string", example: "Rahasia123" }
                 }
               }
             }
@@ -253,22 +278,22 @@ export const swaggerDocument = {
     "/api/v1/admin/users": {
       get: {
         tags: ["User Management (Admin Only)"],
-        summary: "Daftar akun Firebase beserta role efektif (admin/viewer)",
-        description: "Butuh service account Firebase untuk membaca custom claims. Mengembalikan juga daftar ADMIN_EMAILS dari environment.",
+        summary: "Daftar akun pengguna beserta role (admin/viewer)",
+        description: "Membaca tabel `users` di MySQL.",
         security: [{ BearerAuth: [] }],
         responses: {
           200: { description: "Daftar pengguna dan role-nya" },
           401: { description: "Memerlukan autentikasi" },
           403: { description: "Bukan admin" },
-          503: { description: "Service account Firebase belum terpasang" }
+          409: { description: "Tidak dapat menurunkan role akun sendiri" }
         }
       }
     },
     "/api/v1/admin/users/{uid}/role": {
       patch: {
         tags: ["User Management (Admin Only)"],
-        summary: "Ubah role satu akun lewat custom claim Firebase",
-        description: "Mengatur nilai custom claim `role` menjadi admin atau viewer. Pengguna terkait harus logout lalu login ulang agar token baru berlaku.",
+        summary: "Ubah role satu akun",
+        description: "Mengubah kolom `role` pada tabel `users`. Perubahan berlaku pada permintaan berikutnya tanpa perlu login ulang.",
         security: [{ BearerAuth: [] }],
         parameters: [
           {
@@ -276,7 +301,7 @@ export const swaggerDocument = {
             in: "path",
             required: true,
             schema: { type: "string" },
-            description: "UID Firebase pengguna"
+            description: "ID pengguna (kolom id pada tabel users)"
           }
         ],
         requestBody: {
@@ -298,8 +323,7 @@ export const swaggerDocument = {
           400: { description: "Nilai role tidak valid" },
           403: { description: "Bukan admin" },
           404: { description: "Pengguna tidak ditemukan" },
-          409: { description: "Email terdaftar di ADMIN_EMAILS sehingga tetap admin" },
-          503: { description: "Service account Firebase belum terpasang" }
+          409: { description: "Tidak dapat menurunkan role akun sendiri" }
         }
       }
     },

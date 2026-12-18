@@ -32,6 +32,23 @@ class MqttService {
   TelemetrySnapshot _last = TelemetrySnapshot.empty;
   TelemetrySnapshot get last => _last;
 
+  DateTime? _node1LastSeen;
+  DateTime? _node2LastSeen;
+  bool? _node2LwtOnline;
+
+  bool get node1Online =>
+      _node1LastSeen != null &&
+      DateTime.now().difference(_node1LastSeen!) <= const Duration(seconds: 20);
+
+  // Online hanya bila ada paket baru <20 dtk; Last-Will "offline" memutus seketika.
+  bool get node2Online =>
+      _node2LwtOnline != false &&
+      _node2LastSeen != null &&
+      DateTime.now().difference(_node2LastSeen!) <= const Duration(seconds: 20);
+
+  DateTime? get node1LastSeen => _node1LastSeen;
+  DateTime? get node2LastSeen => _node2LastSeen;
+
   void _emit(BrokerState next) {
     _state = next;
     if (!_states.isClosed) _states.add(next);
@@ -43,6 +60,8 @@ class MqttService {
     required String host,
     required int port,
     required String clientId,
+    String? username,
+    String? password,
     Duration timeout = const Duration(seconds: 8),
   }) async {
     await disconnect();
@@ -72,7 +91,9 @@ class MqttService {
       };
 
       _client = client;
-      await client.connect().timeout(timeout);
+      // Broker memakai token login (JWT) sebagai password; username = email.
+      final hasLogin = (username ?? '').isNotEmpty && (password ?? '').isNotEmpty;
+      await (hasLogin ? client.connect(username, password) : client.connect()).timeout(timeout);
 
       if (client.connectionStatus?.state != MqttConnectionState.connected) {
         _emit(BrokerState.failed);
@@ -98,6 +119,9 @@ class MqttService {
   Future<void> disconnect() async {
     await _sub?.cancel();
     _sub = null;
+    _node1LastSeen = null;
+    _node2LastSeen = null;
+    _node2LwtOnline = null;
     final client = _client;
     _client = null;
     if (client != null) {
@@ -117,11 +141,13 @@ class MqttService {
       final message = event.payload;
       if (message is! MqttPublishMessage) continue;
       final text = MqttPublishPayload.bytesToStringAsString(message.payload.message);
-      _handlePayload(event.topic, text);
+      _handlePayload(event.topic, text, retained: message.header?.retain ?? false);
     }
   }
 
-  void _handlePayload(String topic, String payload) {
+  /// [retained]: pesan simpanan broker dari masa lalu. Isinya boleh dipakai
+  /// sebagai nilai terakhir, tapi bukan bukti node sedang hidup.
+  void _handlePayload(String topic, String payload, {bool retained = false}) {
     Map<String, dynamic> json;
     try {
       final decoded = jsonDecode(payload);
@@ -132,8 +158,12 @@ class MqttService {
     }
 
     if (topic == AppConfig.topicSmoke || topic == 'aeroguard/node1/sensors') {
-      final smoke = _num(json['smoke_adc'] ?? json['mq2']);
-      final air = _num(json['co_adc'] ?? json['mq135']);
+      if (!retained) _node1LastSeen = DateTime.now();
+      final smoke = _num(json['smoke_ppm']);
+      var air = _num(json['flame_pct'] ?? json['co_adc'] ?? json['mq135']);
+      if (json['flame_detected'] == true && air < AppConfig.airDanger) {
+        air = AppConfig.airDanger;
+      }
       final preheated = json['preheated'];
       if (preheated == false) {
         return;
@@ -167,14 +197,34 @@ class MqttService {
       );
       _snapshots.add(_last);
     } else if (topic == AppConfig.topicClimate) {
-      final temp = _num(json['temperature'] ?? json['temp']);
-      final humidity = _num(json['humidity'] ?? json['hum']);
+      final nid = '${json['node_id'] ?? ''}';
+      if (!retained &&
+          (nid == 'ESP32-ACT-01' || json['fan_state'] != null || json['siren_state'] != null)) {
+        _node2LastSeen = DateTime.now();
+      }
+      if (!retained && nid == 'ESP32-SENS-01') {
+        _node1LastSeen = DateTime.now();
+      }
+      // Device 1 dan Device 2 sama-sama publish climate dengan field berbeda.
+      // Jangan menimpa nilai lama dengan 0/false hanya karena field tidak ada.
+      final temp = json['temperature'] != null || json['temp'] != null
+          ? _num(json['temperature'] ?? json['temp'])
+          : _last.temperature;
+      final humidity = json['humidity'] != null || json['hum'] != null
+          ? _num(json['humidity'] ?? json['hum'])
+          : _last.humidity;
       final fanVal = json['fan_state'] ?? json['fan'];
       final sirenVal = json['siren_state'] ?? json['buzzer'];
       final pumpVal = json['pump_state'] ?? json['pump'];
-      final fanOn = fanVal == true || fanVal == 'ON' || fanVal == 1 || fanVal == 'true';
-      final sirenOn = sirenVal == true || sirenVal == 'ON' || sirenVal == 1 || sirenVal == 'true';
-      final pumpOn = pumpVal == true || pumpVal == 'ON' || pumpVal == 1 || pumpVal == 'true';
+      final fanOn = fanVal != null
+          ? (fanVal == true || fanVal == 'ON' || fanVal == 1 || fanVal == 'true')
+          : _last.fanOn;
+      final sirenOn = sirenVal != null
+          ? (sirenVal == true || sirenVal == 'ON' || sirenVal == 1 || sirenVal == 'true')
+          : _last.sirenOn;
+      final pumpOn = pumpVal != null
+          ? (pumpVal == true || pumpVal == 'ON' || pumpVal == 1 || pumpVal == 'true')
+          : _last.pumpOn;
 
       final serverStatus = (json['status'] ?? json['level'])?.toString();
       final level = serverStatus != null
@@ -190,6 +240,26 @@ class MqttService {
         level: level,
         receivedAt: DateTime.now(),
       );
+      _snapshots.add(_last);
+    } else if (topic == AppConfig.topicStatus) {
+      if (retained) return; // "online: true" basi tersimpan di broker
+      final onlineVal = json['online'];
+      final online = onlineVal == true || onlineVal == 'true' || onlineVal == 1;
+      final nid = '${json['node_id'] ?? ''}'.toUpperCase();
+      if (nid.contains('SENS')) {
+        if (online) {
+          _node1LastSeen = DateTime.now();
+        } else {
+          _node1LastSeen = null;
+        }
+      } else {
+        _node2LwtOnline = online;
+        if (online) {
+          _node2LastSeen = DateTime.now();
+        } else {
+          _node2LastSeen = null;
+        }
+      }
       _snapshots.add(_last);
     } else if (topic == 'aeroguard/actuator/control') {
       final fanVal = json['fan'];
